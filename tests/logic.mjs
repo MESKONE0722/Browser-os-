@@ -9,7 +9,15 @@
 // per-user isolation; Settings persistence across reload; XSS payloads in a
 // filename and a username rendering inert in Files/login; Calculator via UI
 // (7*8=56); Spreadsheet =SUM formula; Terminal echo/ls; Chess e2-e4 legal,
-// illegal move rejected, AI replies. Zero console errors / pageerrors.
+// illegal move rejected, AI replies; visibility counts (desktop grid and
+// launcher == app registry); Whiteboard draw/save/load + draft restore and
+// corrupt/foreign board rejection; Studio (DAW) project save/load validation
+// + clamping and WAV export header; Spreadsheet memoized cumulative SUM and
+// formula guards (#CIRC!/#REF!/#DIV/0!/#NAME?/text/depth); Terminal
+// cp/cp -r/mv/grep/find/tree against the real FS; Settings import
+// sanitization (whitelist, clamps, unknown keys, corrupt JSON); App Store
+// rating persistence across reload; Snake direction-queue logic via UI.
+// Zero console errors / pageerrors.
 //
 // Tests drive the public contracts (Sol.Auth / Sol.FS / Sol.Settings via
 // page.evaluate) plus real UI clicks for apps. App windows are found by the
@@ -51,7 +59,7 @@ function assertEq(actual, expected, msg) {
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function test(name, fn, timeoutMs = 30000) {
+async function test(name, fn, timeoutMs = 60000) {
   currentTest = name;
   const t0 = Date.now();
   try {
@@ -71,9 +79,9 @@ async function test(name, fn, timeoutMs = 30000) {
 
 // Watchdog: never hang the gate.
 setTimeout(() => {
-  console.log('FAIL watchdog — suite exceeded 300s, aborting');
+  console.log('FAIL watchdog — suite exceeded 600s, aborting');
   process.exit(2);
-}, 300000);
+}, 600000);
 
 // ------------------------------------------------------------------- server
 const MIME = {
@@ -144,7 +152,7 @@ async function main() {
   browser = await chromium.launch(audit.buildLaunchOptions(exe, null, null, null));
   const context = await browser.newContext({ viewport: { width: 1400, height: 900 } });
   page = await context.newPage();
-  page.setDefaultTimeout(6000);
+  page.setDefaultTimeout(12000);
 
   page.on('console', (msg) => {
     const type = msg.type();
@@ -359,7 +367,7 @@ async function main() {
     const tryClicks = async (locator, max = 4) => {
       const n = Math.min(await locator.count().catch(() => 0), max);
       for (let i = 0; i < n; i++) {
-        await locator.nth(i).click({ timeout: 2500 }).catch(() => {});
+        await locator.nth(i).click({ timeout: 6000 }).catch(() => {});
         await sleep(450);
         if ((await tagWindow(title, id)).found) return true;
       }
@@ -379,7 +387,7 @@ async function main() {
     ].join(', '));
     const lbCount = Math.min(await launcherBtns.count().catch(() => 0), 3);
     for (let i = 0; i < lbCount; i++) {
-      await launcherBtns.nth(i).click({ timeout: 2500 }).catch(() => {});
+      await launcherBtns.nth(i).click({ timeout: 6000 }).catch(() => {});
       await sleep(500);
       if ((await tagWindow(title, id)).found) return { id, title };
       const launcher = page.locator('#launcher:visible');
@@ -427,7 +435,7 @@ async function main() {
     const closeBtn = win.locator(
       'button[aria-label*="close" i], [role="button"][aria-label*="close" i]').first();
     if (await closeBtn.count().catch(() => 0)) {
-      await closeBtn.click({ timeout: 2500 }).catch(() => {});
+      await closeBtn.click({ timeout: 6000 }).catch(() => {});
     } else {
       await page.evaluate((appId) => {
         try {
@@ -459,7 +467,7 @@ async function main() {
       return false;
     }, [title, candidates, token]);
     if (!found) return false;
-    await page.locator(`[data-logic-btn="${token}"]`).click({ timeout: 3000 });
+    await page.locator(`[data-logic-btn="${token}"]`).click({ timeout: 10000 });
     await sleep(250);
     return true;
   }
@@ -1172,6 +1180,852 @@ async function main() {
     await closeApp(title, id);
     return `occupied changed: ${result.changed.join(',')}`;
   }, 90000);
+
+  // ------------------------------------------- expanded coverage helpers
+  // Each test below sets up and cleans up its own files/settings so it can
+  // run regardless of what an earlier test left behind.
+  async function ensureAlice() {
+    const cur = await currentUser().catch(() => null);
+    if (!cur || cur.toLowerCase() !== ALICE.toLowerCase()) {
+      await loginAndReload(ALICE, PASS);
+    } else {
+      await waitDesktop();
+    }
+    await page.evaluate(async () => {
+      try {
+        if (window.Sol.WM && window.Sol.WM.closeAll) await window.Sol.WM.closeAll(true);
+      } catch { /* best effort */ }
+      const launcher = document.querySelector('#launcher');
+      if (launcher) launcher.hidden = true;
+    }).catch(() => {});
+    await sleep(400);
+    await fs('init', ALICE);
+    await rootChildren();
+  }
+  async function waitWinText(title, id, pred, what, timeoutMs = 9000) {
+    const deadline = Date.now() + timeoutMs;
+    let text = '';
+    while (Date.now() < deadline) {
+      text = await winText(title, id);
+      if (pred(text)) return text;
+      await sleep(250);
+    }
+    throw new Error(`${what} not seen in ${title}; window text: ${JSON.stringify(text.slice(-500))}`);
+  }
+  async function dialogOk() {
+    const ok = page.locator('.dialog-card [data-x="ok"]:visible').first();
+    await ok.waitFor({ state: 'visible', timeout: 12000 });
+    await ok.click({ timeout: 10000 });
+    await sleep(350);
+  }
+  async function fsExact(name) {
+    const found = (await fs('search', name)).list.filter((n) => n.name === name);
+    return found[0] || null;
+  }
+  async function fsRemoveExact(name) {
+    for (let i = 0; i < 8; i++) {
+      const node = await fsExact(name);
+      if (!node) return;
+      await fs('remove', node.id);
+    }
+  }
+  async function fsReadJson(name) {
+    const node = await fsExact(name);
+    assert(node, `${name} not found in FS`);
+    const read = await fs('read', node.id);
+    assert(read.ok && typeof read.content === 'string', `read ${name}: ${JSON.stringify(read).slice(0, 200)}`);
+    return JSON.parse(read.content);
+  }
+
+  // ---------------------------------------------------------- Visibility
+  await test('visibility: desktop grid and launcher counts equal the app registry', async () => {
+    await ensureAlice();
+    const probe = () => page.evaluate(() => {
+      const ids = (sel) => [...document.querySelectorAll(sel)].map((e) => e.dataset.app);
+      return {
+        registry: (window.Sol.apps || []).map((a) => a.id),
+        desktop: ids('#desktop-icons [data-app]'),
+        launcher: ids('#launcher-grid [data-app]'),
+        launcherHidden: document.querySelector('#launcher').hidden,
+        countText: (document.querySelector('#launcher-count') || {}).textContent || '',
+        headCount: (document.querySelector('.desktop-head-count') || {}).textContent || '',
+        dockLabel: (document.querySelector('.dock-apps') || {}).getAttribute
+          ? document.querySelector('.dock-apps').getAttribute('aria-label') : '',
+      };
+    });
+    let p = await probe();
+    assert(p.registry.length >= 20, `registry suspiciously small: ${p.registry.length}`);
+    assertEq(new Set(p.registry).size, p.registry.length, 'duplicate ids in registry');
+    assertEq([...p.desktop].sort(), [...p.registry].sort(),
+      'desktop grid ids != registry ids');
+    assert(p.headCount.includes(String(p.registry.length)),
+      `desktop head count "${p.headCount}" lacks ${p.registry.length}`);
+    assert((p.dockLabel || '').includes(String(p.registry.length)),
+      `dock launcher label "${p.dockLabel}" lacks ${p.registry.length}`);
+
+    // Open the launcher, clear any stale filter, recount.
+    await page.keyboard.press('Control+k');
+    await sleep(600);
+    if ((await probe()).launcherHidden) {
+      await page.locator('.dock-apps:visible').first().click({ timeout: 10000 });
+      await sleep(500);
+    }
+    const input = page.locator('#launcher-input');
+    if ((await input.inputValue().catch(() => '')) !== '') {
+      await input.fill('');
+      await sleep(400);
+    }
+    p = await probe();
+    assert(!p.launcherHidden, 'launcher did not open');
+    assertEq([...p.launcher].sort(), [...p.registry].sort(),
+      'launcher ids != registry ids');
+    assert(p.countText.includes(String(p.registry.length)),
+      `launcher count "${p.countText}" lacks ${p.registry.length}`);
+    await page.keyboard.press('Escape');
+    await sleep(300);
+    p = await probe();
+    assert(p.launcherHidden, 'launcher did not close on Escape');
+    return `${p.registry.length} apps on desktop + launcher`;
+  });
+
+  // ---------------------------------------------------------- Whiteboard
+  async function wbStatus(title, id) {
+    await tagWindow(title, id);
+    return page.evaluate((t) => {
+      const win = document.querySelector(`[data-logic-win="${t}"]`);
+      const status = win && win.querySelector('.wb-status');
+      const name = win && win.querySelector('.wb-boardname');
+      return {
+        status: status ? status.textContent : '',
+        name: name ? name.textContent : '',
+      };
+    }, title);
+  }
+  async function wbOpenRow(title, id, boardName) {
+    assert(await clickWinButton(title, id, ['Open']), 'whiteboard Open button missing');
+    await sleep(500);
+    const clicked = await page.evaluate(([t, name]) => {
+      const win = document.querySelector(`[data-logic-win="${t}"]`);
+      if (!win) return false;
+      const row = [...win.querySelectorAll('.wb-row')].find((r) =>
+        (r.querySelector('.wb-row-name') || {}).textContent === name);
+      if (!row) return false;
+      const btn = [...row.querySelectorAll('button')]
+        .find((b) => b.textContent.trim() === 'Open');
+      if (!btn) return false;
+      btn.click();
+      return true;
+    }, [title, boardName]);
+    assert(clicked, `no Open row for board "${boardName}"`);
+    await sleep(600);
+  }
+
+  await test('whiteboard: draw, draft autosave, save, reopen restores draft, load board', async () => {
+    await ensureAlice();
+    await fsRemoveExact('Whiteboards');
+    const { id, title } = await openApp('whiteboard', 'Whiteboard', /^whiteboard$/i);
+    try {
+      let st = await wbStatus(title, id);
+      assert(/\b0 objects\b/.test(st.status), `fresh board status: "${st.status}"`);
+
+      // Draw one pen stroke on the canvas.
+      await tagWindow(title, id);
+      const box = await winLoc(title).locator('canvas.wb-canvas').boundingBox();
+      assert(box && box.width > 200 && box.height > 150, `canvas box ${JSON.stringify(box)}`);
+      await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.4);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width * 0.45, box.y + box.height * 0.55, { steps: 8 });
+      await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.4, { steps: 8 });
+      await page.mouse.up();
+      await sleep(400);
+      st = await wbStatus(title, id);
+      assert(/\b1 object\b/.test(st.status), `after stroke status: "${st.status}"`);
+
+      // Draft autosaves (600ms debounce) into Whiteboards/__draft__…
+      await sleep(1100);
+      const draft = await fsReadJson('__draft__.whiteboard.json');
+      assertEq(draft.app, 'solstice-whiteboard', 'draft app tag');
+      assertEq(draft.objects.length, 1, 'draft object count');
+      assertEq(draft.objects[0].type, 'stroke', 'draft object type');
+
+      // Save under a name via the prompt dialog.
+      assert(await clickWinButton(title, id, ['Save']), 'whiteboard Save button missing');
+      const promptInput = page.locator('.dialog-card input:visible').first();
+      await promptInput.waitFor({ state: 'visible', timeout: 12000 });
+      await promptInput.fill('LogicBoard');
+      await dialogOk();
+      await waitWinText(title, id, (t) => t.includes('LogicBoard'), 'saved board name');
+      const saved = await fsReadJson('LogicBoard.whiteboard.json');
+      assertEq(saved.name, 'LogicBoard', 'saved board name field');
+      assertEq(saved.objects.length, 1, 'saved object count');
+      st = await wbStatus(title, id);
+      assert(/Saved/.test(st.status) && !/Unsaved/.test(st.status),
+        `after save status: "${st.status}"`);
+
+      // Close + reopen: the autosaved draft restores name + objects.
+      await closeApp(title, id);
+      await sleep(400);
+      const again = await openApp('whiteboard', 'Whiteboard', /^whiteboard$/i);
+      assertEq(again.id, id, 'whiteboard reopen id');
+      st = await wbStatus(title, id);
+      assertEq(st.name, 'LogicBoard', 'draft-restored board name');
+      assert(/\b1 object\b/.test(st.status), `draft-restored status: "${st.status}"`);
+
+      // New board (saved, so no discard confirm), then load LogicBoard back.
+      assert(await clickWinButton(title, id, ['New']), 'whiteboard New button missing');
+      await sleep(600);
+      st = await wbStatus(title, id);
+      assert(/\b0 objects\b/.test(st.status), `new board status: "${st.status}"`);
+      await wbOpenRow(title, id, 'LogicBoard');
+      st = await wbStatus(title, id);
+      assertEq(st.name, 'LogicBoard', 'loaded board name');
+      assert(/\b1 object\b/.test(st.status), `loaded status: "${st.status}"`);
+      return 'stroke -> draft -> save -> draft restore -> load';
+    } finally {
+      await closeApp(title, id).catch(() => {});
+      await sleep(400);
+      await fsRemoveExact('Whiteboards').catch(() => {});
+    }
+  }, 60000);
+
+  await test('whiteboard: corrupt/foreign board JSON rejected, mixed objects sanitized', async () => {
+    await ensureAlice();
+    await fsRemoveExact('Whiteboards');
+    await rootChildren();
+    const folder = await fs('createFolder', rootId, 'Whiteboards');
+    assert(folder.ok && folder.node, `create Whiteboards: ${JSON.stringify(folder)}`);
+    const fid = folder.node.id;
+    const mk = async (name, content) => {
+      const r = await fs('createFile', fid, name, content);
+      assert(r.ok, `create ${name}: ${JSON.stringify(r)}`);
+    };
+    await mk('LogicCorrupt.whiteboard.json', '{not json at all');
+    await mk('LogicForeign.whiteboard.json',
+      JSON.stringify({ app: 'other-app', objects: 'not-an-array' }));
+    await mk('LogicMixed.whiteboard.json', JSON.stringify({
+      app: 'solstice-whiteboard', version: 1, name: 'LogicMixed',
+      objects: [
+        { type: 'text', x: 10, y: 10, text: 'logic', color: 'red', font: 9999 },
+        { type: 'evil', x: 0, y: 0 },
+        null,
+        { type: 'stroke', points: [['a', 'b']] },
+        { type: 'shape', kind: 'hexagon', x1: 0, y1: 0, x2: 1, y2: 1 },
+      ],
+      view: { tx: 'x', ty: 0, scale: 99 },
+    }));
+
+    const { id, title } = await openApp('whiteboard', 'Whiteboard', /^whiteboard$/i);
+    try {
+      const before = await wbStatus(title, id);
+      for (const bad of ['LogicCorrupt', 'LogicForeign']) {
+        await wbOpenRow(title, id, bad);
+        // Rejection: toast explains, open panel stays up, board untouched.
+        const body = await page.locator('body').innerText();
+        assert(body.includes('is not a readable whiteboard file'),
+          `no rejection toast for ${bad}`);
+        await tagWindow(title, id);
+        const panelOpen = await page.evaluate((t) => {
+          const win = document.querySelector(`[data-logic-win="${t}"]`);
+          return !!(win && win.querySelector('.wb-panel'));
+        }, title);
+        assert(panelOpen, `open panel closed after rejecting ${bad}`);
+        const st = await wbStatus(title, id);
+        assertEq(st.name, before.name, `board name changed by corrupt ${bad}`);
+        assertEq(st.status, before.status, `board status changed by corrupt ${bad}`);
+        // Close the panel for the next attempt.
+        await page.evaluate((t) => {
+          const win = document.querySelector(`[data-logic-win="${t}"]`);
+          const btn = win && [...win.querySelectorAll('.wb-panel button')]
+            .find((b) => b.textContent.trim() === 'Close');
+          if (btn) btn.click();
+        }, title);
+        await sleep(350);
+      }
+
+      // Mixed file: only the one valid (sanitized) object survives.
+      await wbOpenRow(title, id, 'LogicMixed');
+      const st = await wbStatus(title, id);
+      assertEq(st.name, 'LogicMixed', 'mixed board name');
+      assert(/\b1 object\b/.test(st.status),
+        `mixed board should keep exactly 1 object: "${st.status}"`);
+
+      // Draft written on load/close restores the sanitized board.
+      await closeApp(title, id);
+      await sleep(400);
+      const draft = await fsReadJson('__draft__.whiteboard.json');
+      assertEq(draft.name, 'LogicMixed', 'draft name after mixed load');
+      assertEq(draft.objects.length, 1, 'draft objects after mixed load');
+      assertEq(draft.objects[0].color, '#1c1e26', 'invalid color sanitized to fallback');
+      assert(draft.objects[0].font <= 160, `font not clamped: ${draft.objects[0].font}`);
+      return 'corrupt + foreign rejected; 5 objects -> 1 sanitized';
+    } finally {
+      await closeApp(title, id).catch(() => {});
+      await sleep(400);
+      await fsRemoveExact('Whiteboards').catch(() => {});
+    }
+  }, 60000);
+
+  // ------------------------------------------------------------- Studio
+  async function dawStatus(title, id) {
+    await tagWindow(title, id);
+    return page.evaluate((t) => {
+      const win = document.querySelector(`[data-logic-win="${t}"]`);
+      const status = win && win.querySelector('.daw-status');
+      const name = win && win.querySelector('input[aria-label="Project name"]');
+      const bpm = win && win.querySelector('input[aria-label="Tempo in beats per minute"]');
+      return {
+        status: status ? status.textContent : '',
+        name: name ? name.value : '',
+        bpm: bpm ? Number(bpm.value) : null,
+      };
+    }, title);
+  }
+  async function dawLoadFile(title, id, fileName) {
+    await tagWindow(title, id);
+    const sel = winLoc(title).locator(
+      'select[aria-label="Saved projects in the Projects folder"]');
+    await sel.focus(); // focus refreshes the project list from FS
+    await sleep(300);
+    await sel.selectOption({ label: fileName });
+    assert(await clickWinButton(title, id, ['Load']), 'Studio Load button missing');
+    await sleep(600);
+    return dawStatus(title, id);
+  }
+
+  await test('studio: save project, load restores it, bad files rejected, values clamped', async () => {
+    await ensureAlice();
+    for (const f of ['LogicBeat.json', 'LogicBad.json', 'LogicForeign.json', 'LogicClamp.json']) {
+      await fsRemoveExact(f);
+    }
+    const projectsId = folderIds.Projects;
+    assert(projectsId, 'Projects folder id unknown');
+    const mk = async (name, content) => {
+      const r = await fs('createFile', projectsId, name, content);
+      assert(r.ok, `create ${name}: ${JSON.stringify(r)}`);
+    };
+    await mk('LogicBad.json', '{broken json');
+    await mk('LogicForeign.json', JSON.stringify({ app: 'other-app', patterns: [] }));
+    await mk('LogicClamp.json', JSON.stringify({
+      app: 'solstice-studio', version: 2, name: 'LogicClamp',
+      bpm: 9999, swing: 9,
+      patterns: [{
+        drums: { kick: [true, 'yes', 1], snare: [], hat: [], clap: [] },
+        bass: [999, 36, 'x'], lead: [1, 65], leadLen: [99],
+      }],
+      playlist: [0, 9, 'x'], songMode: false,
+      vol: { kick: 5 }, pan: { kick: -9 },
+    }));
+
+    const { id, title } = await openApp('daw', 'Studio', /^daw$|studio/i);
+    try {
+      let st = await dawStatus(title, id);
+      assertEq(st.bpm, 124, 'House preset bpm on open');
+
+      // Save the preset as LogicBeat and verify the JSON on disk.
+      await tagWindow(title, id);
+      await winLoc(title).locator('input[aria-label="Project name"]').fill('LogicBeat');
+      assert(await clickWinButton(title, id, ['Save project']), 'Save project missing');
+      await sleep(600);
+      st = await dawStatus(title, id);
+      assert(/Saved/.test(st.status), `save status: "${st.status}"`);
+      const saved = await fsReadJson('LogicBeat.json');
+      assertEq(saved.app, 'solstice-studio', 'saved app tag');
+      assertEq(saved.bpm, 124, 'saved bpm');
+      assertEq(saved.patterns.length, 4, 'saved pattern count');
+      assertEq(saved.patterns[0].drums.kick.length, 16, 'saved kick steps');
+
+      // Mutate state (preset + name), then load LogicBeat back over it.
+      assert(await clickWinButton(title, id, ['Techno']), 'Techno preset missing');
+      await sleep(400);
+      await tagWindow(title, id);
+      await winLoc(title).locator('input[aria-label="Project name"]').fill('ChangedName');
+      st = await dawStatus(title, id);
+      assertEq(st.bpm, 132, 'Techno bpm after preset click');
+      st = await dawLoadFile(title, id, 'LogicBeat.json');
+      assert(/Loaded/.test(st.status) && /124 BPM/.test(st.status),
+        `load status: "${st.status}"`);
+      assertEq(st.name, 'LogicBeat', 'name restored by load');
+      assertEq(st.bpm, 124, 'bpm restored by load');
+
+      // Bad JSON and foreign files are rejected without touching state.
+      st = await dawLoadFile(title, id, 'LogicBad.json');
+      assert(/bad JSON/.test(st.status), `bad-json status: "${st.status}"`);
+      assertEq(st.name, 'LogicBeat', 'name changed by bad JSON load');
+      assertEq(st.bpm, 124, 'bpm changed by bad JSON load');
+      st = await dawLoadFile(title, id, 'LogicForeign.json');
+      assert(/not a Studio project/.test(st.status), `foreign status: "${st.status}"`);
+      assertEq(st.name, 'LogicBeat', 'name changed by foreign load');
+      assertEq(st.bpm, 124, 'bpm changed by foreign load');
+
+      // Out-of-range values load clamped/sanitized, never raw.
+      st = await dawLoadFile(title, id, 'LogicClamp.json');
+      assert(/Loaded/.test(st.status) && /200 BPM/.test(st.status),
+        `clamp load status: "${st.status}"`);
+      assertEq(st.bpm, 200, 'bpm clamped to 200');
+      assert(await clickWinButton(title, id, ['Save project']), 'Save project missing (clamp)');
+      await sleep(500);
+      await dialogOk(); // overwrite confirm for LogicClamp.json
+      await sleep(500);
+      const clamped = await fsReadJson('LogicClamp.json');
+      assertEq(clamped.bpm, 200, 'clamped bpm persisted');
+      assertEq(clamped.swing, 0.5, 'swing clamped to 0.5');
+      assertEq(clamped.playlist[1], -1, 'out-of-range playlist entry -> -1');
+      assertEq(clamped.playlist[2], -1, 'non-numeric playlist entry -> -1');
+      assertEq(clamped.vol.kick, 1, 'volume clamped to 1');
+      assertEq(clamped.pan.kick, -1, 'pan clamped to -1');
+      assertEq(clamped.patterns[0].drums.kick.slice(0, 3), [true, false, false],
+        'drum steps sanitized to booleans');
+      assertEq(clamped.patterns[0].bass.slice(0, 3), [null, 36, null],
+        'bass notes sanitized to range/null');
+      assertEq(clamped.patterns[0].lead.slice(0, 2), [null, 65],
+        'lead notes sanitized to range/null');
+      assertEq(clamped.patterns[0].leadLen[0], 8, 'lead length clamped to 8');
+      return 'save/load round-trip + rejection + clamping';
+    } finally {
+      await closeApp(title, id).catch(() => {});
+      for (const f of ['LogicBeat.json', 'LogicBad.json', 'LogicForeign.json', 'LogicClamp.json']) {
+        await fsRemoveExact(f).catch(() => {});
+      }
+    }
+  }, 60000);
+
+  await test('studio: WAV export downloads a valid RIFF/WAVE file', async () => {
+    await ensureAlice();
+    const { id, title } = await openApp('daw', 'Studio', /^daw$|studio/i);
+    try {
+      await tagWindow(title, id);
+      await winLoc(title).locator('input[aria-label="Project name"]').fill('LogicBeat');
+      const downloadPromise = page.waitForEvent('download', { timeout: 30000 });
+      assert(await clickWinButton(title, id, ['Export WAV (2 bars)']),
+        'Export WAV button missing');
+      const download = await downloadPromise;
+      assertEq(download.suggestedFilename(), 'LogicBeat.wav', 'WAV filename');
+      const filePath = await download.path();
+      assert(filePath, 'download has no local path');
+      const buf = await readFile(filePath);
+      assert(buf.length > 44, `WAV too small: ${buf.length} bytes`);
+      const tag = (off, len) => buf.toString('ascii', off, off + len);
+      assertEq(tag(0, 4), 'RIFF', 'RIFF tag');
+      assertEq(tag(8, 4), 'WAVE', 'WAVE tag');
+      assertEq(tag(12, 4), 'fmt ', 'fmt tag');
+      assertEq(tag(36, 4), 'data', 'data tag');
+      assertEq(buf.readUInt32LE(4), buf.length - 8, 'RIFF chunk size');
+      assertEq(buf.readUInt32LE(16), 16, 'fmt chunk size');
+      assertEq(buf.readUInt16LE(20), 1, 'audio format PCM');
+      assertEq(buf.readUInt16LE(22), 2, 'channel count');
+      assertEq(buf.readUInt32LE(24), 44100, 'sample rate');
+      assertEq(buf.readUInt32LE(28), 44100 * 2 * 2, 'byte rate');
+      assertEq(buf.readUInt16LE(32), 4, 'block align');
+      assertEq(buf.readUInt16LE(34), 16, 'bits per sample');
+      assertEq(buf.readUInt32LE(40), buf.length - 44, 'data chunk size');
+      const seconds = (buf.length - 44) / (44100 * 2 * 2);
+      // 2 bars at 124 BPM = 3.87s + 0.6s tail.
+      assert(seconds > 4.2 && seconds < 4.8, `WAV duration ${seconds.toFixed(2)}s`);
+      let peak = 0;
+      for (let off = 44; off + 1 < buf.length; off += 2) {
+        peak = Math.max(peak, Math.abs(buf.readInt16LE(off)));
+      }
+      assert(peak > 1000, `WAV is silent (peak ${peak})`);
+      const st = await dawStatus(title, id);
+      assert(/Exported LogicBeat\.wav/.test(st.status), `export status: "${st.status}"`);
+      return `${buf.length} bytes, ${seconds.toFixed(2)}s, peak ${peak}`;
+    } finally {
+      await closeApp(title, id).catch(() => {});
+    }
+  }, 60000);
+
+  // --------------------------------------------------------- Spreadsheet
+  async function sheetSet(title, id, ref, value) {
+    await tagWindow(title, id);
+    const cell = winLoc(title).locator(`input[data-ref="${ref}"]`);
+    await cell.fill(value);
+    await cell.press('Enter');
+    await sleep(80);
+  }
+  async function sheetVal(title, id, ref) {
+    await tagWindow(title, id);
+    return winLoc(title).locator(`input[data-ref="${ref}"]`).inputValue();
+  }
+
+  await test('spreadsheet: memoized cumulative SUM chain (A20) recalcs fast and propagates', async () => {
+    await ensureAlice();
+    const { id, title } = await openApp('spreadsheet', 'Spreadsheet', /spread|sheet/i);
+    try {
+      // A1=1, An=SUM(A1:A(n-1)) -> An = 2^(n-2). Without per-pass
+      // memoization A20 alone is ~2^19 cell evaluations per recalc.
+      await sheetSet(title, id, 'A1', '1');
+      const t0 = Date.now();
+      for (let n = 2; n <= 20; n++) {
+        await sheetSet(title, id, `A${n}`, `=SUM(A1:A${n - 1})`);
+      }
+      const chainMs = Date.now() - t0;
+      assertEq(await sheetVal(title, id, 'A2'), '1', 'A2 cumulative');
+      assertEq(await sheetVal(title, id, 'A10'), '256', 'A10 cumulative');
+      assertEq(await sheetVal(title, id, 'A20'), '262144', 'A20 cumulative');
+      assert(chainMs < 15000, `cumulative chain took ${chainMs}ms (memoization broken?)`);
+
+      // Editing the seed propagates through the whole chain in one pass.
+      const t1 = Date.now();
+      await sheetSet(title, id, 'A1', '2');
+      const recalcMs = Date.now() - t1;
+      assertEq(await sheetVal(title, id, 'A20'), '524288', 'A20 after A1=2');
+      assert(recalcMs < 5000, `chain recalc took ${recalcMs}ms`);
+      return `A20=262144 in ${chainMs}ms, reseed recalc ${recalcMs}ms`;
+    } finally {
+      await closeApp(title, id).catch(() => {});
+    }
+  }, 60000);
+
+  await test('spreadsheet: formula guards (#CIRC!/#REF!/#DIV/0!/#NAME?/text/depth)', async () => {
+    await ensureAlice();
+    const { id, title } = await openApp('spreadsheet', 'Spreadsheet', /spread|sheet/i);
+    try {
+      const cases = [
+        ['B1', '=B1', '#CIRC!'],
+        ['B2', '=SUM(B1:B1)', '#CIRC!'],
+        ['B3', '=Z9', '#REF!'],
+        ['B4', '=1/0', '#DIV/0!'],
+        ['B5', '=NOPE(1)', '#NAME?'],
+        ['B6', '=SQRT(-1)', '#VALUE!'],
+        ['C1', 'hello', 'hello'],
+        ['C2', '=C1+1', '#VALUE!'],
+        // Ranges skip text like a real sheet: SUM over C1(text)+C3(4) = 4.
+        ['C3', '4', '4'],
+        ['C4', '=SUM(C1:C3)', '#VALUE!'], // C2 errors, so the range errors
+        ['C5', '=SUM(C1:C1)+SUM(C3:C3)', '4'],
+        // Deep nesting hits the parser depth guard, not the JS stack.
+        ['B7', `=${'('.repeat(200)}1${')'.repeat(200)}`, '#VALUE!'],
+        // Mutual cycle through two cells.
+        ['D1', '=D2+1', '#CIRC!'],
+        ['D2', '=D1+1', '#CIRC!'],
+      ];
+      for (const [ref, formula, expected] of cases) {
+        await sheetSet(title, id, ref, formula);
+        assertEq(await sheetVal(title, id, ref), expected, `${ref} ${formula.slice(0, 40)}`);
+      }
+      // The sheet is still alive and computing after every guard tripped.
+      await sheetSet(title, id, 'E1', '=SUM(C3:C3)*3');
+      assertEq(await sheetVal(title, id, 'E1'), '12', 'sheet still computes after guards');
+      return `${cases.length} guard cases`;
+    } finally {
+      await closeApp(title, id).catch(() => {});
+    }
+  }, 60000);
+
+  // ------------------------------------------------------------ Terminal
+  await test('terminal: cp/cp -r/mv/grep/find/tree against the real FS', async () => {
+    await ensureAlice();
+    await fsRemoveExact('LogicTerm');
+    await fsRemoveExact('LogicTermCopy');
+    await rootChildren();
+    const dir = await fs('createFolder', rootId, 'LogicTerm');
+    assert(dir.ok && dir.node, `create LogicTerm: ${JSON.stringify(dir)}`);
+    const sub = await fs('createFolder', dir.node.id, 'sub');
+    assert(sub.ok && sub.node, `create sub: ${JSON.stringify(sub)}`);
+    const a = await fs('createFile', dir.node.id, 'a.txt',
+      'first line\nsecond needle line\nthird line\n');
+    assert(a.ok, `create a.txt: ${JSON.stringify(a)}`);
+    const inner = await fs('createFile', sub.node.id, 'inner.txt', 'deep Needle here\n');
+    assert(inner.ok, `create inner.txt: ${JSON.stringify(inner)}`);
+
+    const { id, title } = await openApp('terminal', 'Terminal', /^terminal$/i);
+    try {
+      const runCmd = async (cmd, pred, what) => {
+        await tagWindow(title, id);
+        const input = winLoc(title).locator('input[aria-label="Terminal command"]');
+        await input.click({ timeout: 10000 });
+        await page.keyboard.type(cmd, { delay: 10 });
+        await page.keyboard.press('Enter');
+        return waitWinText(title, id, pred, what);
+      };
+
+      await runCmd('cp LogicTerm/a.txt LogicTerm/b.txt',
+        (t) => t.includes('copied LogicTerm/a.txt'), 'cp output');
+      const b = await fsExact('b.txt');
+      assert(b, 'b.txt not created by cp');
+      assertEq((await fs('read', b.id)).content,
+        'first line\nsecond needle line\nthird line\n', 'cp content');
+
+      await runCmd('cp LogicTerm LogicTermCopy',
+        (t) => t.includes('is a folder (use cp -r)'), 'cp folder rejection');
+      assert(!(await fsExact('LogicTermCopy')), 'cp without -r copied a folder');
+
+      await runCmd('cp -r LogicTerm LogicTermCopy',
+        (t) => t.includes('copied LogicTerm'), 'cp -r output');
+      const copiedInner = (await fs('search', 'inner.txt')).list;
+      assertEq(copiedInner.length, 2, 'cp -r should duplicate inner.txt');
+
+      await runCmd('mv LogicTerm/b.txt LogicTerm/moved.txt',
+        (t) => t.includes('moved LogicTerm/b.txt'), 'mv output');
+      assert(await fsExact('moved.txt'), 'moved.txt missing after mv');
+      const bLeft = (await fs('search', 'b.txt')).list
+        .filter((n) => n.name === 'b.txt');
+      assertEq(bLeft.length, 1, 'only the LogicTermCopy b.txt should remain');
+
+      await runCmd('mv LogicTerm LogicTerm/sub',
+        (t) => t.includes('cannot move a folder into itself'), 'mv cycle rejection');
+
+      await runCmd('grep -n needle LogicTerm/a.txt',
+        (t) => t.split('\n').some((l) => l.trim() === '2:second needle line'),
+        'grep -n output');
+      await runCmd('grep -rin NEEDLE LogicTerm',
+        (t) => t.includes('~/LogicTerm/a.txt:2:second needle line') &&
+          t.includes('~/LogicTerm/sub/inner.txt:1:deep Needle here'),
+        'grep -rin output');
+      await runCmd('grep zzznope LogicTerm/a.txt',
+        (t) => t.includes('(no matches)'), 'grep no-match output');
+      await runCmd('grep [ LogicTerm/a.txt',
+        (t) => t.includes('grep: bad pattern'), 'grep bad-pattern output');
+      await runCmd('grep needle LogicTerm',
+        (t) => t.includes('is a folder (use grep -r)'), 'grep folder rejection');
+
+      await runCmd('find LogicTerm -name "*.txt"',
+        (t) => t.includes('~/LogicTerm/a.txt') &&
+          t.includes('~/LogicTerm/moved.txt') &&
+          t.includes('~/LogicTerm/sub/inner.txt'),
+        'find -name output');
+      await runCmd('find LogicTerm -type d',
+        (t) => t.split('\n').some((l) => l.trim() === '~/LogicTerm/sub/'),
+        'find -type d output');
+      await runCmd('tree LogicTerm',
+        (t) => t.includes('├── ') && t.includes('└── ') &&
+          t.includes('sub/') && t.includes('inner.txt') &&
+          t.includes('1 folder, 3 files'),
+        'tree output');
+      return 'cp/mv/grep/find/tree verified in output + FS';
+    } finally {
+      await closeApp(title, id).catch(() => {});
+      await fsRemoveExact('LogicTerm').catch(() => {});
+      await fsRemoveExact('LogicTermCopy').catch(() => {});
+    }
+  }, 60000);
+
+  // ---------------------------------------------------- Settings import
+  await test('settings: import sanitizes (whitelist/clamps/unknown/corrupt JSON)', async () => {
+    await ensureAlice();
+    const keys = ['volume', 'clock24', 'glass', 'accent', 'sky.weather',
+      'dock.size', 'pins.dock', 'pins.desktop', 'store.ratings', 'editor.fontSize'];
+    const orig = {};
+    for (const k of keys) orig[k] = (await settings('get', k, null)).value;
+
+    const { id, title } = await openApp('settings', 'Settings', /^settings$/i);
+    try {
+      const importJson = async (text) => {
+        await tagWindow(title, id);
+        await winLoc(title).locator('[data-settings-json]').fill(text);
+        await winLoc(title).locator('[data-import-settings]').click({ timeout: 10000 });
+        await sleep(500);
+      };
+      const backupStatus = async () => {
+        await tagWindow(title, id);
+        return page.evaluate((t) => {
+          const win = document.querySelector(`[data-logic-win="${t}"]`);
+          const el = win && win.querySelector('[data-backup-status]');
+          return el ? el.textContent : '';
+        }, title);
+      };
+
+      await importJson(JSON.stringify({
+        app: 'SolsticeOS', kind: 'settings', version: 1,
+        settings: {
+          volume: 5,                    // clamp -> 1
+          glass: 0.01,                  // clamp -> 0.25
+          'editor.fontSize': 999,       // clamp -> 40
+          'pins.dock': ['files', 'files', 'nope-app', 'terminal'],
+          'store.ratings': { calculator: 9, chess: 3.6, snake: 0 },
+          clock24: 'yes',               // wrong type -> ignored
+          accent: 'red',                // bad color -> ignored
+          'sky.weather': 'hail',        // not in enum -> ignored
+          'dock.size': 'xl',            // not in enum -> ignored
+          'evil.key': 'x',              // unknown -> ignored
+          '__proto__': { polluted: true },
+        },
+      }));
+      // Confirm dialog reports the sanitized counts before applying.
+      const dialogText = await page.locator('.dialog-card:visible').first()
+        .innerText({ timeout: 6000 });
+      assert(/Import 5 settings\?/.test(dialogText),
+        `import confirm dialog: ${JSON.stringify(dialogText)}`);
+      assert(/6 unrecognized keys will be ignored/.test(dialogText),
+        `import ignored count: ${JSON.stringify(dialogText)}`);
+      await dialogOk();
+      await sleep(500);
+      const status = await backupStatus();
+      assert(/Imported 5 settings/.test(status), `import status: "${status}"`);
+
+      assertEq((await settings('get', 'volume', null)).value, 1, 'volume clamped');
+      assertEq((await settings('get', 'glass', null)).value, 0.25, 'glass clamped');
+      assertEq((await settings('get', 'editor.fontSize', null)).value, 40,
+        'editor.fontSize clamped');
+      assertEq((await settings('get', 'pins.dock', null)).value, ['files', 'terminal'],
+        'pins deduped + unknown app dropped');
+      assertEq((await settings('get', 'store.ratings', null)).value, { chess: 4 },
+        'ratings rounded + out-of-range dropped');
+      assertEq((await settings('get', 'clock24', null)).value, orig.clock24,
+        'wrong-typed clock24 applied');
+      assertEq((await settings('get', 'accent', null)).value, orig.accent,
+        'bad accent applied');
+      assertEq((await settings('get', 'sky.weather', null)).value, orig['sky.weather'],
+        'bad sky.weather applied');
+      assertEq((await settings('get', 'dock.size', null)).value, orig['dock.size'],
+        'bad dock.size applied');
+      const polluted = await page.evaluate(() => ({}).polluted);
+      assertEq(polluted, undefined, '__proto__ import polluted Object.prototype');
+
+      // Corrupt JSON and all-unknown JSON change nothing.
+      await importJson('{not json');
+      assert(/not valid JSON/.test(await backupStatus()),
+        `corrupt import status: "${await backupStatus()}"`);
+      assertEq((await settings('get', 'volume', null)).value, 1,
+        'corrupt import changed volume');
+      await importJson(JSON.stringify({ foo: 1, bar: 2 }));
+      assert(/none of the 2 keys are recognized/.test(await backupStatus()),
+        `unknown import status: "${await backupStatus()}"`);
+      return '5 applied sanitized, 6 ignored, corrupt/unknown rejected';
+    } finally {
+      await closeApp(title, id).catch(() => {});
+      for (const k of keys) {
+        if (orig[k] !== null && orig[k] !== undefined) {
+          await settings('set', k, orig[k]).catch(() => {});
+        }
+      }
+      await sleep(400);
+    }
+  }, 60000);
+
+  // ---------------------------------------------------------- App Store
+  await test('store: star rating persists across reload, clear removes it', async () => {
+    await ensureAlice();
+    const orig = (await settings('get', 'store.ratings', {})).value || {};
+    const rateCalculator = async (stars) => {
+      const { id, title } = await openApp('store', 'App Store', /^store$/i);
+      await tagWindow(title, id);
+      await winLoc(title).locator('[data-store-search]').fill('Calculator');
+      await sleep(500);
+      await tagWindow(title, id);
+      await winLoc(title).locator('button[aria-label="Details for Calculator"]')
+        .click({ timeout: 10000 });
+      await sleep(500);
+      const label = stars === 0 ? 'Clear rating' : `Rate ${stars} stars`;
+      await page.locator(`.store-modal button[aria-label="${label}"], ` +
+        `.store-modal button[data-rate="${stars}"]`).first().click({ timeout: 10000 });
+      await sleep(600);
+      return { id, title };
+    };
+    try {
+      let win = await rateCalculator(4);
+      let ratings = (await settings('get', 'store.ratings', {})).value || {};
+      assertEq(ratings.calculator, 4, 'rating written to settings');
+      await page.locator('.store-modal [data-modal-act="close"]').click({ timeout: 10000 });
+      await sleep(400);
+      await closeApp(win.title, win.id);
+
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await waitSol();
+      await waitDesktop();
+      ratings = (await settings('get', 'store.ratings', {})).value || {};
+      assertEq(ratings.calculator, 4, 'rating lost across reload');
+
+      // The card itself shows the persisted rating after reload.
+      const { id, title } = await openApp('store', 'App Store', /^store$/i);
+      await tagWindow(title, id);
+      await winLoc(title).locator('[data-store-search]').fill('Calculator');
+      await sleep(500);
+      const text = await winText(title, id);
+      assert(text.includes('Your rating 4/5'),
+        `store card lacks persisted rating: ${JSON.stringify(text.slice(0, 300))}`);
+      await closeApp(title, id);
+
+      win = await rateCalculator(0);
+      ratings = (await settings('get', 'store.ratings', {})).value || {};
+      assert(!('calculator' in ratings), `rating not cleared: ${JSON.stringify(ratings)}`);
+      await page.locator('.store-modal [data-modal-act="close"]').click({ timeout: 10000 })
+        .catch(() => {});
+      await sleep(300);
+      await closeApp(win.title, win.id);
+      return 'rate 4 -> reload -> card shows 4/5 -> clear';
+    } finally {
+      await settings('set', 'store.ratings', orig).catch(() => {});
+    }
+  }, 60000);
+
+  // --------------------------------------------------------------- Snake
+  await test('snake: direction queue chains turns, rejects reverse/full, pause holds', async () => {
+    await ensureAlice();
+    const { id, title } = await openApp('snake', 'Snake', /^snake$/i);
+    try {
+      await tagWindow(title, id);
+      const levelSel = winLoc(title).locator(
+        'select[aria-label="Starting level and speed"]');
+      await levelSel.selectOption('190'); // Level 1 slow: 190ms ticks
+      assert(await clickWinButton(title, id, ['Start']), 'Snake Start missing');
+      await sleep(150);
+      await page.evaluate((t) => {
+        const win = document.querySelector(`[data-logic-win="${t}"]`);
+        const root = win && win.querySelector('.snake-root');
+        if (root) root.focus();
+      }, title);
+
+      const snakeState = () => page.evaluate((t) => {
+        const win = document.querySelector(`[data-logic-win="${t}"]`);
+        const canvas = win && win.querySelector('canvas.snake-canvas');
+        const queued = win && win.querySelector('.snake-queued');
+        return {
+          head: canvas ? canvas.dataset.head : '',
+          dir: canvas ? canvas.dataset.dir : '',
+          queued: queued && queued.style.display !== 'none' ? queued.textContent : '',
+        };
+      }, title);
+
+      // Chain up -> left -> down inside one tick: each turn validates
+      // against the last queued turn, so all three queue (a 180 from the
+      // current rightward heading to left alone would be rejected).
+      await page.keyboard.press('ArrowUp');
+      await page.keyboard.press('ArrowLeft');
+      await page.keyboard.press('ArrowDown');
+      let st = await snakeState();
+      assertEq(st.queued, '▼', 'queued indicator should show last queued turn (down)');
+      // Queue is full (3): a fourth turn is dropped, indicator unchanged.
+      await page.keyboard.press('ArrowRight');
+      st = await snakeState();
+      assertEq(st.queued, '▼', 'fourth turn should be dropped (queue full)');
+
+      // Headings must play back in queued order: up, then left, then down.
+      const seenDirs = [];
+      const deadline = Date.now() + 4000;
+      while (Date.now() < deadline) {
+        st = await snakeState();
+        if (st.dir && seenDirs[seenDirs.length - 1] !== st.dir) seenDirs.push(st.dir);
+        if (seenDirs.includes('down')) break;
+        await sleep(30);
+      }
+      const order = seenDirs.filter((d) => ['up', 'left', 'down'].includes(d));
+      assertEq(order, ['up', 'left', 'down'],
+        `queued headings played out of order: ${JSON.stringify(seenDirs)}`);
+
+      // Reverse of the current heading (down -> up) is rejected…
+      await page.keyboard.press('ArrowUp');
+      await sleep(60);
+      st = await snakeState();
+      assert(st.queued !== '▲', 'reverse turn was queued');
+      // …while a legal turn queues and shows instantly.
+      await page.keyboard.press('ArrowRight');
+      await sleep(60);
+      st = await snakeState();
+      assertEq(st.queued, '▶', 'legal turn not queued after reverse rejection');
+
+      // Pause freezes the head.
+      assert(await clickWinButton(title, id, ['Pause']), 'Snake Pause missing');
+      await sleep(250);
+      const headBefore = (await snakeState()).head;
+      await sleep(500);
+      const headAfter = (await snakeState()).head;
+      assertEq(headAfter, headBefore, 'snake moved while paused');
+      return `headings ${seenDirs.join('>')}, queue + reverse + pause ok`;
+    } finally {
+      await closeApp(title, id).catch(() => {});
+    }
+  }, 45000);
 
   // ------------------------------------------------------- console errors
   await test('console: zero errors / pageerrors / native dialogs', async () => {

@@ -1,7 +1,10 @@
 /* SolsticeOS — Studio (DAW), Backend 4.
-   16-step sequencer: 4 drum tracks + bass + lead piano-roll (C4–C5),
-   lookahead scheduler, presets, live keyboard play/record, project
-   save/load to FS Projects/, WAV export via OfflineAudioContext. */
+   16-step sequencer: 4 drum tracks + bass + lead piano-roll (C4–C5)
+   with drag-move notes, per-note velocity + humanize timing offsets,
+   scale highlight/snap, metronome + count-in record, pattern
+   duplicate to any slot, lookahead scheduler, presets, live keyboard
+   play/record, project save/load (v3; v1/v2 migrate) to FS Projects/,
+   WAV export via OfflineAudioContext honoring velocity/length/offset. */
 (function () {
   'use strict';
   var Sol = (window.Sol = window.Sol || {});
@@ -21,6 +24,8 @@
   ];
   var BASS_SCALE = [36, 39, 41, 43, 46, 48]; // C2 Eb2 F2 G2 Bb2 C3 — click cycles
   var LEAD_TOP = 72, LEAD_BOTTOM = 60;       // C5 down to C4 (13 rows)
+  var SCALES = { major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10] };
+  function fill16(v) { var a = []; for (var i = 0; i < STEPS; i++) a.push(v); return a; }
 
   function pat(str) { // "x...x..." -> bool[16]
     var out = [];
@@ -90,45 +95,67 @@
     '.daw-bpm{font-variant-numeric:tabular-nums;min-width:64px;font-size:13px}',
     '.daw-status{font-size:12px;opacity:.9;min-height:16px}',
     '.daw-section{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;opacity:.75;margin-top:2px}',
-    '.daw-scroll{overflow-x:auto;overflow-y:hidden;padding-bottom:6px;-webkit-overflow-scrolling:touch}',
-    '.daw-grid{min-width:820px;display:flex;flex-direction:column;gap:3px}',
-    '.daw-row{display:grid;grid-template-columns:168px repeat(16,1fr);gap:3px;align-items:center}',
-    '.daw-trackhead{display:flex;flex-wrap:wrap;align-items:center;gap:3px 4px;min-width:0}',
+    '.daw-scroll{overflow-x:auto;overflow-y:hidden;padding-bottom:6px;-webkit-overflow-scrolling:touch;max-width:100%;min-width:0}',
+    '.daw-grid{min-width:900px;width:100%;display:flex;flex-direction:column;gap:3px}',
+    '.daw-row{display:grid;grid-template-columns:184px repeat(16,minmax(0,1fr));gap:3px;align-items:stretch}',
+    '.daw-trackhead{display:grid;grid-template-columns:auto 40px 40px minmax(14px,1fr);align-items:center;gap:3px 4px;min-width:0}',
+    '.daw-leadhead{max-width:400px}',
     '.daw-trackname{font-size:12px;font-weight:600;flex:none}',
     '.daw-mute,.daw-solo{padding:2px 7px;font-size:11px;flex:none;min-height:40px;min-width:40px}',
     '.daw-mute[aria-pressed="true"]{background:#c0392b;color:#fff}',
     '.daw-solo[aria-pressed="true"]{background:#d4a017;color:#1a1206}',
-    '.daw-meter{flex:1 1 18px;height:8px;border-radius:4px;background:rgba(128,128,128,.25);overflow:hidden;min-width:16px}',
+    '.daw-meter{height:8px;border-radius:4px;background:rgba(128,128,128,.25);overflow:hidden;min-width:14px}',
     '.daw-meter-fill{display:block;height:100%;width:0;background:linear-gradient(90deg,#37c978,#e8c33d,#e05252);transition:width .28s ease-out}',
-    '.daw-sliderwrap{display:flex;align-items:center;gap:2px;font-size:10px;opacity:.9}',
-    '.daw-vol,.daw-pan{width:52px;min-width:0;height:40px}',
-    '.daw-step{height:42px;border-radius:6px;border:1px solid var(--glass-border,rgba(128,128,128,.4));background:rgba(128,128,128,.14);cursor:pointer;padding:0;font-size:9px;color:inherit;touch-action:pan-y;user-select:none;-webkit-user-select:none}',
+    '.daw-sliderwrap{display:flex;align-items:center;gap:2px;font-size:10px;opacity:.9;grid-column:span 2;min-width:0}',
+    '.daw-vol,.daw-pan{flex:1 1 auto;width:auto;min-width:0;height:40px}',
+    '.daw-step{min-height:42px;height:auto;min-width:0;position:relative;border-radius:6px;border:1px solid var(--glass-border,rgba(128,128,128,.4));background:rgba(128,128,128,.14);cursor:pointer;padding:0;font-size:9px;color:inherit;touch-action:pan-y;user-select:none;-webkit-user-select:none}',
     '.daw-step.daw-beat{background:rgba(128,128,128,.28)}',
     '.daw-step[aria-pressed="true"]{background:var(--accent,#e8a33d);color:#1a1206;border-color:transparent}',
     '.daw-step.daw-now,.daw-cell.daw-now{box-shadow:inset 0 0 0 2px var(--ink,#fff)}',
-    '.daw-roll{display:grid;grid-template-columns:44px repeat(16,1fr);gap:2px;min-width:760px}',
-    '.daw-rolllabel{font-size:10px;display:flex;align-items:center;justify-content:flex-end;padding-right:6px;opacity:.8}',
-    '.daw-cell{height:30px;border-radius:4px;border:1px solid var(--glass-border,rgba(128,128,128,.35));background:rgba(128,128,128,.10);cursor:pointer;padding:0;touch-action:pan-y;user-select:none;-webkit-user-select:none}',
+    '.daw-roll{display:grid;grid-template-columns:44px repeat(16,minmax(0,1fr));gap:2px;min-width:820px;width:100%}',
+    '.daw-rolllabel{font-size:10px;display:flex;align-items:center;justify-content:flex-end;padding-right:6px;opacity:.8;min-width:0}',
+    '.daw-rolllabel.daw-rootlabel{opacity:1;font-weight:700;color:var(--accent,#e8a33d)}',
+    '.daw-cell{height:40px;min-width:0;position:relative;border-radius:4px;border:1px solid var(--glass-border,rgba(128,128,128,.35));background:rgba(128,128,128,.10);cursor:pointer;padding:0;touch-action:pan-y;user-select:none;-webkit-user-select:none}',
     '.daw-cell.daw-black{background:rgba(0,0,0,.28)}',
+    '.daw-cell.daw-inscale{background:rgba(90,160,255,.16)}',
+    '.daw-cell.daw-black.daw-inscale{background:rgba(90,160,255,.30)}',
+    '.daw-cell.daw-rootnote{box-shadow:inset 0 0 0 1px var(--accent,#e8a33d)}',
+    '.daw-cell.daw-selected{box-shadow:inset 0 0 0 3px var(--ink,#fff);z-index:1}',
+    '.daw-velbar{position:absolute;left:2px;bottom:2px;height:4px;border-radius:2px;background:rgba(0,0,0,.55);pointer-events:none;display:none}',
     '.daw-cell.daw-beat{border-left-width:2px}',
     '.daw-cell[aria-pressed="true"]{background:var(--accent,#e8a33d);border-color:transparent}',
+    '.daw-cell[aria-pressed="true"]{touch-action:none;cursor:grab}',
     '.daw-cell.daw-sustain{background:color-mix(in srgb,var(--accent,#e8a33d) 45%,transparent);border-color:transparent}',
     '.daw-keys{display:flex;gap:2px;min-width:560px}',
-    '.daw-key{flex:1;height:64px;border-radius:0 0 6px 6px;border:1px solid var(--glass-border,rgba(128,128,128,.4));background:rgba(255,255,255,.82);color:#222;cursor:pointer;font-size:10px;padding:0;display:flex;align-items:flex-end;justify-content:center;padding-bottom:4px;touch-action:manipulation}',
+    '.daw-key{flex:1;min-width:0;height:64px;border-radius:0 0 6px 6px;border:1px solid var(--glass-border,rgba(128,128,128,.4));background:rgba(255,255,255,.82);color:#222;cursor:pointer;font-size:10px;padding:0;display:flex;align-items:flex-end;justify-content:center;padding-bottom:4px;touch-action:manipulation}',
     '.daw-key.daw-blackkey{background:#222;color:#eee}',
     '.daw-key:active{background:var(--accent,#e8a33d)}',
-    '.daw-name{min-width:130px;flex:1 1 130px}',
+    '.daw-name{min-width:0;flex:1 1 130px;max-width:100%}',
+    '.daw-vel{width:120px;max-width:40vw;height:40px}',
+    '.daw-toolbar select,.daw-toolbar input{max-width:100%}',
     '.daw-select{max-width:190px;flex:1 1 140px}',
     '.daw-pattern-on{background:var(--accent,#2f7fd0);color:#fff}',
     '.daw-playlist{display:flex;flex-direction:column;gap:4px;margin:4px 0 10px;min-width:640px}',
-    '.daw-playlist-row{display:grid;grid-template-columns:52px repeat(8,1fr);gap:4px;align-items:center}',
-    '.daw-playlist-cell{height:42px;border-radius:6px;border:1px solid var(--glass-border,rgba(255,255,255,.25));background:rgba(127,127,127,.12);color:inherit;font-weight:700;cursor:pointer;touch-action:manipulation}',
+    '.daw-playlist-row{display:grid;grid-template-columns:52px repeat(8,minmax(0,1fr));gap:4px;align-items:center}',
+    '.daw-playlist-cell{height:42px;min-width:0;border-radius:6px;border:1px solid var(--glass-border,rgba(255,255,255,.25));background:rgba(127,127,127,.12);color:inherit;font-weight:700;cursor:pointer;touch-action:manipulation}',
     '.daw-playlist-cell.daw-now{box-shadow:inset 0 0 0 2px var(--ink,#fff)}',
     '.daw-playlist-on{background:var(--accent,#2f7fd0);color:#fff}',
     '.daw-progress{height:6px;border-radius:3px;background:rgba(128,128,128,.25);overflow:hidden}',
     '.daw-progress-fill{display:block;height:100%;width:0;background:var(--accent,#e8a33d)}',
     '.daw-help{font-size:12px;line-height:1.7;opacity:.92}.daw-help summary{cursor:pointer;min-height:40px;display:flex;align-items:center;font-weight:600}',
-    '@media (max-width:720px){.daw-root{padding:8px}.daw-grid{min-width:780px}.daw-roll{min-width:720px}.daw-row{grid-template-columns:150px repeat(16,1fr)}.daw-cell{height:34px}.daw-sliderwrap{font-size:0;gap:0}.daw-vol,.daw-pan{width:64px}}'
+    /* apps.css scopes .daw-root rules that shrink cells/selects below
+       touch size; doubled class wins from this file alone. */
+    '.daw-root.daw-root .daw-cell{height:40px;min-height:40px}',
+    '.daw-root.daw-root .daw-cell.daw-inscale{background:rgba(90,160,255,.16)}',
+    '.daw-root.daw-root .daw-cell.daw-black.daw-inscale{background:rgba(90,160,255,.30)}',
+    '.daw-root.daw-root .daw-cell.daw-rootnote{box-shadow:inset 0 0 0 1px var(--accent,#e8a33d)}',
+    '.daw-root.daw-root .daw-cell.daw-selected{box-shadow:inset 0 0 0 3px var(--ink,#fff)}',
+    '.daw-root.daw-root .daw-playlist-cell{height:42px;min-height:42px}',
+    '.daw-root.daw-root .daw-step{height:auto;min-height:42px;aspect-ratio:auto}',
+    '.daw-root.daw-root .daw-narrow{flex:0 1 150px;max-width:150px}',
+    '.daw-root.daw-root .daw-mute,.daw-root.daw-root .daw-solo{min-height:40px;min-width:40px}',
+    '.daw-root.daw-root select,.daw-root.daw-root input[type=text]{min-height:42px;height:42px}',
+    '@media (max-width:720px){.daw-root{padding:8px}.daw-grid{min-width:880px}.daw-roll{min-width:800px}.daw-row{grid-template-columns:172px repeat(16,minmax(0,1fr))}.daw-cell{height:40px}.daw-vel{width:96px}}'
   ].join('\n');
 
   function create(ctx) {
@@ -137,8 +164,8 @@
 
     /* ---- state ---- */
     function emptyPattern() {
-      var p = { drums: {}, bass: notes([]), lead: notes([]), leadLen: [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
-                leadLen: [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1] };
+      var p = { drums: {}, bass: notes([]), lead: notes([]), leadLen: fill16(1),
+                leadVel: fill16(1), leadOff: fill16(0) };
       DRUM_TRACKS.forEach(function (t) { p.drums[t.id] = pat('................'); });
       return p;
     }
@@ -148,6 +175,8 @@
       patternIndex: 0, playlist: [0, 0, 1, 0, 2, 0, 1, 3], songMode: false,
       drums: {}, bass: notes([]), lead: notes([]),
       mute: {}, solo: { bass: false, lead: false }, noteLen: 2,
+      scaleRoot: 0, scaleMode: 'minor', snap: false,
+      metronome: false, countIn: false, velDefault: 0.9, selectedStep: -1,
       vol: { bass: 0.8, lead: 0.8 }, pan: { bass: 0, lead: 0 },
       name: 'Untitled beat'
     };
@@ -158,13 +187,30 @@
     function bindPattern(i) {
       state.patternIndex = i;
       var p = state.patterns[i];
-      if (!Array.isArray(p.leadLen)) p.leadLen = [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1];
+      if (!Array.isArray(p.leadLen) || p.leadLen.length !== STEPS) p.leadLen = fill16(1);
+      if (!Array.isArray(p.leadVel) || p.leadVel.length !== STEPS) p.leadVel = fill16(1);
+      if (!Array.isArray(p.leadOff) || p.leadOff.length !== STEPS) p.leadOff = fill16(0);
       state.drums = p.drums; state.bass = p.bass; state.lead = p.lead; state.leadLen = p.leadLen;
+      state.leadVel = p.leadVel; state.leadOff = p.leadOff;
+      state.selectedStep = -1;
+    }
+    function inScale(midi) {
+      if (!SCALES[state.scaleMode]) return false;
+      return SCALES[state.scaleMode].indexOf(((midi - state.scaleRoot) % 12 + 12) % 12) >= 0;
+    }
+    function snapMidi(midi) {
+      if (!state.snap || !SCALES[state.scaleMode] || inScale(midi)) return midi;
+      for (var d = 1; d <= 6; d++) {
+        if (midi - d >= LEAD_BOTTOM && inScale(midi - d)) return midi - d;
+        if (midi + d <= LEAD_TOP && inScale(midi + d)) return midi + d;
+      }
+      return midi;
     }
     bindPattern(0);
     function syncPattern() {
       var p = state.patterns[state.patternIndex];
       p.drums = state.drums; p.bass = state.bass; p.lead = state.lead; p.leadLen = state.leadLen;
+      p.leadVel = state.leadVel; p.leadOff = state.leadOff;
     }
 
     var schedTimer = null, nextStep = 0, nextTime = 0, currentStep = -1, nextBar = 0;
@@ -213,7 +259,8 @@
     function snapshot() {
       syncPattern();
       return JSON.stringify({ patterns: state.patterns, patternIndex: state.patternIndex,
-        playlist: state.playlist, bpm: state.bpm, swing: state.swing, songMode: state.songMode });
+        playlist: state.playlist, bpm: state.bpm, swing: state.swing, songMode: state.songMode,
+        scaleRoot: state.scaleRoot, scaleMode: state.scaleMode, snap: state.snap });
     }
     function pushUndo(label) {
       undoStack.push({ label: label, data: snapshot() });
@@ -225,6 +272,7 @@
       var d = JSON.parse(item.data);
       state.patterns = d.patterns; state.playlist = d.playlist;
       state.bpm = d.bpm; state.swing = d.swing; state.songMode = d.songMode;
+      if (d.scaleMode) { state.scaleRoot = d.scaleRoot; state.scaleMode = d.scaleMode; state.snap = !!d.snap; }
       bindPattern(clamp(d.patternIndex, 0, 3));
       modeBtn.textContent = state.songMode ? 'Mode: Song (playlist)' : 'Mode: Pattern';
       refresh(); refreshPlaylist(); updateExportLabel();
@@ -324,6 +372,25 @@
     });
     recBtn.setAttribute('aria-pressed', 'false');
     toolbar.appendChild(recBtn);
+    var metroBtn = btn('btn chip', 'Metronome', 'Toggle metronome click on every beat while playing', function () {
+      state.metronome = !state.metronome;
+      metroBtn.setAttribute('aria-pressed', String(state.metronome));
+      metroBtn.classList.toggle('daw-pattern-on', state.metronome);
+      say(state.metronome ? 'Metronome on — click on every beat (accent on beat 1). Not in WAV export.'
+        : 'Metronome off.');
+    });
+    metroBtn.setAttribute('aria-pressed', 'false');
+    toolbar.appendChild(metroBtn);
+    var countInBtn = btn('btn chip', 'Count-in', 'Toggle one-bar count-in before recording starts', function () {
+      state.countIn = !state.countIn;
+      countInBtn.setAttribute('aria-pressed', String(state.countIn));
+      countInBtn.classList.toggle('daw-pattern-on', state.countIn);
+      say(state.countIn
+        ? 'Count-in on: with Rec armed, Play gives one bar of clicks before the pattern starts.'
+        : 'Count-in off.');
+    });
+    countInBtn.setAttribute('aria-pressed', 'false');
+    toolbar.appendChild(countInBtn);
     root.appendChild(toolbar);
     var progress = h('div', 'daw-progress');
     progress.setAttribute('aria-hidden', 'true');
@@ -349,7 +416,8 @@
           pushUndo('clear pattern');
           DRUM_TRACKS.forEach(function (t) { state.drums[t.id] = pat('................'); });
           state.bass = notes([]); state.lead = notes([]);
-          state.leadLen = [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1];
+          state.leadLen = fill16(1); state.leadVel = fill16(1); state.leadOff = fill16(0);
+          state.selectedStep = -1;
           syncPattern();
           refresh(); say('Cleared pattern ' + (state.patternIndex + 1) + '.');
         });
@@ -390,20 +458,37 @@
         patBtns.push(b); patBar.appendChild(b);
       })(pi);
     }
-    patBar.appendChild(btn('btn chip', 'Copy pattern → next', 'Copy current pattern to the next pattern slot', function () {
-      var dstIdx = (state.patternIndex + 1) % 4;
+    var dupSelect = h('select', 'daw-select daw-narrow');
+    dupSelect.setAttribute('aria-label', 'Duplicate current pattern to pattern slot');
+    for (var di = 0; di < 4; di++) {
+      var dupOpt = h('option', '', 'to pattern ' + (di + 1));
+      dupOpt.value = String(di);
+      dupSelect.appendChild(dupOpt);
+    }
+    dupSelect.value = '1';
+    patBar.appendChild(dupSelect);
+    patBar.appendChild(btn('btn chip', 'Duplicate', 'Duplicate current pattern to the chosen pattern slot', function () {
+      var dstIdx = clamp(Number(dupSelect.value) || 0, 0, 3);
+      if (dstIdx === state.patternIndex) {
+        say('Pick a different slot — pattern ' + (dstIdx + 1) + ' is the one you are editing.');
+        return;
+      }
       var doCopy = function () {
-        pushUndo('copy pattern');
+        pushUndo('duplicate pattern');
+        syncPattern();
         var src = state.patterns[state.patternIndex];
         var dst = state.patterns[dstIdx];
         DRUM_TRACKS.forEach(function (t) { dst.drums[t.id] = src.drums[t.id].slice(); });
         dst.bass = src.bass.slice(); dst.lead = src.lead.slice();
-        dst.leadLen = (src.leadLen || []).slice();
-        say('Pattern ' + (state.patternIndex + 1) + ' copied to pattern ' + (dstIdx + 1) + '.');
+        dst.leadLen = (src.leadLen || fill16(1)).slice();
+        dst.leadVel = (src.leadVel || fill16(1)).slice();
+        dst.leadOff = (src.leadOff || fill16(0)).slice();
+        say('Pattern ' + (state.patternIndex + 1) + ' duplicated to pattern ' + (dstIdx + 1) +
+          ' (notes, lengths, velocities).');
       };
       if (patternHasNotes(state.patterns[dstIdx])) {
         confirmDialog('Overwrite pattern ' + (dstIdx + 1) + '?',
-          'Pattern ' + (dstIdx + 1) + ' already has notes. Copying replaces them (Undo can restore).')
+          'Pattern ' + (dstIdx + 1) + ' already has notes. Duplicating replaces them (Undo can restore).')
           .then(function (ok) { if (ok) doCopy(); });
       } else doCopy();
     }));
@@ -441,7 +526,12 @@
     var playlistScroll = h('div', 'daw-scroll');
     playlistScroll.appendChild(playlistEl);
     root.appendChild(playlistScroll);
+    var lastDupPattern = -1;
     function refreshPlaylist() {
+      if (lastDupPattern !== state.patternIndex) {
+        lastDupPattern = state.patternIndex;
+        dupSelect.value = String((state.patternIndex + 1) % 4);
+      }
       patBtns.forEach(function (b, i) {
         b.setAttribute('aria-pressed', String(i === state.patternIndex));
         b.classList.toggle('daw-pattern-on', i === state.patternIndex);
@@ -590,9 +680,10 @@
       'Bass: click cycles C2→Eb2→F2→G2→Bb2→C3→off; drag paints that pitch across steps. Mixer: M mute, S solo, Vol/Pan per track.'));
 
     /* ---- lead piano roll ---- */
-    var leadHead = h('div', 'daw-row');
+    var leadHead = h('div', 'daw-leadhead');
     leadHead.appendChild(trackHead('lead', 'Lead'));
-    root.appendChild(h('div', 'daw-section', 'Lead piano roll (C4–C5) — drag to paint, Shift-click a note to change its length'));
+    root.appendChild(h('div', 'daw-section',
+      'Lead piano roll (C4–C5) — drag empty cells to paint, drag a note to move it, click a note to select'));
     var lenBar = h('div', 'toolbar daw-toolbar');
     lenBar.appendChild(h('span', 'daw-label', 'Note length'));
     var lenBtns = [];
@@ -611,7 +702,127 @@
       if (len === state.noteLen) lb.classList.add('daw-pattern-on');
       lenBtns.push(lb); lenBar.appendChild(lb);
     });
+    lenBar.appendChild(h('span', 'daw-label', 'Velocity'));
+    var velSlider = h('input', 'slider daw-vel');
+    velSlider.type = 'range'; velSlider.min = '10'; velSlider.max = '100'; velSlider.step = '1';
+    velSlider.setAttribute('aria-label', 'Velocity of the selected lead note, or of new notes');
+    var velVal = h('span', 'daw-label');
+    function syncVelUI() {
+      var sel = state.selectedStep;
+      var v = (sel >= 0 && state.lead[sel] != null) ? state.leadVel[sel] : state.velDefault;
+      velSlider.value = String(Math.round(clamp(v, 0.1, 1) * 100));
+      velVal.textContent = Math.round(clamp(v, 0.1, 1) * 100) + '%' +
+        ((sel >= 0 && state.lead[sel] != null)
+          ? ' (' + noteName(state.lead[sel]) + ' step ' + (sel + 1) + ')' : ' (new notes)');
+    }
+    velSlider.addEventListener('input', function () {
+      var v = Number(velSlider.value) / 100;
+      var sel = state.selectedStep;
+      if (sel >= 0 && state.lead[sel] != null) {
+        state.leadVel[sel] = v;
+        refreshLeadColumn(sel);
+      } else state.velDefault = v;
+      syncVelUI();
+    });
+    velSlider.addEventListener('change', function () {
+      var sel = state.selectedStep;
+      if (sel >= 0 && state.lead[sel] != null) {
+        say(noteName(state.lead[sel]) + ' at step ' + (sel + 1) + ' velocity ' +
+          Math.round(state.leadVel[sel] * 100) + '%.');
+        previewNote(state.lead[sel], 'sawtooth', 3200, 0.22 * state.leadVel[sel]);
+      } else say('New lead notes will play at velocity ' + Math.round(state.velDefault * 100) + '%.');
+    });
+    lenBar.appendChild(velSlider); lenBar.appendChild(velVal);
+    lenBar.appendChild(btn('btn chip', 'Delete note', 'Delete the selected lead note', function () {
+      deleteSelectedNote();
+    }));
     root.appendChild(lenBar);
+
+    /* Scale highlight / snap + humanize / quantize */
+    var scaleBar = h('div', 'toolbar daw-toolbar');
+    scaleBar.appendChild(h('span', 'daw-label', 'Key'));
+    var rootSelect = h('select', 'daw-select daw-narrow');
+    rootSelect.setAttribute('aria-label', 'Scale root note');
+    NOTE_NAMES.forEach(function (name, pc) {
+      var opt = h('option', '', name); opt.value = String(pc); rootSelect.appendChild(opt);
+    });
+    var modeSelect = h('select', 'daw-select daw-narrow');
+    modeSelect.setAttribute('aria-label', 'Scale type');
+    [['minor', 'Minor'], ['major', 'Major'], ['off', 'Off']].forEach(function (pair) {
+      var opt = h('option', '', pair[1]); opt.value = pair[0]; modeSelect.appendChild(opt);
+    });
+    function scaleChanged() {
+      state.scaleRoot = clamp(Number(rootSelect.value) || 0, 0, 11);
+      state.scaleMode = modeSelect.value;
+      refreshScale();
+      say(state.scaleMode === 'off' ? 'Scale highlight off.'
+        : 'Key: ' + NOTE_NAMES[state.scaleRoot] + ' ' + state.scaleMode +
+          ' — in-scale rows are tinted, root row outlined.');
+    }
+    rootSelect.addEventListener('change', scaleChanged);
+    modeSelect.addEventListener('change', scaleChanged);
+    scaleBar.appendChild(rootSelect); scaleBar.appendChild(modeSelect);
+    var snapBtn = btn('btn chip', 'Snap to scale', 'Snap placed and moved lead notes to the selected scale', function () {
+      state.snap = !state.snap;
+      snapBtn.setAttribute('aria-pressed', String(state.snap));
+      snapBtn.classList.toggle('daw-pattern-on', state.snap);
+      say(state.snap ? 'Snap on: new and moved lead notes land in ' +
+          NOTE_NAMES[state.scaleRoot] + ' ' + state.scaleMode + '.'
+        : 'Snap off: lead notes can be any pitch.');
+    });
+    snapBtn.setAttribute('aria-pressed', 'false');
+    scaleBar.appendChild(snapBtn);
+    scaleBar.appendChild(btn('btn chip', 'Humanize', 'Humanize lead velocities and timing slightly', function () {
+      if (!state.lead.some(function (v) { return v != null; })) {
+        say('No lead notes to humanize in this pattern.'); return;
+      }
+      pushUndo('humanize');
+      for (var i = 0; i < STEPS; i++) {
+        if (state.lead[i] == null) continue;
+        state.leadVel[i] = clamp(state.leadVel[i] * (0.85 + Math.random() * 0.3), 0.1, 1);
+        state.leadOff[i] = (Math.random() * 2 - 1) * 0.07;
+        refreshLeadColumn(i);
+      }
+      syncVelUI();
+      say('Humanized: lead velocities varied ±15%, timing nudged up to 7% of a step. Quantize undoes the timing.');
+    }));
+    scaleBar.appendChild(btn('btn chip', 'Quantize', 'Remove humanize timing offsets from lead notes', function () {
+      if (!state.leadOff.some(function (v) { return v !== 0; })) {
+        say('Lead timing is already quantized.'); return;
+      }
+      pushUndo('quantize');
+      state.leadOff = fill16(0);
+      syncPattern();
+      say('Quantized: lead notes are back exactly on the grid (velocities kept).');
+    }));
+    root.appendChild(scaleBar);
+
+    function refreshLeadAll() { for (var i = 0; i < STEPS; i++) refreshLeadColumn(i); }
+    function selectNote(step) {
+      state.selectedStep = step;
+      refreshLeadAll();
+      syncVelUI();
+    }
+    function deleteSelectedNote() {
+      var sel = state.selectedStep;
+      if (sel < 0 || state.lead[sel] == null) { say('No lead note selected — click a note first.'); return; }
+      var name = noteName(state.lead[sel]);
+      state.lead[sel] = null; state.leadLen[sel] = 1;
+      state.leadVel[sel] = 1; state.leadOff[sel] = 0;
+      state.selectedStep = -1;
+      refreshLeadAll(); syncVelUI();
+      say('Deleted ' + name + ' at step ' + (sel + 1) + '.');
+    }
+    function setLeadAt(step, value) {
+      state.lead[step] = value;
+      state.leadLen[step] = value == null ? 1 : state.noteLen;
+      state.leadVel[step] = value == null ? 1 : state.velDefault;
+      state.leadOff[step] = 0;
+      state.selectedStep = value == null ? -1 : step;
+      refreshLeadAll(); syncVelUI();
+      if (value != null) previewNote(value, 'sawtooth', 3200, 0.22 * state.velDefault);
+    }
+
     var leadScroll = h('div', 'daw-scroll');
     var leadGrid = h('div', 'daw-grid');
     leadGrid.appendChild(leadHead);
@@ -619,32 +830,128 @@
     root.appendChild(leadScroll);
     var roll = h('div', 'daw-roll');
     var leadCells = {}; // midi -> [btn x16]
+    var rollLabels = {}; // midi -> label el
+    var leadDrag = null; // active note move / velocity drag
+    function refreshScale() {
+      for (var m = LEAD_BOTTOM; m <= LEAD_TOP; m++) {
+        var on = !!SCALES[state.scaleMode] && inScale(m);
+        var isRoot = !!SCALES[state.scaleMode] && ((m % 12) + 12) % 12 === state.scaleRoot;
+        if (rollLabels[m]) rollLabels[m].classList.toggle('daw-rootlabel', isRoot);
+        (leadCells[m] || []).forEach(function (cell) {
+          cell.classList.toggle('daw-inscale', on);
+          cell.classList.toggle('daw-rootnote', isRoot);
+        });
+      }
+    }
+    window.addEventListener('pointermove', function (ev) {
+      if (!leadDrag || !(ev.buttons & 1)) return;
+      if (leadDrag.mode === 'vel') {
+        var v = clamp(leadDrag.startVel + (leadDrag.startY - ev.clientY) / 120, 0.1, 1);
+        state.leadVel[leadDrag.step] = v;
+        refreshLeadColumn(leadDrag.step); syncVelUI();
+        return;
+      }
+      var el = document.elementFromPoint(ev.clientX, ev.clientY);
+      var cell = el && el.closest ? el.closest('.daw-cell') : null;
+      if (!cell || cell.dataset.step == null) return;
+      var tStep = Number(cell.dataset.step);
+      var tMidi = snapMidi(Number(cell.dataset.midi));
+      if (tStep === leadDrag.curStep && tMidi === leadDrag.curMidi) return;
+      if (tStep !== leadDrag.curStep && state.lead[tStep] != null) return; // occupied: don't clobber
+      if (!leadDrag.moved) {
+        undoStack.push({ label: 'move note', data: leadDrag.snapData });
+        if (undoStack.length > 20) undoStack.shift();
+        leadDrag.moved = true;
+      }
+      state.lead[leadDrag.curStep] = null;
+      state.leadLen[leadDrag.curStep] = 1;
+      state.leadVel[leadDrag.curStep] = 1;
+      state.leadOff[leadDrag.curStep] = 0;
+      state.lead[tStep] = tMidi;
+      state.leadLen[tStep] = leadDrag.len;
+      state.leadVel[tStep] = leadDrag.vel;
+      state.leadOff[tStep] = leadDrag.off;
+      leadDrag.curStep = tStep; leadDrag.curMidi = tMidi;
+      state.selectedStep = tStep;
+      refreshLeadAll(); syncVelUI();
+    });
+    window.addEventListener('pointerup', function () {
+      if (!leadDrag) return;
+      var drag = leadDrag; leadDrag = null;
+      if (drag.mode === 'vel') {
+        say(noteName(state.lead[drag.step]) + ' velocity ' +
+          Math.round(state.leadVel[drag.step] * 100) + '%.');
+        previewNote(state.lead[drag.step], 'sawtooth', 3200, 0.22 * state.leadVel[drag.step]);
+      } else if (drag.moved) {
+        say('Moved ' + noteName(drag.curMidi) + ' to step ' + (drag.curStep + 1) +
+          ' (length and velocity kept).');
+        previewNote(drag.curMidi, 'sawtooth', 3200, 0.22 * drag.vel);
+      } else if (drag.wasSelected) {
+        deleteSelectedNote(); // second click on the selected note deletes it
+      } else {
+        say('Selected ' + noteName(drag.curMidi) + ' at step ' + (drag.curStep + 1) +
+          ' — velocity ' + Math.round(drag.vel * 100) + '%, length ' + drag.len +
+          '. Drag to move, Alt-drag for velocity, Shift-click for length.');
+      }
+    });
+    window.addEventListener('pointercancel', function () { leadDrag = null; });
+
     for (var midi = LEAD_TOP; midi >= LEAD_BOTTOM; midi--) {
       (function (m) {
-        roll.appendChild(h('div', 'daw-rolllabel', noteName(m)));
+        var label = h('div', 'daw-rolllabel', noteName(m));
+        rollLabels[m] = label;
+        roll.appendChild(label);
         leadCells[m] = [];
         for (var i = 0; i < STEPS; i++) {
           (function (step) {
             var cls = 'daw-cell' + (isBlack(m) ? ' daw-black' : '') + (step % 4 === 0 ? ' daw-beat' : '');
-            var setLead = function (value) {
-              state.lead[step] = value;
-              state.leadLen[step] = value == null ? 1 : state.noteLen;
-              for (var c = step; c < STEPS; c++) refreshLeadColumn(c);
-              if (value != null) previewNote(value, 'sawtooth', 3200, 0.22);
-            };
             var b = btn(cls, '', 'Lead ' + noteName(m) + ' at step ' + (step + 1), function (ev) {
-              if (ev && ev.shiftKey && state.lead[step] === m) { cycleLeadLen(step); return; }
-              setLead(state.lead[step] === m ? null : m);
+              if (ev && ev.detail > 0) return; // pointer handled below; this is keyboard activation
+              if (state.lead[step] === m) {
+                if (state.selectedStep === step) deleteSelectedNote();
+                else selectNote(step);
+              } else setLeadAt(step, snapMidi(m));
             });
             b.setAttribute('aria-pressed', 'false');
-            paintable(b, 'lead', function (ev) {
-              if (ev.shiftKey && state.lead[step] === m) { cycleLeadLen(step); return undefined; }
-              var value = state.lead[step] === m ? null : m;
-              setLead(value);
-              return value;
-            }, function (value) {
+            b.dataset.step = String(step);
+            b.dataset.midi = String(m);
+            var velBar = h('span', 'daw-velbar');
+            velBar.setAttribute('aria-hidden', 'true');
+            b.appendChild(velBar);
+            b._dawVelBar = velBar;
+            b._dawPaint = { kind: 'lead', apply: function (value) {
               if (state.lead[step] === value) return;
-              setLead(value);
+              setLeadAt(step, value);
+            } };
+            b.addEventListener('contextmenu', function (ev) {
+              ev.preventDefault();
+              if (state.lead[step] === m) { state.selectedStep = step; deleteSelectedNote(); }
+            });
+            b.addEventListener('pointerdown', function (ev) {
+              if (ev.button != null && ev.button !== 0) return;
+              suppressClick(b);
+              if (state.lead[step] === m) {
+                if (ev.shiftKey) { selectNote(step); cycleLeadLen(step); return; }
+                var wasSelected = state.selectedStep === step;
+                selectNote(step);
+                if (ev.altKey) {
+                  leadDrag = { mode: 'vel', step: step, startY: ev.clientY,
+                    startVel: state.leadVel[step] };
+                } else {
+                  leadDrag = { mode: 'move', curStep: step, curMidi: m,
+                    len: state.leadLen[step] || 1, vel: state.leadVel[step],
+                    off: state.leadOff[step] || 0, wasSelected: wasSelected,
+                    moved: false, snapData: snapshot() };
+                }
+              } else {
+                var value = snapMidi(m);
+                setLeadAt(step, value);
+                if (value !== m) {
+                  say('Snapped to ' + noteName(value) + ' (' +
+                    NOTE_NAMES[state.scaleRoot] + ' ' + state.scaleMode + ').');
+                }
+                paint = { kind: 'lead', value: value };
+              }
             });
             roll.appendChild(b);
             leadCells[m].push(b);
@@ -673,9 +980,13 @@
     help.appendChild(helpSummary);
     help.appendChild(h('div', '',
       'Space play/stop · A W S E D F T G Y H U J K play lead (Z/X octave) · ' +
-      '1–4 switch pattern · R record arm · Ctrl/⌘+Z undo. ' +
-      'Drag across drum, bass or piano-roll steps to paint them. ' +
-      'Shift-click a lead note to cycle its length 1→2→4 steps. ' +
+      '1–4 switch pattern · R record arm · M metronome · Ctrl/⌘+Z undo. ' +
+      'Drag across drum, bass or empty piano-roll steps to paint them. ' +
+      'Drag a lead note to move it in time/pitch; click it to select, click again (or Delete) to remove. ' +
+      'Velocity slider (or Alt-drag a note) sets how hard it plays; Shift-click cycles length 1→2→4. ' +
+      'Key selector tints in-scale rows; Snap keeps new/moved notes in key. ' +
+      'Humanize loosens lead velocity/timing, Quantize re-grids timing. ' +
+      'Count-in gives a bar of clicks before recording when Rec is armed. ' +
       'Song mode plays the 8-bar playlist; Pattern mode loops the current pattern. ' +
       'WAV export renders 2 bars in Pattern mode, the full 8 bars in Song mode.'));
     root.appendChild(help);
@@ -695,7 +1006,7 @@
       for (var c = step; c < STEPS; c++) refreshLeadColumn(c);
       say(noteName(state.lead[step]) + ' at step ' + (step + 1) +
         ' now lasts ' + state.leadLen[step] + ' step' + (state.leadLen[step] === 1 ? '' : 's') + '.');
-      previewNote(state.lead[step], 'sawtooth', 3200, 0.22);
+      previewNote(state.lead[step], 'sawtooth', 3200, 0.22 * (state.leadVel[step] || 1));
     }
     function refreshLeadColumn(step) {
       var sustainMidi = null;
@@ -705,10 +1016,25 @@
         }
         if (state.lead[back] != null) break;
       }
+      var vel = clamp(state.leadVel[step] == null ? 1 : state.leadVel[step], 0.1, 1);
       for (var m = LEAD_BOTTOM; m <= LEAD_TOP; m++) {
-        leadCells[m][step].setAttribute('aria-pressed', String(state.lead[step] === m));
-        leadCells[m][step].classList.toggle('daw-sustain',
+        var cell = leadCells[m][step];
+        var isNote = state.lead[step] === m;
+        cell.setAttribute('aria-pressed', String(isNote));
+        cell.classList.toggle('daw-sustain',
           state.lead[step] == null && sustainMidi === m);
+        cell.classList.toggle('daw-selected', isNote && state.selectedStep === step);
+        cell.style.background = isNote
+          ? 'color-mix(in srgb, var(--accent,#e8a33d) ' + Math.round(35 + 65 * vel) + '%, transparent)'
+          : '';
+        if (cell._dawVelBar) {
+          cell._dawVelBar.style.display = isNote ? 'block' : 'none';
+          cell._dawVelBar.style.width = isNote ? 'calc(' + Math.round(vel * 100) + '% - 4px)' : '0';
+        }
+        cell.setAttribute('aria-label', isNote
+          ? 'Lead ' + noteName(m) + ' at step ' + (step + 1) + ', velocity ' +
+            Math.round(vel * 100) + ' percent. Drag to move.'
+          : 'Lead ' + noteName(m) + ' at step ' + (step + 1));
       }
     }
     function refresh() {
@@ -733,6 +1059,16 @@
         el.value = String(Math.round((state.pan[el.dataset.track] || 0) * 50));
       });
       if (typeof refreshPlaylist === 'function') refreshPlaylist();
+      rootSelect.value = String(state.scaleRoot);
+      modeSelect.value = state.scaleMode;
+      snapBtn.setAttribute('aria-pressed', String(state.snap));
+      snapBtn.classList.toggle('daw-pattern-on', state.snap);
+      metroBtn.setAttribute('aria-pressed', String(state.metronome));
+      metroBtn.classList.toggle('daw-pattern-on', state.metronome);
+      countInBtn.setAttribute('aria-pressed', String(state.countIn));
+      countInBtn.classList.toggle('daw-pattern-on', state.countIn);
+      refreshScale();
+      syncVelUI();
     }
     function setBpm(v) {
       state.bpm = clamp(Math.round(v) || 120, 50, 200);
@@ -794,10 +1130,12 @@
       }
       if (data.lead[step] != null && audible('lead')) {
         var len = clamp(Math.round((data.leadLen && data.leadLen[step]) || 1), 1, STEPS - step);
-        Audio.note({ midi: data.lead[step], time: time,
+        var vel = clamp((data.leadVel && data.leadVel[step] != null) ? data.leadVel[step] : 1, 0.1, 1);
+        var off = clamp((data.leadOff && data.leadOff[step]) || 0, -0.25, 0.25) * stepDur;
+        Audio.note({ midi: data.lead[step], time: time + off,
           dur: len === 1 ? stepDur * 1.9 : stepDur * len * 0.95,
-          type: 'sawtooth', cutoff: 3200, gain: 0.20 * state.vol.lead, ctx: audioCtx, dest: trackDest('lead', audioCtx, dest) });
-        hits.lead = state.vol.lead;
+          type: 'sawtooth', cutoff: 3200, gain: 0.20 * state.vol.lead * vel, ctx: audioCtx, dest: trackDest('lead', audioCtx, dest) });
+        hits.lead = state.vol.lead * vel;
       }
       return hits;
     }
@@ -841,6 +1179,10 @@
           patData = pIdx >= 0 ? state.patterns[pIdx] : null;
         }
         var hits = patData ? scheduleStep(nextStep, when, undefined, undefined, patData) : {};
+        if (state.metronome && nextStep % 4 === 0) {
+          Audio.note({ midi: nextStep === 0 ? 88 : 79, time: when, dur: 0.05,
+            type: 'sine', cutoff: 7000, gain: nextStep === 0 ? 0.16 : 0.10 });
+        }
         drawQueue.push({ step: nextStep, bar: barNow, time: when, hits: hits });
         nextTime += stepDur;
         advanceSteps(1);
@@ -906,13 +1248,24 @@
       playBtn.textContent = '■ Stop';
       nextStep = 0; nextBar = 0; drawQueue = [];
       nextTime = Audio.now() + 0.06;
+      var countingIn = state.countIn && state.recording;
+      if (countingIn) {
+        var beatDur = 60 / state.bpm;
+        for (var ci = 0; ci < 4; ci++) {
+          Audio.note({ midi: ci === 0 ? 88 : 79, time: nextTime + ci * beatDur,
+            dur: 0.06, type: 'sine', cutoff: 7000, gain: ci === 0 ? 0.18 : 0.12 });
+        }
+        nextTime += beatDur * 4;
+      }
       schedulerTick();
       if (schedTimer) clearInterval(schedTimer);
       schedTimer = setInterval(schedulerTick, 25);
       if (rafId == null) rafId = requestAnimationFrame(drawLoop);
-      say(state.songMode
-        ? 'Playing song (8-bar playlist) at ' + state.bpm + ' BPM.'
-        : 'Playing pattern ' + (state.patternIndex + 1) + ' at ' + state.bpm + ' BPM.');
+      say(countingIn
+        ? 'Count-in: 4 clicks, then recording starts on the pattern.'
+        : state.songMode
+          ? 'Playing song (8-bar playlist) at ' + state.bpm + ' BPM.'
+          : 'Playing pattern ' + (state.patternIndex + 1) + ' at ' + state.bpm + ' BPM.');
       root.focus();
     }
     function stop() {
@@ -945,10 +1298,14 @@
       var folded = midi;
       while (folded > LEAD_TOP) folded -= 12;
       while (folded < LEAD_BOTTOM) folded += 12;
+      folded = snapMidi(folded);
       var step = state.playing && currentStep >= 0 ? currentStep : cursorStep;
       state.lead[step] = folded;
       state.leadLen[step] = state.noteLen;
-      for (var rc = step; rc < STEPS; rc++) refreshLeadColumn(rc);
+      state.leadVel[step] = state.velDefault;
+      state.leadOff[step] = 0;
+      state.selectedStep = step;
+      refreshLeadAll(); syncVelUI();
       say('Recorded ' + noteName(folded) + ' at step ' + (step + 1) + '.');
       if (!state.playing) cursorStep = (cursorStep + 1) % STEPS;
     }
@@ -972,6 +1329,10 @@
         say('Editing pattern ' + key + '.'); return;
       }
       if (key === 'r' && !ev.repeat) { recBtn.click(); return; }
+      if (key === 'm' && !ev.repeat) { metroBtn.click(); return; }
+      if ((key === 'delete' || key === 'backspace') && !ev.repeat) {
+        ev.preventDefault(); deleteSelectedNote(); return;
+      }
       if (key === 'z') { octaveShift = clamp(octaveShift - 12, -12, 12); say('Keyboard octave ' + (octaveShift / 12) + '.'); return; }
       if (key === 'x') { octaveShift = clamp(octaveShift + 12, -12, 12); say('Keyboard octave +' + (octaveShift / 12) + '.'); return; }
       if (ev.repeat) return;
@@ -996,6 +1357,11 @@
         var gap = next < 0 ? STEPS - i : next + 1;
         return gap >= 4 ? 4 : (gap >= 2 ? 2 : 1);
       });
+      state.leadVel = p.lead.map(function (v, i) {
+        return v == null ? 1 : (i % 4 === 0 ? 1 : (i % 2 === 0 ? 0.85 : 0.72));
+      });
+      state.leadOff = fill16(0);
+      state.selectedStep = -1;
       syncPattern();
       // Fill other pattern slots with variations so the playlist has material.
       for (var vi = 0; vi < 4; vi++) {
@@ -1014,6 +1380,8 @@
         vp.bass = vi === 3 ? p.bass.map(function (v, i) { return i % 8 === 0 ? v : null; }) : p.bass.slice();
         vp.lead = vi === 3 ? notes([]) : p.lead.slice();
         vp.leadLen = state.leadLen.slice();
+        vp.leadVel = state.leadVel.slice();
+        vp.leadOff = fill16(0);
       }
       refresh();
       say(name + ' preset loaded — ' + p.bpm + ' BPM. Press Play.');
@@ -1031,7 +1399,10 @@
         state.lead[i] = Math.random() < 0.32
           ? scale[Math.floor(Math.random() * scale.length)] : null;
         state.leadLen[i] = state.lead[i] != null && i % 4 === 0 ? 2 : 1;
+        state.leadVel[i] = state.lead[i] != null ? 0.65 + Math.random() * 0.35 : 1;
+        state.leadOff[i] = 0;
       }
+      state.selectedStep = -1;
       syncPattern();
       refresh();
       say('Random pattern generated. Press Play, or randomize again.');
@@ -1082,11 +1453,14 @@
     function serialize() {
       syncPattern();
       return JSON.stringify({
-        app: 'solstice-studio', version: 2, name: nameInput.value || 'Untitled beat',
+        app: 'solstice-studio', version: 3, name: nameInput.value || 'Untitled beat',
         bpm: state.bpm, swing: state.swing,
         drums: state.drums, bass: state.bass, lead: state.lead, leadLen: state.leadLen,
+        leadVel: state.leadVel, leadOff: state.leadOff,
         patterns: state.patterns, patternIndex: state.patternIndex,
         playlist: state.playlist, songMode: state.songMode,
+        scaleRoot: state.scaleRoot, scaleMode: state.scaleMode, snap: state.snap,
+        metronome: state.metronome, countIn: state.countIn, velDefault: state.velDefault,
         mute: state.mute, solo: state.solo, vol: state.vol, pan: state.pan
       }, null, 2);
     }
@@ -1141,6 +1515,22 @@
       }
       return out;
     }
+    function sanitizeVelocities(arr) {
+      var out = [];
+      for (var i = 0; i < STEPS; i++) {
+        var v = Array.isArray(arr) ? arr[i] : null;
+        out.push(typeof v === 'number' && isFinite(v) ? clamp(v, 0.1, 1) : 1);
+      }
+      return out;
+    }
+    function sanitizeOffsets(arr) {
+      var out = [];
+      for (var i = 0; i < STEPS; i++) {
+        var v = Array.isArray(arr) ? arr[i] : null;
+        out.push(typeof v === 'number' && isFinite(v) ? clamp(v, -0.25, 0.25) : 0);
+      }
+      return out;
+    }
     function sanitizePattern(raw) {
       if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
       var out = emptyPattern();
@@ -1154,6 +1544,8 @@
       out.bass = sanitizeNotes(raw.bass, 24, 60);
       out.lead = sanitizeNotes(raw.lead, LEAD_BOTTOM, LEAD_TOP);
       out.leadLen = sanitizeLengths(raw.leadLen);
+      out.leadVel = sanitizeVelocities(raw.leadVel);
+      out.leadOff = sanitizeOffsets(raw.leadOff);
       return out;
     }
     function finiteOr(v, fallback) {
@@ -1217,6 +1609,13 @@
       state.swing = clamp(finiteOr(data.swing, 0), 0, 0.5);
       state.playlist = newPlaylist;
       state.songMode = data.songMode === true;
+      state.scaleRoot = clamp(Math.round(finiteOr(data.scaleRoot, 0)), 0, 11);
+      state.scaleMode = (data.scaleMode === 'major' || data.scaleMode === 'off')
+        ? data.scaleMode : 'minor';
+      state.snap = data.snap === true;
+      state.metronome = data.metronome === true;
+      state.countIn = data.countIn === true;
+      state.velDefault = clamp(finiteOr(data.velDefault, 0.9), 0.1, 1);
       state.mute = newMute; state.solo = newSolo; state.vol = newVol; state.pan = newPan;
       bindPattern(clamp(Math.round(finiteOr(data.patternIndex, 0)), 0, 3));
       modeBtn.textContent = state.songMode ? 'Mode: Song (playlist)' : 'Mode: Pattern';

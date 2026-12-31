@@ -300,3 +300,28 @@ History plan (owner decision): at project completion, rewrite history
 name, force-push the final clean history, and verify. Not before
 completion. Current files stay scrubbed in the meantime; full-tree
 case-insensitive grep must return zero before every push.
+
+## Completion milestones
+
+Whiteboard app #25 shipped (infinite canvas, 12 tools, sticky notes,
+FS boards, PNG export; 35 checks zero errors). Visibility gate
+79/79 (mobile/desktop/returning, 25/25 desktop+launcher). A11y shell
+pass: focus rings, contrast, targets, labels, forced-colors.
+Polish wave landed: app interiors, sky Oklab/dither/scrub-easing,
+DAW scheduler resync + drag-paint + note lengths, games touch
+(Snake swipe: touchmove threshold, input queue, overlay gestures,
+audio off input path; chess drag capture/resign/draw; minesweeper
+flag mode), Terminal cp/mv/grep/find/tree, Settings backup,
+Monitor processes, Store ratings/details, spreadsheet memoization,
+Mail/Clock/Weather/Code/Maps fixes. Perf audit (PERF.md): ~286 KB
+gzip total; boot splash cut, icon-tile blur removed, blur radius
+reduced. Final gates re-run by Lead before completion.
+
+## Reassignment wave (no idle agents)
+
+Owner order: finished agents cycle to queued work, one file owner at
+a time, Lead maintains queue. Wave assignments: apps-a round 3,
+apps-c round 3, window-manager perf/a11y, core a11y JS fixes,
+sky perf, fs robustness, icons, logic test expansion, quality
+round 3 report, daw piano-roll depth. Privacy rule applies to all:
+no personal names in any file.

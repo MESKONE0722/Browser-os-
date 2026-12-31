@@ -2924,3 +2924,42 @@ body.reduce-motion .launcher-app:hover, body.reduce-motion .user-card:hover {
 /* login/boot: never clip the top when content exceeds the viewport
    (200% zoom, short windows) — safe centering falls back to start */
 #login, #boot { justify-content: safe center; }
+
+/* ---- final: clean desktop + animations ---- */
+.desktop-grid{gap:18px 14px;padding:18px 20px 120px;align-content:start}
+.desktop-icon{transition:transform .18s ease}
+.desktop-icon:hover{transform:translateY(-3px)}
+.desktop-icon:active{transform:scale(.96)}
+.desktop-all-apps .desktop-icon-art{border-style:dashed}
+@keyframes sol-win-in{from{opacity:0;transform:translateY(14px) scale(.965)}to{opacity:1;transform:none}}
+.win{animation:sol-win-in .28s cubic-bezier(.2,.9,.25,1.2)}
+.win.minimized,.win.win-minimized{transition:opacity .22s ease,transform .22s ease}
+@keyframes sol-launcher-in{from{opacity:0;transform:translateY(18px) scale(.985)}to{opacity:1;transform:none}}
+#launcher:not([hidden]) .launcher-panel{animation:sol-launcher-in .26s cubic-bezier(.2,.9,.25,1.15)}
+.launcher-app{transition:transform .16s ease,background .16s ease}
+.launcher-app:hover{transform:translateY(-3px) scale(1.03)}
+.launcher-app:active{transform:scale(.96)}
+@keyframes sol-icon-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.desktop-icon{animation:sol-icon-in .35s ease both}
+.desktop-icon:nth-child(2){animation-delay:.03s}.desktop-icon:nth-child(3){animation-delay:.06s}
+.desktop-icon:nth-child(4){animation-delay:.09s}.desktop-icon:nth-child(5){animation-delay:.12s}
+.desktop-icon:nth-child(6){animation-delay:.15s}.desktop-icon:nth-child(7){animation-delay:.18s}
+.desktop-icon:nth-child(8){animation-delay:.21s}.desktop-icon:nth-child(9){animation-delay:.24s}
+.desktop-icon:nth-child(10){animation-delay:.27s}.desktop-icon:nth-child(11){animation-delay:.3s}
+.dock-btn{transition:transform .18s cubic-bezier(.2,.9,.25,1.4)}
+.dock-btn:hover{transform:translateY(-6px) scale(1.12)}
+.dock-btn:active{transform:scale(.94)}
+@keyframes sol-toast-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.toast{animation:sol-toast-in .25s ease both}
+@keyframes sol-menu-in{from{opacity:0;transform:translateY(-4px) scale(.98)}to{opacity:1;transform:none}}
+.menu:not([hidden]){animation:sol-menu-in .16s ease both;transform-origin:top left}
+.apps-hint{animation:sol-toast-in .35s ease both}
+@media (prefers-reduced-motion:reduce){
+ .win,#launcher:not([hidden]) .launcher-panel,.desktop-icon,.toast,.menu:not([hidden]),.apps-hint{animation:none}
+ .desktop-icon,.launcher-app,.dock-btn{transition:none}
+ .desktop-icon:hover,.launcher-app:hover,.dock-btn:hover{transform:none}
+}
+.reduce-motion .win,.reduce-motion #launcher:not([hidden]) .launcher-panel,
+.reduce-motion .desktop-icon,.reduce-motion .toast,.reduce-motion .menu:not([hidden]),
+.reduce-motion .apps-hint{animation:none}
+.reduce-motion .desktop-icon,.reduce-motion .launcher-app,.reduce-motion .dock-btn{transition:none}

@@ -16,7 +16,7 @@
  *                                 Returns an unsubscribe function.
  *   Sol.Sky.frame()               render one frame synchronously (screenshots:
  *                                 setOverride(h); frame();) — also writes vars
- *   Sol.Sky.setScrubbing(bool)    raise fps cap 15 -> 30 while scrubbing
+ *   Sol.Sky.setScrubbing(bool)    raise fps cap to 30 while scrubbing
  *   Sol.Sky.setReducedMotion(b)   Settings toggle; ORs with prefers-reduced-motion
  *   Sol.Sky.setWeather(w)         'auto'|'clear'|'cloudy'|'rain'|'snow'
  *                                 (invalid values ignored). Lead wires the
@@ -69,11 +69,19 @@
  * minutes of sky-time, not an hour; dawn/dusk glass stays deep plum/navy so
  * light ink keeps contrast over the bright horizon band.
  *
- * Perf: fps cap 15 (30 scrubbing/easing), DPR 1.0 on coarse-pointer/<=720px
- * else min(devicePixelRatio,1.5) with a ~3.4MP backing-store cap, loop pauses
- * while document.hidden, CSS vars only rewritten when their values actually
- * change, cloud tints/gradients cached, reduced-motion = static frame
- * re-rendered on override/speed/resize. No DOM access at load; classic script.
+ * Perf: fps tiers — 30 scrubbing/easing/weather-crossfade, 15 steady
+ * precip/aurora, 8 idle, 2 while a maximized window covers the desktop or
+ * a window is being dragged/resized (read-only DOM check, throttled; the
+ * 30fps transition tier always wins so scrubbing behind glass stays
+ * smooth). Hills/pines/village pre-render to an offscreen band keyed by
+ * quantized palette+size (frame()/static renders paint direct, exact).
+ * DPR 1.0 on coarse-pointer/<=720px else min(devicePixelRatio,1.5), x0.75
+ * render scale on large viewports (>1.15MP CSS px — the scene is soft
+ * gradients/sprites, so the upscale is invisible), ~3.4MP backing-store
+ * cap, loop pauses while document.hidden, CSS vars only rewritten when
+ * their values actually change, cloud tints/gradients cached,
+ * reduced-motion = static frame re-rendered on override/speed/resize.
+ * No DOM access at load; classic script.
  * Polish-2: sky/sun/cloud/hill/accent interpolate in Oklab (ink/glass/
  * onAccent stay sRGB-linear so the contrast flip is unchanged), the sky
  * gradient is a 17-stop smootherstep ramp under a faint dither tile (no
@@ -438,8 +446,13 @@
   var cloudTintKeys = [];         // per-layer quantized tint (skip re-tint)
   var ditherPattern = null, flakeSprite = null, glowDotSprite = null;
   var skyGradCache = { key: '', grad: null }, vignetteCache = { key: '', grad: null };
+  var hillsCache = { key: '', canvas: null };   // offscreen hills/pines/village band
+  var lastPrecipActive = false, lastAuroraActive = false;  // steady-motion fps tier
+  var coveredOrDrag = false, coveredCheckMs = 0;  // maximized-cover / drag-class, throttled
+  var pointerDrag = false;                      // pointer down on a titlebar/resize grip
   var resizeQueued = false;
   var boundResize = null, boundVis = null, mediaQuery = null, boundMedia = null;
+  var boundPointerDown = null, boundPointerUp = null;
   var resizeObserver = null, boundVisualViewport = null;
 
   function realHour() {
@@ -639,6 +652,12 @@
     var coarse = false;
     try { coarse = root.matchMedia && root.matchMedia('(pointer: coarse)').matches; } catch (e) { /* noop */ }
     var d = (coarse || W <= 720) ? 1.0 : Math.min(root.devicePixelRatio || 1, 1.5);
+    // 0.75x render scale on large viewports: the sky is soft gradients,
+    // blurred sprites and silhouettes under glass, so the CSS upscale is
+    // visually indistinguishable while raster area (the idle cost driver,
+    // PERF.md) drops ~44%. Small/coarse viewports keep full resolution —
+    // there the pixels are few and stars/pines are proportionally bigger.
+    if (W * H > 1150000) d *= 0.75;
     // Cap the backing store (~3.4MP): a 4K/ultrawide window at 1.5x would
     // otherwise repaint 8MP+ of gradient/clouds every frame for a backdrop.
     if (W * H * d * d > 3400000) d = Math.max(0.5, Math.sqrt(3400000 / (W * H)));
@@ -729,72 +748,78 @@
     });
   }
 
-  function drawHills(s, t) {
+  // Hills + pine rows + village lights: everything in this band is a pure
+  // function of palette + size (village flicker is frozen at FRAME_T phase
+  // per lamp, preserving the per-lamp variation frame() always showed), so
+  // the live loop pre-renders it once to an offscreen band and drawImages
+  // it per frame. paintHills draws in CSS-pixel coords into any context
+  // whose transform maps them (the band context offsets by -top).
+  function paintHills(g, s) {
     var horizonY = H * 0.84;
     // Smooth ridge: quadratic through segment midpoints (no polyline facets
     // catching light along the silhouette).
     function ridgePath(ridgeFn, base, amp) {
       var seg = 72, i, x, y, px, py;
-      ctx.beginPath();
-      ctx.moveTo(-4, H + 4);
+      g.beginPath();
+      g.moveTo(-4, H + 4);
       px = -4; py = base + ridgeFn(0) * amp;
-      ctx.lineTo(px, py);
+      g.lineTo(px, py);
       for (i = 1; i <= seg; i++) {
         x = i / seg * W; y = base + ridgeFn(i / seg) * amp;
-        ctx.quadraticCurveTo(px, py, (px + x) / 2, (py + y) / 2);
+        g.quadraticCurveTo(px, py, (px + x) / 2, (py + y) / 2);
         px = x; py = y;
       }
-      ctx.lineTo(W + 4, py);
-      ctx.lineTo(W + 4, H + 4);
-      ctx.closePath();
+      g.lineTo(W + 4, py);
+      g.lineTo(W + 4, H + 4);
+      g.closePath();
     }
     // Atmospheric haze pooling above the far ridge.
-    var haze = ctx.createLinearGradient(0, horizonY - H * 0.10, 0, horizonY + H * 0.05);
+    var haze = g.createLinearGradient(0, horizonY - H * 0.10, 0, horizonY + H * 0.05);
     haze.addColorStop(0, rgba(s.rgb.horizon, 0));
     haze.addColorStop(1, rgba(s.rgb.horizon, 0.20));
-    ctx.fillStyle = haze;
-    ctx.fillRect(0, horizonY - H * 0.10, W, H * 0.15);
+    g.fillStyle = haze;
+    g.fillRect(0, horizonY - H * 0.10, W, H * 0.15);
 
     // Gradient faces: crest catches sky light, slope falls into shadow.
     var farBase = horizonY + H * 0.015, farAmp = H * 0.030;
-    var farGrad = ctx.createLinearGradient(0, farBase - farAmp * 1.5, 0, H);
+    var farGrad = g.createLinearGradient(0, farBase - farAmp * 1.5, 0, H);
     farGrad.addColorStop(0, rgba(mixRgbLab(s.rgb.hillFar, s.rgb.horizon, 0.30), 0.90));
     farGrad.addColorStop(0.45, rgba(s.rgb.hillFar, 0.92));
     farGrad.addColorStop(1, rgba(mix(s.rgb.hillFar, s.rgb.hillNear, 0.55), 0.96));
-    ctx.fillStyle = farGrad;
+    g.fillStyle = farGrad;
     ridgePath(ridgeFar, farBase, farAmp);
-    ctx.fill();
+    g.fill();
 
     var nearBase = H * 0.905, nearAmp = H * 0.034;
-    var nearGrad = ctx.createLinearGradient(0, nearBase - nearAmp * 1.5, 0, H);
+    var nearGrad = g.createLinearGradient(0, nearBase - nearAmp * 1.5, 0, H);
     nearGrad.addColorStop(0, rgbHex(mixRgbLab(s.rgb.hillNear, s.rgb.horizon, 0.16)));
     nearGrad.addColorStop(0.5, s.hillNear);
     nearGrad.addColorStop(1, rgbHex(mix(s.rgb.hillNear, [0, 0, 0], 0.38)));
-    ctx.fillStyle = nearGrad;
+    g.fillStyle = nearGrad;
     ridgePath(ridgeNear, nearBase, nearAmp);
-    ctx.fill();
+    g.fill();
 
     // Pine silhouettes: a small pale row on the far ridge, then the near
     // row — each batched into a single path/fill.
     var unit = clamp(H / 900, 0.5, 1.25);
     function treeRow(ridgeFn, base, amp, sizeMul, stride, offset) {
-      ctx.beginPath();
+      g.beginPath();
       for (var i = offset; i < TREES.length; i += stride) {
         var tr = TREES[i];
         var x = tr.x * W;
         var y = base + ridgeFn(tr.x) * amp + 2;
         var th = 22 * tr.size * unit * sizeMul, tw = th * 0.42;
-        ctx.moveTo(x, y - th);
-        ctx.lineTo(x - tw / 2, y);
-        ctx.lineTo(x + tw / 2, y);
-        ctx.closePath();
-        ctx.rect(x - 1, y - 2, 2, 4);
+        g.moveTo(x, y - th);
+        g.lineTo(x - tw / 2, y);
+        g.lineTo(x + tw / 2, y);
+        g.closePath();
+        g.rect(x - 1, y - 2, 2, 4);
       }
-      ctx.fill();
+      g.fill();
     }
-    ctx.fillStyle = rgba(mix(s.rgb.hillFar, [0, 0, 0], 0.22), 0.75);
+    g.fillStyle = rgba(mix(s.rgb.hillFar, [0, 0, 0], 0.22), 0.75);
     treeRow(ridgeFar, farBase, farAmp, 0.55, 2, 1);
-    ctx.fillStyle = rgba(mix(s.rgb.hillNear, [0, 0, 0], 0.35), 0.9);
+    g.fillStyle = rgba(mix(s.rgb.hillNear, [0, 0, 0], 0.35), 0.9);
     treeRow(ridgeNear, nearBase, nearAmp, 1, 1, 0);
 
     // Village lights on the near slope, fading in with the stars: a soft
@@ -804,27 +829,57 @@
       LIGHTS.forEach(function (l, i) {
         var ridgeY = nearBase + ridgeNear(l.x) * nearAmp;
         var y = ridgeY + (H - ridgeY) * l.depth;
-        var tw = 0.80 + 0.20 * Math.sin(t * 0.9 + l.phase);   // gentle, not blinking
+        var tw = 0.80 + 0.20 * Math.sin(FRAME_T * 0.9 + l.phase);  // frozen per-lamp phase (cacheable)
         if (glowDotSprite && i % 3 === 0) {
           var gs = 15 * unit * (0.8 + 0.4 * l.depth);
-          ctx.globalAlpha = 0.55 * s.star * tw;
-          ctx.drawImage(glowDotSprite, l.x * W - gs / 2, y - gs / 2, gs, gs);
-          ctx.globalAlpha = 1;
+          g.globalAlpha = 0.55 * s.star * tw;
+          g.drawImage(glowDotSprite, l.x * W - gs / 2, y - gs / 2, gs, gs);
+          g.globalAlpha = 1;
         }
         buckets[Math.min(2, Math.floor(tw * 3))].push([l.x * W, y]);
       });
       buckets.forEach(function (pts, bi) {
         if (!pts.length) return;
-        ctx.fillStyle = 'rgba(255,214,150,' +
+        g.fillStyle = 'rgba(255,214,150,' +
           (0.75 * s.star * (0.72 + bi * 0.14)).toFixed(3) + ')';
-        ctx.beginPath();
+        g.beginPath();
         pts.forEach(function (p) {
-          ctx.moveTo(p[0] + 1.4, p[1]);
-          ctx.arc(p[0], p[1], 1.4, 0, Math.PI * 2);
+          g.moveTo(p[0] + 1.4, p[1]);
+          g.arc(p[0], p[1], 1.4, 0, Math.PI * 2);
         });
-        ctx.fill();
+        g.fill();
       });
     }
+  }
+
+  function drawHills(s, exact) {
+    // frame()/reduced-motion/static: paint direct — one-off renders stay
+    // pixel-exact, no quantized-cache reuse.
+    if (exact || typeof document === 'undefined') { paintHills(ctx, s); return; }
+    var top = Math.max(0, Math.floor(H * 0.74) - 2);   // haze starts at 0.74H
+    var bandH = H - top;
+    // Keyed by size + quantized palette: at a steady hour every frame hits;
+    // real-time palette drift rebuilds only when a channel moves >=4/255
+    // (hills lagging the sky by <4/255 is invisible), and a scrub rebuild
+    // repaints only this ~26%-height band, not the full screen.
+    function q(c) { return (c[0] >> 2) + ',' + (c[1] >> 2) + ',' + (c[2] >> 2); }
+    var key = W + 'x' + H + '@' + dpr + '|' + q(s.rgb.horizon) + '|' +
+              q(s.rgb.hillFar) + '|' + q(s.rgb.hillNear) + '|' +
+              Math.round(s.star * 48);
+    if (hillsCache.key !== key || !hillsCache.canvas) {
+      var pw = Math.max(1, Math.round(W * dpr));
+      var ph = Math.max(1, Math.round(bandH * dpr));
+      if (!hillsCache.canvas) hillsCache.canvas = makeCanvas(pw, ph);
+      else if (hillsCache.canvas.width !== pw || hillsCache.canvas.height !== ph) {
+        hillsCache.canvas.width = pw; hillsCache.canvas.height = ph;
+      }
+      var g = hillsCache.canvas.getContext('2d');
+      g.setTransform(dpr, 0, 0, dpr, 0, -top * dpr);
+      g.clearRect(0, top, W, bandH);
+      paintHills(g, s);
+      hillsCache.key = key;
+    }
+    ctx.drawImage(hillsCache.canvas, 0, top, W, bandH);
   }
 
   // Aurora ribbons: additive sine curtains in the upper sky. Pure function
@@ -1270,9 +1325,13 @@
       }
     }
 
+    // Steady-motion flags for the loop's fps tier (next tick reads these).
+    lastPrecipActive = s.precipRain > 0.01 || s.precipSnow > 0.01;
+    lastAuroraActive = snap._auroraIntensity > 0.02;
+
     drawClouds(s, t);
     drawBirds(s, h, t);
-    drawHills(s, t);
+    drawHills(s, !fromLoop);
     drawPrecip(s, t);
 
     // Gentle vignette for depth (lighter by day so chrome stays bright),
@@ -1296,16 +1355,55 @@
   function loopWanted() {
     return !!ctx && !reduced() && !(typeof document !== 'undefined' && document.hidden);
   }
+  // Is the desktop effectively covered — a maximized window spanning the
+  // viewport (below the topbar), or a window mid-drag/resize by class?
+  // Read-only DOM peek, throttled to 5/s and only on the non-transition
+  // path: querySelector is cheap, and getBoundingClientRect only forces
+  // layout if something already dirtied it. No coupling to the WM — class
+  // names + geometry only, and a miss just means the idle tier.
+  function refreshCovered(wallNow) {
+    if (wallNow - coveredCheckMs < 200) return coveredOrDrag;
+    coveredCheckMs = wallNow;
+    coveredOrDrag = false;
+    if (typeof document === 'undefined' || !document.querySelector) return coveredOrDrag;
+    try {
+      if (document.querySelector(
+            '.win.win-dragging, .win.win-resizing, .win.dragging, .win.resizing')) {
+        coveredOrDrag = true;
+        return coveredOrDrag;
+      }
+      var el = document.querySelector('.win.maximized, .win.is-maximized, .win.win-maximized');
+      if (el && root.innerWidth && root.innerHeight) {
+        var r = el.getBoundingClientRect();
+        // Tolerances absorb the window open/maximize scale animation
+        // (a mid-animation maximized window sits inset a few %); a
+        // snapped half-window (50% wide) never passes.
+        coveredOrDrag = r.left <= root.innerWidth * 0.03 &&
+                        r.width >= root.innerWidth * 0.94 &&
+                        r.height >= root.innerHeight * 0.78 &&
+                        r.bottom >= root.innerHeight * 0.94;
+      }
+    } catch (e) { coveredOrDrag = false; }
+    return coveredOrDrag;
+  }
   function tick(nowMs) {
     rafId = 0;
     if (!loopWanted()) return;
     rafId = root.requestAnimationFrame(tick);
-    // 30fps while scrubbing (explicit or auto-detected), easing to a scrub
-    // target, or crossfading weather; 15fps idle otherwise (battery).
+    // Fps tiers: 30 while scrubbing (explicit or auto-detected), easing to
+    // a scrub target, or crossfading weather — transitions stay smooth
+    // even behind a maximized window. Else 2 while covered/dragging (the
+    // sky is at most a blurred tint then, and drag gets the main thread),
+    // 15 for steady precip/aurora motion (unchanged from before), 8 idle
+    // (cloud drift/twinkle don't read the difference; battery does).
     var wallNow = Date.now();   // ease/scrub deadlines are wall-clock ms
     var busy = scrubbing || wallNow < autoScrubUntilMs ||
                wallNow < easeUntilMs || !!weatherBlend;
-    var capMs = 1000 / (busy ? 30 : 15);
+    var fps = busy ? 30
+      : (pointerDrag || refreshCovered(wallNow)) ? 2
+      : (lastPrecipActive || lastAuroraActive) ? 15
+      : 8;
+    var capMs = 1000 / fps;
     if (nowMs - lastRenderMs < capMs - 1) return;
     var dt = lastTickMs ? Math.min(nowMs - lastTickMs, 250) : capMs;
     lastTickMs = nowMs;
@@ -1348,6 +1446,17 @@
         if (mediaQuery.removeEventListener) mediaQuery.removeEventListener('change', boundMedia);
         else if (mediaQuery.removeListener) mediaQuery.removeListener(boundMedia);
       }
+      if (boundPointerDown && typeof document !== 'undefined' && document.removeEventListener) {
+        document.removeEventListener('pointerdown', boundPointerDown, true);
+      }
+      if (boundPointerUp && root.removeEventListener) {
+        root.removeEventListener('pointerup', boundPointerUp, true);
+        root.removeEventListener('pointercancel', boundPointerUp, true);
+        root.removeEventListener('blur', boundPointerUp);
+      }
+      pointerDrag = false;
+      coveredOrDrag = false;
+      coveredCheckMs = 0;
       stopLoop();
 
       canvas = canvasEl;
@@ -1412,6 +1521,32 @@
       if (typeof document !== 'undefined' && document.addEventListener) {
         document.addEventListener('visibilitychange', boundVis);
       }
+      // Drag heuristic (read-only, passive): a pointer down on a window
+      // titlebar or resize grip — not on its buttons/inputs — drops the
+      // sky to 2fps until pointerup/cancel/blur, so dragging a glass
+      // window over the canvas stops paying sky+blur repaint per move.
+      // The .win-dragging class check in refreshCovered is the backstop.
+      boundPointerDown = function (e) {
+        var t = e && e.target;
+        if (!t || typeof t.closest !== 'function') return;
+        if (t.closest('button, input, select, textarea, a, [data-no-drag]')) return;
+        if (t.closest('.win-titlebar, .win-resize')) pointerDrag = true;
+      };
+      boundPointerUp = function () { pointerDrag = false; };
+      if (typeof document !== 'undefined' && document.addEventListener) {
+        document.addEventListener('pointerdown', boundPointerDown,
+                                  { capture: true, passive: true });
+      }
+      if (root.addEventListener) {
+        root.addEventListener('pointerup', boundPointerUp,
+                              { capture: true, passive: true });
+        root.addEventListener('pointercancel', boundPointerUp,
+                              { capture: true, passive: true });
+        root.addEventListener('blur', boundPointerUp);
+      }
+      hillsCache.key = '';
+      lastPrecipActive = false;
+      lastAuroraActive = false;
 
       displayHour = currentHour();
       weatherBlend = null;

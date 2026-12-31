@@ -177,7 +177,7 @@
       '.browser-root,.paint-root,.photos-root,.music-root{height:100%;min-height:0;display:flex;flex-direction:column;color:var(--ink,#eef4ff)}',
       '.browser-toolbar,.paint-toolbar,.photos-toolbar,.music-toolbar{display:flex;align-items:center;gap:8px;padding:10px;flex-wrap:wrap}',
       '.browser-urlwrap{flex:1 1 220px;display:flex;align-items:center;gap:6px;min-width:0}',
-      '.browser-url{flex:1;min-width:0;font-size:16px;padding:8px 12px;border-radius:10px;border:1px solid var(--glass-border,rgba(255,255,255,.25));background:rgba(127,140,160,.18);color:inherit}',
+      '.browser-url{flex:1;min-width:0;min-height:40px;font-size:16px;padding:8px 12px;border-radius:10px;border:1px solid var(--glass-border,rgba(255,255,255,.25));background:rgba(127,140,160,.18);color:inherit}',
       '.browser-quick{display:flex;gap:6px;padding:0 10px 8px;flex-wrap:wrap;align-items:center}',
       '.browser-framewrap{flex:1;min-height:0;position:relative;display:flex}',
       '.browser-frame{flex:1;width:100%;border:0;background:#fff;border-radius:0 0 12px 12px}',
@@ -192,9 +192,9 @@
       '.paint-tools{display:flex;gap:6px;flex-wrap:wrap;align-items:center}',
       '.paint-tool[aria-pressed="true"],.music-track[aria-current="true"]{background:var(--accent,#ffb454)!important;color:#1c1305!important}',
       '.paint-palette{display:flex;gap:5px;flex-wrap:wrap;align-items:center}',
-      '.paint-swatch{width:26px;height:26px;min-width:26px;border-radius:8px;border:2px solid rgba(127,140,160,.45);padding:0;cursor:pointer}',
-      '.paint-swatch[aria-pressed="true"]{border-color:var(--accent,#ffb454);transform:scale(1.12)}',
-      '.paint-colorinput{width:38px;height:30px;padding:0;border:1px solid var(--glass-border,rgba(255,255,255,.3));border-radius:8px;background:transparent;cursor:pointer}',
+      '.paint-swatch{width:40px;height:40px;min-width:40px;min-height:40px;border-radius:8px;border:2px solid rgba(127,140,160,.45);padding:0;cursor:pointer}',
+      '.paint-swatch[aria-pressed="true"]{border-color:var(--accent,#ffb454);transform:scale(1.08)}',
+      '.paint-colorinput{width:44px;height:40px;min-width:44px;min-height:40px;padding:0;border:1px solid var(--glass-border,rgba(255,255,255,.3));border-radius:8px;background:transparent;cursor:pointer}',
       '.paint-sizewrap{display:flex;align-items:center;gap:6px;font-size:13px}',
       '.paint-canvaswrap{flex:1;min-height:220px;overflow:auto;display:flex;align-items:center;justify-content:center;padding:12px}',
       '.paint-canvas{max-width:100%;max-height:100%;width:auto;height:auto;background:#fff;border-radius:10px;box-shadow:0 10px 34px rgba(0,0,0,.3);touch-action:none;cursor:crosshair}',
@@ -229,7 +229,7 @@
       '.browser-start-inner{max-width:720px;margin:0 auto}',
       '.browser-start h2{font-family:Georgia,serif;font-weight:500;font-size:38px;margin:0 0 6px}',
       '.browser-start-search{display:flex;gap:8px;margin:20px 0}',
-      '.browser-start-search input{flex:1;min-width:0;font-size:16px;padding:12px 14px;border-radius:12px;border:0}',
+      '.browser-start-search input{flex:1;min-width:0;min-height:40px;font-size:16px;padding:12px 14px;border-radius:12px;border:0}',
       '.browser-start-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}',
       '.browser-start-card{display:flex;flex-direction:column;gap:4px;padding:16px;border-radius:14px;background:rgba(255,255,255,.16);color:#fff;text-align:left;border:0;cursor:pointer;font:inherit}',
       '.browser-start-card span{opacity:.78;font-size:13px}',
@@ -245,7 +245,41 @@
       '.music-queue-chip{display:inline-flex;align-items:center;gap:2px;padding:2px 4px 2px 10px;border-radius:999px;background:rgba(127,140,160,.2)}',
       '.music-track-play{padding:6px 10px}',
       '.music-track-play{flex:1;display:flex;align-items:center;gap:10px;text-align:left;min-width:0}',
-      '.browser-root input[type="range"],.paint-root input[type="range"],.photos-root input[type="range"],.music-root input[type="range"]{accent-color:var(--accent,#ffb454)}'
+      '.browser-root input[type="range"],.paint-root input[type="range"],.photos-root input[type="range"],.music-root input[type="range"]{accent-color:var(--accent,#ffb454)}',
+      /* Touch floor for every interactive control in these four apps. */
+      '.browser-root .btn,.paint-root .btn,.photos-root .btn,.music-root .btn{min-height:40px}',
+      '.browser-root .btn-icon,.paint-root .btn-icon,.photos-root .btn-icon,.music-root .btn-icon{min-width:40px;min-height:40px}',
+      '.browser-root .chip{min-height:40px;min-width:40px}',
+      '.browser-root input[type="range"],.paint-root input[type="range"],.photos-root input[type="range"],.music-root input[type="range"]{min-height:40px}',
+      '.paint-select,.photos-select,.music-select{min-height:40px;padding:7px;border-radius:9px;background:rgba(127,140,160,.18);color:inherit;border:1px solid var(--glass-border,rgba(255,255,255,.25));font-size:16px}',
+      '.browser-panel-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}',
+      '.browser-panel-head strong{flex:1;min-width:120px}',
+      '.browser-panel-filter{flex:1 1 160px;min-width:0;min-height:40px;font-size:16px;padding:8px 12px;border-radius:10px;border:1px solid var(--glass-border,rgba(255,255,255,.25));background:rgba(127,140,160,.18);color:inherit}',
+      '.browser-history-row{display:flex;align-items:center;gap:8px}',
+      '.browser-history-open{flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '.browser-history-when{font-size:12px;opacity:.75;white-space:nowrap}',
+      '.photos-scroll{flex:1;min-height:0;overflow:auto;padding:4px 0 12px}',
+      '.photos-group-title{margin:14px 14px 2px;font-size:15px;font-weight:650}',
+      '.photos-grid{flex:none;overflow:visible}',
+      '.photos-cardwrap{position:relative;display:flex}',
+      '.photos-cardwrap .photos-card{flex:1;min-width:0}',
+      '.photos-check{position:absolute;top:14px;left:14px;width:40px;height:40px;min-width:40px;min-height:40px;border-radius:10px;border:2px solid rgba(255,255,255,.85);background:rgba(10,16,28,.55);color:#fff;font-size:20px;line-height:1;cursor:pointer;z-index:1}',
+      '.photos-check[aria-pressed="true"]{background:var(--accent,#ffb454);color:#1c1305}',
+      '.photos-cardwrap.is-selected .photos-card{outline:3px solid var(--accent,#ffb454);outline-offset:-3px}',
+      '.photos-bulk{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:0 12px 8px;font-size:13px}',
+      '.music-sleepwrap{display:flex;align-items:center;gap:6px;font-size:13px;flex-wrap:wrap}',
+      '.music-playlists{max-height:34%;overflow:auto;padding:4px 10px 10px;display:flex;flex-direction:column;gap:4px}',
+      '.music-playlist-row{display:flex;align-items:center;gap:8px}',
+      '.music-playlist-open{flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      /* apps.css styles .paint-tools as a vertical rail and .paint-tool
+         as a fixed 44px icon square; these apps use labeled tool buttons
+         in a wrapping toolbar, so restore that layout (and keep the
+         canvas on screen) with equal-or-higher specificity. */
+      '.paint-root .paint-tools{flex-direction:row;align-items:center;padding:0;border-right:0;background:transparent;overflow:visible}',
+      '.paint-root .paint-tool,.music-root .paint-tool{width:auto;height:auto;min-width:40px;min-height:40px}',
+      '.paint-root .paint-swatch{width:40px;height:40px;min-width:40px;min-height:40px}',
+      '.paint-root .paint-toolbar{flex:none;max-height:48%;overflow:auto}',
+      '.paint-root .paint-canvaswrap{min-height:0}'
     ].join('\n');
     var st = h('style');
     st.id = 'sol-apps-c-style';
@@ -303,11 +337,14 @@
     var starBtn = btn('btn btn-icon', 'Bookmark this page', 'star');
     var marksBtn = btn('btn', 'Bookmarks', null, 'Bookmarks');
     marksBtn.setAttribute('aria-expanded', 'false');
+    var historyBtn = btn('btn', 'History', null, 'History');
+    historyBtn.setAttribute('aria-expanded', 'false');
     var extBtn = btn('btn', 'Open externally', null, 'Open externally');
     toolbar.appendChild(backBtn); toolbar.appendChild(fwdBtn);
     toolbar.appendChild(reloadBtn); toolbar.appendChild(homeBtn);
     toolbar.appendChild(form);
     toolbar.appendChild(starBtn); toolbar.appendChild(marksBtn);
+    toolbar.appendChild(historyBtn);
     toolbar.appendChild(extBtn);
 
     var quick = h('div', 'browser-quick');
@@ -320,6 +357,10 @@
 
     var marksPanel = h('div', 'browser-bookmarks');
     marksPanel.hidden = true;
+    var historyPanel = h('div', 'browser-bookmarks');
+    historyPanel.hidden = true;
+    var marksFilter = '';
+    var historyFilter = '';
 
     var frameWrap = h('div', 'browser-framewrap');
     /* Tabs each keep their own history stack/status and share ONE iframe:
@@ -396,6 +437,7 @@
     root.appendChild(toolbar);
     root.appendChild(quick);
     root.appendChild(marksPanel);
+    root.appendChild(historyPanel);
     root.appendChild(frameWrap);
     root.appendChild(statusBar);
 
@@ -487,40 +529,198 @@
       } else renderTabs();
     }
 
+    function validWebUrl(u) {
+      return typeof u === 'string' && /^https?:\/\/[^\s]+$/i.test(u);
+    }
     function bookmarks() {
       var list = settingGet(ctx, 'browser.bookmarks', []);
-      return Array.isArray(list) ? list.filter(function (b) {
-        return b && typeof b.url === 'string';
-      }) : [];
+      if (!Array.isArray(list)) return [];
+      var seen = {}, out = [];
+      list.forEach(function (b) {
+        if (!b || !validWebUrl(b.url) || seen[b.url]) return;
+        seen[b.url] = true;
+        out.push({
+          title: typeof b.title === 'string' && b.title.trim()
+            ? b.title.trim().slice(0, 120) : hostOf(b.url),
+          url: b.url
+        });
+      });
+      return out.slice(0, 200);
     }
     function saveBookmarks(list) { settingSet(ctx, 'browser.bookmarks', list); }
+    function historyList() {
+      var list = settingGet(ctx, 'browser.history', []);
+      if (!Array.isArray(list)) return [];
+      return list.filter(function (e) {
+        return e && validWebUrl(e.url);
+      }).map(function (e) {
+        return {
+          title: typeof e.title === 'string' && e.title.trim()
+            ? e.title.trim().slice(0, 120) : hostOf(e.url),
+          url: e.url,
+          ts: typeof e.ts === 'number' && isFinite(e.ts) ? e.ts : 0
+        };
+      }).slice(0, 100);
+    }
+    function saveHistory(list) { settingSet(ctx, 'browser.history', list.slice(0, 100)); }
+    function recordHistory(url) {
+      if (!validWebUrl(url)) return;
+      var list = historyList();
+      if (list.length && list[0].url === url) {
+        list[0].ts = Date.now();
+      } else {
+        list.unshift({ title: hostOf(url), url: url, ts: Date.now() });
+      }
+      saveHistory(list);
+      if (!historyPanel.hidden) renderHistory();
+    }
+    function panelHead(panel, title, filterValue, onFilter, clearLabel, onClear) {
+      var head = h('div', 'browser-panel-head');
+      head.appendChild(h('strong', null, title));
+      var filter = h('input', 'browser-panel-filter');
+      filter.type = 'search';
+      filter.placeholder = 'Filter';
+      filter.value = filterValue;
+      filter.setAttribute('aria-label', 'Filter ' + title.toLowerCase());
+      filter.addEventListener('input', function () { onFilter(filter.value); });
+      head.appendChild(filter);
+      var clear = btn('btn', clearLabel, 'trash', clearLabel);
+      clear.setAttribute('data-destructive', '1');
+      clear.addEventListener('click', onClear);
+      head.appendChild(clear);
+      panel.appendChild(head);
+      return filter;
+    }
+    function matchesFilter(text, filter) {
+      return !filter || text.toLowerCase().indexOf(filter.toLowerCase()) >= 0;
+    }
 
     function renderBookmarks() {
       marksPanel.innerHTML = '';
       var list = bookmarks();
+      panelHead(marksPanel,
+        'Bookmarks (' + list.length + ')', marksFilter,
+        function (v) {
+          marksFilter = v;
+          renderBookmarks();
+          var f = marksPanel.querySelector('.browser-panel-filter');
+          if (f) { f.focus(); f.setSelectionRange(f.value.length, f.value.length); }
+        },
+        'Clear bookmarks',
+        function () {
+          if (!bookmarks().length) { notify(ctx, 'Bookmarks', 'No bookmarks to clear.'); return; }
+          confirmDlg({
+            title: 'Clear all bookmarks?',
+            body: 'Every saved bookmark will be removed. History is kept.',
+            danger: true, okLabel: 'Clear bookmarks'
+          }).then(function (ok) {
+            if (!ok) return;
+            saveBookmarks([]);
+            renderBookmarks();
+            notify(ctx, 'Bookmarks cleared', 'All bookmarks were removed.');
+          });
+        });
       if (!list.length) {
         marksPanel.appendChild(h('p', null,
           'No bookmarks yet. Visit a page and tap the star to save it here.'));
         return;
       }
+      var shown = 0;
       list.forEach(function (b, i) {
+        if (!matchesFilter(b.title + ' ' + b.url, marksFilter)) return;
+        shown++;
         var row = h('div', 'list-row browser-bookmark-row');
         var open = btn('btn btn-ghost browser-bookmark-open',
-          'Open bookmark ' + (b.title || b.url), 'star',
-          (b.title || hostOf(b.url)) + ' — ' + b.url);
+          'Open bookmark ' + b.title, 'star', b.title + ' — ' + b.url);
         open.addEventListener('click', function () { navigate(b.url); });
-        var del = btn('btn btn-icon', 'Delete bookmark ' + (b.title || b.url), 'trash');
+        var rename = btn('btn', 'Rename bookmark ' + b.title, null, 'Rename');
+        rename.addEventListener('click', function () {
+          promptDlg({
+            title: 'Rename bookmark', label: 'Bookmark name', value: b.title
+          }).then(function (name) {
+            if (name == null) return;
+            name = String(name).trim().slice(0, 120);
+            if (!name) { notify(ctx, 'Rename failed', 'A bookmark name cannot be empty.'); return; }
+            var next = bookmarks();
+            if (!next[i] || next[i].url !== b.url) { renderBookmarks(); return; }
+            next[i].title = name;
+            saveBookmarks(next);
+            renderBookmarks();
+            notify(ctx, 'Bookmark renamed', name);
+          });
+        });
+        var del = btn('btn btn-icon', 'Delete bookmark ' + b.title, 'trash');
         del.setAttribute('data-destructive', '1');
         del.addEventListener('click', function () {
           var next = bookmarks();
           next.splice(i, 1);
           saveBookmarks(next);
           renderBookmarks();
-          notify(ctx, 'Bookmark deleted', b.title || b.url);
+          notify(ctx, 'Bookmark deleted', b.title);
         });
-        row.appendChild(open); row.appendChild(del);
+        row.appendChild(open); row.appendChild(rename); row.appendChild(del);
         marksPanel.appendChild(row);
       });
+      if (!shown) {
+        marksPanel.appendChild(h('p', null, 'No bookmarks match that filter.'));
+      }
+    }
+
+    function renderHistory() {
+      historyPanel.innerHTML = '';
+      var list = historyList();
+      panelHead(historyPanel,
+        'History (' + list.length + ')', historyFilter,
+        function (v) {
+          historyFilter = v;
+          renderHistory();
+          var f = historyPanel.querySelector('.browser-panel-filter');
+          if (f) { f.focus(); f.setSelectionRange(f.value.length, f.value.length); }
+        },
+        'Clear history',
+        function () {
+          if (!historyList().length) { notify(ctx, 'History', 'History is already empty.'); return; }
+          confirmDlg({
+            title: 'Clear history?',
+            body: 'Every visited page in this list will be removed. Bookmarks are kept.',
+            danger: true, okLabel: 'Clear history'
+          }).then(function (ok) {
+            if (!ok) return;
+            saveHistory([]);
+            renderHistory();
+            notify(ctx, 'History cleared', 'Visited pages were removed from history.');
+          });
+        });
+      if (!list.length) {
+        historyPanel.appendChild(h('p', null,
+          'No history yet. Pages the owner visits will appear here, newest first.'));
+        return;
+      }
+      var shown = 0;
+      list.forEach(function (e, i) {
+        if (!matchesFilter(e.title + ' ' + e.url, historyFilter)) return;
+        shown++;
+        var row = h('div', 'list-row browser-history-row');
+        var open = btn('btn btn-ghost browser-history-open',
+          'Open from history ' + e.title, null, e.title + ' — ' + e.url);
+        open.addEventListener('click', function () { navigate(e.url); });
+        row.appendChild(open);
+        if (e.ts) row.appendChild(h('span', 'browser-history-when', fmtDate(e.ts)));
+        var del = btn('btn btn-icon', 'Remove ' + e.title + ' from history', 'trash');
+        del.setAttribute('data-destructive', '1');
+        del.addEventListener('click', function () {
+          var next = historyList();
+          next.splice(i, 1);
+          saveHistory(next);
+          renderHistory();
+          notify(ctx, 'Removed from history', e.title);
+        });
+        row.appendChild(del);
+        historyPanel.appendChild(row);
+      });
+      if (!shown) {
+        historyPanel.appendChild(h('p', null, 'No history entries match that filter.'));
+      }
     }
 
     function updateNav() {
@@ -573,6 +773,7 @@
       stack = stack.slice(0, idx + 1);
       stack.push(url);
       idx = stack.length - 1;
+      recordHistory(url);
       show(url);
     }
     function openExternal() {
@@ -623,11 +824,25 @@
     });
     marksBtn.addEventListener('click', function () {
       marksPanel.hidden = !marksPanel.hidden;
+      if (!marksPanel.hidden) {
+        historyPanel.hidden = true;
+        historyBtn.setAttribute('aria-expanded', 'false');
+        renderBookmarks();
+      }
       marksBtn.setAttribute('aria-expanded', String(!marksPanel.hidden));
-      if (!marksPanel.hidden) renderBookmarks();
+    });
+    historyBtn.addEventListener('click', function () {
+      historyPanel.hidden = !historyPanel.hidden;
+      if (!historyPanel.hidden) {
+        marksPanel.hidden = true;
+        marksBtn.setAttribute('aria-expanded', 'false');
+        renderHistory();
+      }
+      historyBtn.setAttribute('aria-expanded', String(!historyPanel.hidden));
     });
 
     renderBookmarks();
+    renderHistory();
     activateTab(makeTab()); /* shows the start page */
     if (ctx.args && ctx.args.url) navigate(ctx.args.url);
 
@@ -652,10 +867,15 @@
     '#8a5a33', '#f2c9a0', '#9aa3ad', '#4a5560', '#ffe9a8'];
   var PAINT_TOOLS = [
     { id: 'brush', label: 'Brush' }, { id: 'pencil', label: 'Pencil' },
-    { id: 'eraser', label: 'Eraser' }, { id: 'line', label: 'Line' },
+    { id: 'spray', label: 'Spray' }, { id: 'eraser', label: 'Eraser' },
+    { id: 'line', label: 'Line' },
     { id: 'rect', label: 'Rectangle' }, { id: 'ellipse', label: 'Ellipse' },
     { id: 'fill', label: 'Fill' }, { id: 'text', label: 'Text' }
   ];
+  /* Undo snapshots are full canvases (~4 bytes/px): cap both count and
+     estimated bytes so a long session cannot balloon memory. */
+  var PAINT_UNDO_MAX = 20;
+  var PAINT_UNDO_MAX_BYTES = 48 * 1024 * 1024;
 
   function hexToRgba(hex) {
     var m = /^#?([0-9a-f]{6})$/i.exec(String(hex || ''));
@@ -676,6 +896,9 @@
     var drawing = false, startPt = null, lastPt = null, shapeBase = null;
     var paintW = PAINT_W, paintH = PAINT_H;
     var fillShapes = false;
+    var symmetry = 'off'; /* off | vertical | horizontal | both */
+    var sprayTimer = null;
+    var paintClosed = false;
     var recentColors = (function () {
       var saved = settingGet(ctx, 'paint.recentColors', []);
       return Array.isArray(saved) ? saved.filter(function (c) {
@@ -768,6 +991,24 @@
     });
     toolbar.appendChild(fillBtn);
 
+    var symWrap = h('label', 'paint-sizewrap');
+    symWrap.appendChild(h('span', null, 'Mirror'));
+    var symSel = h('select', 'paint-select');
+    symSel.setAttribute('aria-label', 'Symmetry mirror mode');
+    [['off', 'Off'], ['vertical', 'Vertical'], ['horizontal', 'Horizontal'],
+     ['both', 'Both']].forEach(function (o) {
+      var opt = h('option', null, o[1]);
+      opt.value = o[0];
+      symSel.appendChild(opt);
+    });
+    symSel.value = symmetry;
+    symSel.addEventListener('change', function () {
+      symmetry = symSel.value;
+      updateStatus();
+    });
+    symWrap.appendChild(symSel);
+    toolbar.appendChild(symWrap);
+
     var presetWrap = h('label', 'paint-sizewrap');
     presetWrap.appendChild(h('span', null, 'Canvas'));
     var presetSel = h('select', 'paint-select');
@@ -839,6 +1080,8 @@
       status.textContent = currentName + ' · ' + paintW + '×' + paintH +
         ' · ' + label + (tool === 'text' ? ' (tap canvas to place)' : '') +
         ((tool === 'rect' || tool === 'ellipse') && fillShapes ? ' filled' : '') +
+        (symmetry !== 'off' && tool !== 'fill' && tool !== 'text'
+          ? ' · mirror ' + symmetry : '') +
         ' · ' + color + ' · size ' + size + (dirty ? ' · unsaved changes' : '');
       undoBtn.disabled = !undoStack.length;
       redoBtn.disabled = !redoStack.length;
@@ -849,9 +1092,20 @@
       c.getContext('2d').drawImage(canvas, 0, 0);
       return c;
     }
+    function trimSnapshots(stack) {
+      var bytes = 0, i;
+      for (i = 0; i < stack.length; i++) {
+        bytes += stack[i].width * stack[i].height * 4;
+      }
+      while (stack.length > 1 &&
+          (stack.length > PAINT_UNDO_MAX || bytes > PAINT_UNDO_MAX_BYTES)) {
+        var dropped = stack.shift();
+        bytes -= dropped.width * dropped.height * 4;
+      }
+    }
     function pushUndo() {
       undoStack.push(snapshot());
-      if (undoStack.length > 30) undoStack.shift();
+      trimSnapshots(undoStack);
       redoStack = [];
     }
     function restore(snap) {
@@ -893,12 +1147,14 @@
     undoBtn.addEventListener('click', function () {
       if (!undoStack.length) return;
       redoStack.push(snapshot());
+      trimSnapshots(redoStack);
       restore(undoStack.pop());
       dirty = true; updateStatus();
     });
     redoBtn.addEventListener('click', function () {
       if (!redoStack.length) return;
       undoStack.push(snapshot());
+      trimSnapshots(undoStack);
       restore(redoStack.pop());
       dirty = true; updateStatus();
     });
@@ -927,7 +1183,21 @@
       if (tool === 'pencil') return Math.max(1, Math.min(8, size * 0.4));
       return size;
     }
-    function drawSegment(a, b) {
+    function mirrorPoint(p, flipX, flipY) {
+      return {
+        x: flipX ? paintW - p.x : p.x,
+        y: flipY ? paintH - p.y : p.y
+      };
+    }
+    function mirrorVariants() {
+      if (symmetry === 'vertical') return [[false, false], [true, false]];
+      if (symmetry === 'horizontal') return [[false, false], [false, true]];
+      if (symmetry === 'both') {
+        return [[false, false], [true, false], [false, true], [true, true]];
+      }
+      return [[false, false]];
+    }
+    function drawSegmentRaw(a, b) {
       g.strokeStyle = strokeStyle();
       g.lineWidth = lineWidth();
       g.beginPath();
@@ -936,7 +1206,34 @@
       g.stroke();
       g.globalAlpha = 1;
     }
-    function drawShape(a, b) {
+    function drawSegment(a, b) {
+      mirrorVariants().forEach(function (v) {
+        drawSegmentRaw(mirrorPoint(a, v[0], v[1]), mirrorPoint(b, v[0], v[1]));
+      });
+    }
+    function sprayAt(p) {
+      var radius = Math.max(4, size * 1.6);
+      var dots = Math.round(14 + size * 2.2);
+      g.fillStyle = strokeStyle();
+      mirrorVariants().forEach(function (v) {
+        var c = mirrorPoint(p, v[0], v[1]);
+        for (var i = 0; i < dots; i++) {
+          var ang = Math.random() * Math.PI * 2;
+          var dist = radius * Math.sqrt(Math.random());
+          var x = c.x + Math.cos(ang) * dist;
+          var y = c.y + Math.sin(ang) * dist;
+          g.globalAlpha = tool === 'brush' ? 0.5 : 0.65;
+          g.beginPath();
+          g.arc(x, y, Math.max(0.6, size * 0.07), 0, Math.PI * 2);
+          g.fill();
+        }
+      });
+      g.globalAlpha = 1;
+    }
+    function stopSpray() {
+      if (sprayTimer) { clearInterval(sprayTimer); sprayTimer = null; }
+    }
+    function drawShapeRaw(a, b) {
       g.strokeStyle = strokeStyle();
       g.lineWidth = lineWidth();
       g.beginPath();
@@ -956,6 +1253,11 @@
       }
       g.stroke();
       g.globalAlpha = 1;
+    }
+    function drawShape(a, b) {
+      mirrorVariants().forEach(function (v) {
+        drawShapeRaw(mirrorPoint(a, v[0], v[1]), mirrorPoint(b, v[0], v[1]));
+      });
     }
     /* Scanline flood fill with tolerance, so anti-aliased edges fill too. */
     function floodFill(px, py) {
@@ -1035,6 +1337,13 @@
       startPt = p; lastPt = p;
       if (tool === 'line' || tool === 'rect' || tool === 'ellipse') {
         shapeBase = snapshot();
+      } else if (tool === 'spray') {
+        sprayAt(p);
+        stopSpray();
+        /* Holding still keeps spraying, like a real can. */
+        sprayTimer = setInterval(function () {
+          if (drawing && !paintClosed && lastPt) sprayAt(lastPt);
+        }, 40);
       } else {
         drawSegment(p, { x: p.x + 0.01, y: p.y + 0.01 });
       }
@@ -1046,12 +1355,15 @@
       if (shapeBase) {
         restore(shapeBase);
         drawShape(startPt, p);
+      } else if (tool === 'spray') {
+        sprayAt(p);
       } else {
         drawSegment(lastPt, p);
       }
       lastPt = p;
     });
     function endStroke(ev) {
+      stopSpray();
       if (!drawing) return;
       if (shapeBase && ev) {
         restore(shapeBase);
@@ -1181,7 +1493,18 @@
     return {
       el: root,
       onArgs: function (args) { if (args && args.fileId) openById(args.fileId); },
+      canClose: function () {
+        if (!dirty) return true;
+        return confirmDlg({
+          title: 'Discard unsaved painting?',
+          body: '“' + currentName + '” has unsaved changes. ' +
+            'Close Paint and discard them, or cancel and tap Save first.',
+          danger: true, okLabel: 'Discard and close'
+        });
+      },
       onClose: function () {
+        paintClosed = true;
+        stopSpray();
         drawing = false;
         undoStack = []; redoStack = []; shapeBase = null;
       }
@@ -1210,6 +1533,10 @@
     })();
     function isFav(id) { return favorites.indexOf(id) >= 0; }
     function saveFavorites() { settingSet(ctx, 'photos.favorites', favorites); }
+    var PHOTOS_SORTS = ['newest', 'oldest', 'name', 'largest'];
+    var sortMode = settingGet(ctx, 'photos.sort', 'newest');
+    if (PHOTOS_SORTS.indexOf(sortMode) < 0) sortMode = 'newest';
+    var selected = {}; /* fileId -> true, bulk-select in the grid */
 
     var toolbar = h('div', 'toolbar photos-toolbar');
     var backBtn = btn('btn', 'Back to grid', 'arrow-left', 'All photos');
@@ -1238,13 +1565,39 @@
     favOnlyBtn.setAttribute('aria-pressed', 'false');
     var refreshBtn = btn('btn btn-icon', 'Refresh gallery', 'refresh');
     var countLabel = h('span', null, '');
+    var sortWrap = h('label', 'photos-zoomwrap');
+    sortWrap.appendChild(h('span', null, 'Sort'));
+    var sortSel = h('select', 'photos-select');
+    sortSel.setAttribute('aria-label', 'Sort photos');
+    [['newest', 'Newest first'], ['oldest', 'Oldest first'],
+     ['name', 'Name A–Z'], ['largest', 'Largest first']].forEach(function (o) {
+      var opt = h('option', null, o[1]);
+      opt.value = o[0];
+      sortSel.appendChild(opt);
+    });
+    sortSel.value = sortMode;
+    sortWrap.appendChild(sortSel);
+    var selectAllBtn = btn('btn', 'Select all photos', null, 'Select all');
     toolbar.appendChild(backBtn); toolbar.appendChild(prevBtn);
     toolbar.appendChild(nextBtn); toolbar.appendChild(zoomWrap);
     toolbar.appendChild(paintBtn); toolbar.appendChild(downloadBtn);
     toolbar.appendChild(favBtn); toolbar.appendChild(rotateBtn);
     toolbar.appendChild(slideBtn); toolbar.appendChild(favOnlyBtn);
+    toolbar.appendChild(sortWrap); toolbar.appendChild(selectAllBtn);
     toolbar.appendChild(deleteBtn); toolbar.appendChild(refreshBtn);
     toolbar.appendChild(countLabel);
+
+    var bulkBar = h('div', 'photos-bulk');
+    bulkBar.hidden = true;
+    var bulkLabel = h('span', null, '');
+    var bulkFavBtn = btn('btn', 'Favorite selected photos', 'heart', 'Favorite selected');
+    var bulkDeleteBtn = btn('btn', 'Delete selected photos', 'trash', 'Delete selected');
+    bulkDeleteBtn.setAttribute('data-destructive', '1');
+    var bulkClearBtn = btn('btn btn-ghost', 'Clear selection', null, 'Clear selection');
+    bulkBar.appendChild(bulkLabel);
+    bulkBar.appendChild(bulkFavBtn);
+    bulkBar.appendChild(bulkDeleteBtn);
+    bulkBar.appendChild(bulkClearBtn);
 
     var body = h('div');
     body.style.display = 'flex';
@@ -1255,6 +1608,7 @@
     info.setAttribute('aria-live', 'polite');
 
     root.appendChild(toolbar);
+    root.appendChild(bulkBar);
     root.appendChild(body);
     root.appendChild(info);
 
@@ -1262,10 +1616,35 @@
       for (var i = 0; i < files.length; i++) if (files[i].id === viewerId) return i;
       return -1;
     }
+    function photoTs(f) { return f.modified || f.created || 0; }
     function applyFilter() {
       files = favOnly
         ? allFiles.filter(function (f) { return isFav(f.id); })
         : allFiles.slice();
+      files.sort(function (a, b) {
+        if (sortMode === 'oldest') return photoTs(a) - photoTs(b);
+        if (sortMode === 'name') {
+          return String(a.name).localeCompare(String(b.name), undefined,
+            { sensitivity: 'base', numeric: true });
+        }
+        if (sortMode === 'largest') {
+          return dataUrlBytes(nodeContent(ctx, b)) -
+            dataUrlBytes(nodeContent(ctx, a));
+        }
+        return photoTs(b) - photoTs(a);
+      });
+    }
+    function selectedIds() {
+      return files.filter(function (f) { return selected[f.id]; })
+        .map(function (f) { return f.id; });
+    }
+    function renderBulk() {
+      var n = selectedIds().length;
+      var inViewer = currentIndex() >= 0;
+      bulkBar.hidden = inViewer || n === 0;
+      bulkLabel.textContent = n + ' selected';
+      selectAllBtn.hidden = inViewer || !files.length;
+      sortWrap.hidden = inViewer;
     }
     function reload(keepViewer) {
       allFiles = pictureFiles(ctx).files;
@@ -1274,6 +1653,9 @@
         return allFiles.some(function (f) { return f.id === id; });
       });
       if (alive.length !== favorites.length) { favorites = alive; saveFavorites(); }
+      Object.keys(selected).forEach(function (id) {
+        if (!allFiles.some(function (f) { return f.id === id; })) delete selected[id];
+      });
       applyFilter();
       if (keepViewer && viewerId && currentIndex() < 0) {
         viewerId = null;
@@ -1325,6 +1707,7 @@
       countLabel.textContent = files.length
         ? (inViewer ? (idx + 1) + ' of ' + files.length : files.length + ' photo' + (files.length === 1 ? '' : 's'))
         : '';
+      renderBulk();
       body.innerHTML = '';
 
       if (!files.length) {
@@ -1349,32 +1732,70 @@
       }
 
       if (!inViewer) {
-        var grid = h('div', 'photos-grid');
+        /* Date groups (month buckets, merged in first-seen order so any
+           sort still yields one section per month). */
+        var scroll = h('div', 'photos-scroll');
+        var groups = [], byKey = {};
         files.forEach(function (f) {
-          var card = btn('card photos-card', 'View ' + f.name);
-          card.textContent = '';
-          var img = h('img');
-          img.alt = f.name;
-          img.loading = 'lazy';
-          img.src = nodeContent(ctx, f) || '';
-          card.appendChild(img);
-          card.appendChild(h('span', 'photos-card-name',
-            (isFav(f.id) ? '♥ ' : '') + f.name));
-          if (isFav(f.id)) {
-            card.appendChild(h('span', 'photos-fav-badge', 'Favorite'));
+          var ts = photoTs(f);
+          var d = ts ? new Date(ts) : null;
+          var key = d && !isNaN(d) ? d.getFullYear() + '-' + d.getMonth() : 'unknown';
+          if (!byKey[key]) {
+            byKey[key] = {
+              label: d && !isNaN(d)
+                ? d.toLocaleDateString([], { month: 'long', year: 'numeric' })
+                : 'Unknown date',
+              files: []
+            };
+            groups.push(byKey[key]);
           }
-          card.appendChild(h('span', 'photos-card-meta',
-            fmtBytes(dataUrlBytes(nodeContent(ctx, f))) + ' · ' +
-            fmtDate(f.modified || f.created)));
-          card.addEventListener('click', function () {
-            viewerId = f.id;
-            zoom = 100; zoomInput.value = '100'; zoomVal.textContent = '100%';
-            render();
-          });
-          grid.appendChild(card);
+          byKey[key].files.push(f);
         });
-        body.appendChild(grid);
-        info.textContent = 'Tap a photo to view it.';
+        groups.forEach(function (group) {
+          scroll.appendChild(h('h3', 'photos-group-title',
+            group.label + ' · ' + group.files.length));
+          var grid = h('div', 'photos-grid');
+          group.files.forEach(function (f) {
+            var wrap = h('div', 'photos-cardwrap' +
+              (selected[f.id] ? ' is-selected' : ''));
+            var card = btn('card photos-card', 'View ' + f.name);
+            card.textContent = '';
+            var img = h('img');
+            img.alt = f.name;
+            img.loading = 'lazy';
+            img.src = nodeContent(ctx, f) || '';
+            card.appendChild(img);
+            card.appendChild(h('span', 'photos-card-name',
+              (isFav(f.id) ? '♥ ' : '') + f.name));
+            if (isFav(f.id)) {
+              card.appendChild(h('span', 'photos-fav-badge', 'Favorite'));
+            }
+            card.appendChild(h('span', 'photos-card-meta',
+              fmtBytes(dataUrlBytes(nodeContent(ctx, f))) + ' · ' +
+              fmtDate(f.modified || f.created)));
+            card.addEventListener('click', function () {
+              viewerId = f.id;
+              zoom = 100; zoomInput.value = '100'; zoomVal.textContent = '100%';
+              render();
+            });
+            var check = btn('photos-check',
+              (selected[f.id] ? 'Deselect ' : 'Select ') + f.name);
+            check.textContent = selected[f.id] ? '✓' : '';
+            check.setAttribute('aria-pressed', String(!!selected[f.id]));
+            check.addEventListener('click', function () {
+              if (selected[f.id]) delete selected[f.id];
+              else selected[f.id] = true;
+              render();
+            });
+            wrap.appendChild(card);
+            wrap.appendChild(check);
+            grid.appendChild(wrap);
+          });
+          scroll.appendChild(grid);
+        });
+        body.appendChild(scroll);
+        info.textContent =
+          'Tap a photo to view it. Tap its corner box to select it for bulk actions.';
         return;
       }
 
@@ -1480,6 +1901,53 @@
     });
     slideBtn.addEventListener('click', function () {
       if (slideshowTimer) stopSlideshow(); else startSlideshow();
+    });
+    sortSel.addEventListener('change', function () {
+      sortMode = PHOTOS_SORTS.indexOf(sortSel.value) >= 0 ? sortSel.value : 'newest';
+      settingSet(ctx, 'photos.sort', sortMode);
+      applyFilter();
+      render();
+    });
+    selectAllBtn.addEventListener('click', function () {
+      files.forEach(function (f) { selected[f.id] = true; });
+      render();
+    });
+    bulkClearBtn.addEventListener('click', function () {
+      selected = {};
+      render();
+    });
+    bulkFavBtn.addEventListener('click', function () {
+      var ids = selectedIds();
+      if (!ids.length) return;
+      ids.forEach(function (id) {
+        if (!isFav(id)) favorites.push(id);
+      });
+      saveFavorites();
+      notify(ctx, 'Favorites updated',
+        ids.length + ' photo' + (ids.length === 1 ? '' : 's') + ' marked as favorite.');
+      render();
+    });
+    bulkDeleteBtn.addEventListener('click', function () {
+      var ids = selectedIds();
+      if (!ids.length) return;
+      confirmDlg({
+        title: 'Delete ' + ids.length + ' photo' + (ids.length === 1 ? '' : 's') + '?',
+        body: 'The selected photos will be removed from Pictures.',
+        danger: true, okLabel: 'Delete selected'
+      }).then(function (ok) {
+        if (!ok) return;
+        var fs2 = fsOf(ctx);
+        var removed = 0, failed = 0;
+        ids.forEach(function (id) {
+          var res = null;
+          try { res = fs2 && fs2.remove(id); } catch (e) { res = { ok: false }; }
+          if (res && res.ok === false) failed++;
+          else { removed++; delete selected[id]; }
+        });
+        notify(ctx, 'Photos deleted',
+          removed + ' removed' + (failed ? ', ' + failed + ' could not be deleted' : '') + '.');
+        reload(false);
+      });
     });
     rotateBtn.addEventListener('click', function () {
       var idx = currentIndex();
@@ -1680,6 +2148,33 @@
     controls.appendChild(shuffleBtn); controls.appendChild(repeatBtn);
     controls.appendChild(volWrap);
 
+    var sleepWrap = h('div', 'music-sleepwrap');
+    var sleepLabel = h('label', 'music-volwrap');
+    sleepLabel.appendChild(h('span', null, 'Sleep timer'));
+    var sleepSel = h('select', 'music-select');
+    sleepSel.setAttribute('aria-label', 'Sleep timer');
+    [['off', 'Off'], ['track', 'End of track'], ['5', '5 minutes'],
+     ['10', '10 minutes'], ['15', '15 minutes'], ['30', '30 minutes']]
+      .forEach(function (o) {
+        var opt = h('option', null, o[1]);
+        opt.value = o[0];
+        sleepSel.appendChild(opt);
+      });
+    sleepSel.value = 'off';
+    sleepLabel.appendChild(sleepSel);
+    var sleepStatus = h('span', null, '');
+    var savePlaylistBtn = btn('btn', 'Save playlist to Music folder', 'save', 'Save playlist');
+    var loadPlaylistBtn = btn('btn', 'Load playlist from Music folder', null, 'Playlists');
+    loadPlaylistBtn.setAttribute('aria-expanded', 'false');
+    sleepWrap.appendChild(sleepLabel);
+    sleepWrap.appendChild(sleepStatus);
+    sleepWrap.appendChild(savePlaylistBtn);
+    sleepWrap.appendChild(loadPlaylistBtn);
+    controls.appendChild(sleepWrap);
+
+    var playlistsPanel = h('div', 'music-playlists');
+    playlistsPanel.hidden = true;
+
     var queueWrap = h('div', 'music-queue');
     queueWrap.setAttribute('aria-label', 'Up next queue');
 
@@ -1697,7 +2192,7 @@
       playRow.appendChild(h('span', null, fmtClock(trackDuration(t))));
       playRow.addEventListener('click', function () {
         if (i !== trackIdx) pushHistory(trackIdx);
-        selectTrack(i, true);
+        selectTrack(i, true, playing);
       });
       var queueBtn = btn('btn btn-icon', 'Queue ' + t.title + ' to play next', 'plus');
       queueBtn.addEventListener('click', function () {
@@ -1714,6 +2209,7 @@
     body.appendChild(now);
     body.appendChild(progWrap);
     body.appendChild(controls);
+    body.appendChild(playlistsPanel);
     body.appendChild(queueWrap);
     body.appendChild(list);
     root.appendChild(body);
@@ -1735,6 +2231,11 @@
     var anchorStep = 0;        /* step that sounds at anchorTime (audio clock) */
     var anchorTime = 0;
     var pausedPosSec = 0;      /* exact position while paused/stopped */
+    var sleepMode = 'off';     /* off | track | minutes as a number string */
+    var sleepDeadline = 0;     /* performance.now() deadline for minute modes */
+    var sleepTimer = null;
+    var fadeFactor = 1;        /* crossfade-ish gain ramp multiplier */
+    var fadeTimer = null;
     function pushHistory(i) {
       history.push(i);
       if (history.length > 50) history.shift();
@@ -1903,6 +2404,7 @@
       anchorTime = nextTime;
       playing = true;
       updatePlayBtn();
+      fadeIn();
       scheduler();
       startTimers();
     }
@@ -1915,21 +2417,26 @@
         cutScheduled();
       }
       playing = false;
+      stopFade(true);
       stopTimers();
       updatePlayBtn();
       updateProgress();
       drawVizFrame(0);
     }
-    function selectTrack(i, autoplay) {
+    function selectTrack(i, autoplay, crossfade) {
+      var wasPlaying = playing;
       trackIdx = ((i % TRACKS.length) + TRACKS.length) % TRACKS.length;
       step = 0;
       pausedPosSec = 0;
       anchorStep = 0;
-      cutScheduled();
+      /* Crossfade: let the old track's scheduled tails ring under the
+         new track's gain ramp instead of cutting them dead. */
+      if (!(crossfade && wasPlaying && autoplay)) cutScheduled();
       renderNow();
       if (autoplay) play();
       else {
         playing = false;
+        stopFade(true);
         stopTimers();
         updatePlayBtn();
         updateProgress();
@@ -1942,15 +2449,24 @@
        a manual Next still wraps. */
     function advance(auto) {
       var wasPlaying = playing;
+      if (auto && sleepMode === 'track') {
+        clearSleep();
+        pause();
+        step = 0;
+        pausedPosSec = 0;
+        updateProgress();
+        notify(ctx, 'Sleep timer', 'Music stopped at the end of the track.');
+        return;
+      }
       if (queue.length) {
         var qi = queue.shift();
         renderQueue();
         pushHistory(trackIdx);
-        selectTrack(qi, wasPlaying || auto);
+        selectTrack(qi, wasPlaying || auto, wasPlaying);
         return;
       }
       if (auto && repeatMode === 'one') {
-        selectTrack(trackIdx, true);
+        selectTrack(trackIdx, true, true);
         return;
       }
       if (auto && repeatMode === 'off' && !shuffle &&
@@ -1970,16 +2486,100 @@
         nextIdx = trackIdx + 1;
       }
       pushHistory(trackIdx);
-      selectTrack(nextIdx, wasPlaying || auto);
+      selectTrack(nextIdx, wasPlaying || auto, wasPlaying);
+    }
+    function baseVolume() {
+      return Math.max(0, Math.min(1, (parseInt(volInput.value, 10) || 0) / 100));
     }
     function applyVolume() {
       var audio = audioOf(ctx);
-      var v = (parseInt(volInput.value, 10) || 0) / 100;
-      try { if (audio && typeof audio.setVolume === 'function') audio.setVolume(v); } catch (e) {}
+      try {
+        if (audio && typeof audio.setVolume === 'function') {
+          audio.setVolume(baseVolume() * fadeFactor);
+        }
+      } catch (e) {}
     }
+    function stopFade(restore) {
+      if (fadeTimer) { clearInterval(fadeTimer); fadeTimer = null; }
+      if (restore) { fadeFactor = 1; applyVolume(); }
+    }
+    /* Ramp the master gain from `from` to `to`; onDone fires at the end.
+       The factor always returns to 1 afterwards so the shared volume
+       the owner set is never left altered. */
+    function rampGain(from, to, ms, onDone) {
+      stopFade(false);
+      fadeFactor = from;
+      applyVolume();
+      var started = performance.now();
+      fadeTimer = setInterval(function () {
+        var t = Math.min(1, (performance.now() - started) / ms);
+        fadeFactor = from + (to - from) * t;
+        applyVolume();
+        if (t >= 1) {
+          stopFade(false);
+          fadeFactor = to;
+          applyVolume();
+          if (onDone) onDone();
+        }
+      }, 40);
+    }
+    function fadeIn() { rampGain(0.15, 1, 650, null); }
+
+    function updateSleepStatus() {
+      if (sleepMode === 'off') { sleepStatus.textContent = ''; return; }
+      if (sleepMode === 'track') {
+        sleepStatus.textContent = 'Stops at end of this track';
+        return;
+      }
+      var left = Math.max(0, Math.ceil((sleepDeadline - performance.now()) / 1000));
+      sleepStatus.textContent = 'Sleep in ' + fmtClock(left);
+    }
+    function clearSleep() {
+      sleepMode = 'off';
+      sleepDeadline = 0;
+      if (sleepTimer) { clearInterval(sleepTimer); sleepTimer = null; }
+      sleepSel.value = 'off';
+      updateSleepStatus();
+    }
+    function fireSleep() {
+      clearSleep();
+      if (!playing) {
+        notify(ctx, 'Sleep timer', 'Time is up — music was already paused.');
+        return;
+      }
+      /* Fade out, then pause; pause() restores the full volume factor. */
+      rampGain(fadeFactor, 0.02, 900, function () {
+        pause();
+        notify(ctx, 'Sleep timer', 'Music paused. Sleep well.');
+      });
+    }
+    sleepSel.addEventListener('change', function () {
+      var v = sleepSel.value;
+      if (sleepTimer) { clearInterval(sleepTimer); sleepTimer = null; }
+      sleepMode = v;
+      if (v === 'off' || v === 'track') {
+        sleepDeadline = 0;
+        updateSleepStatus();
+        if (v === 'track') {
+          notify(ctx, 'Sleep timer', 'Music will stop at the end of this track.');
+        }
+        return;
+      }
+      var mins = parseInt(v, 10);
+      if (!mins || mins <= 0) { clearSleep(); return; }
+      sleepDeadline = performance.now() + mins * 60000;
+      updateSleepStatus();
+      notify(ctx, 'Sleep timer', 'Music will pause in ' + mins + ' minutes.');
+      sleepTimer = setInterval(function () {
+        if (closed) return;
+        updateSleepStatus();
+        if (performance.now() >= sleepDeadline) fireSleep();
+      }, 500);
+    });
 
     playBtn.addEventListener('click', function () { playing ? pause() : play(); });
     stopBtn.addEventListener('click', function () {
+      clearSleep();
       pause();
       step = 0;
       pausedPosSec = 0;
@@ -1993,9 +2593,9 @@
         cutScheduled();
         if (playing) play(); else updateProgress();
       } else if (history.length) {
-        selectTrack(history.pop(), playing);
+        selectTrack(history.pop(), playing, playing);
       } else {
-        selectTrack(trackIdx - 1, playing);
+        selectTrack(trackIdx - 1, playing, playing);
       }
     });
     shuffleBtn.addEventListener('click', function () {
@@ -2035,6 +2635,167 @@
       applyVolume();
       settingSet(ctx, 'volume',
         Math.max(0, Math.min(1, (parseInt(volInput.value, 10) || 0) / 100)));
+    });
+
+    /* ---- playlists saved as JSON in the Music folder ----
+       Shape: {app, kind:'music-playlist', version:1, name, createdAt,
+       tracks:[track titles]}. Loading validates the JSON and every
+       title against the real track list; anything else is refused. */
+    function playlistFiles() {
+      var fs = fsOf(ctx);
+      var folder = findFolder(ctx, 'Music');
+      if (!fs || !folder) return { folder: folder, files: [] };
+      var files = childrenOf(fs, folder.id).filter(function (n) {
+        return n && n.type === 'file' && /\.playlist\.json$/i.test(String(n.name || ''));
+      });
+      files.sort(function (a, b) {
+        return (b.modified || b.created || 0) - (a.modified || a.created || 0);
+      });
+      return { folder: folder, files: files };
+    }
+    function parsePlaylist(node) {
+      var raw = nodeContent(ctx, node);
+      if (typeof raw !== 'string' || !raw.trim()) return null;
+      var data;
+      try { data = JSON.parse(raw); } catch (e) { return null; }
+      if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
+      if (data.kind !== 'music-playlist' || data.version !== 1) return null;
+      if (!Array.isArray(data.tracks) || !data.tracks.length ||
+          data.tracks.length > 100) return null;
+      var indexes = [];
+      for (var i = 0; i < data.tracks.length; i++) {
+        var title = data.tracks[i];
+        if (typeof title !== 'string') return null;
+        var idx = -1;
+        TRACKS.forEach(function (t, ti) { if (t.title === title) idx = ti; });
+        if (idx < 0) return null;
+        indexes.push(idx);
+      }
+      return {
+        name: typeof data.name === 'string' && data.name.trim()
+          ? data.name.trim().slice(0, 80)
+          : String(node.name || 'Playlist').replace(/\.playlist\.json$/i, ''),
+        indexes: indexes
+      };
+    }
+    function renderPlaylists() {
+      playlistsPanel.innerHTML = '';
+      var found = playlistFiles();
+      playlistsPanel.appendChild(h('strong', null,
+        'Saved playlists (' + found.files.length + ')'));
+      if (!found.folder) {
+        playlistsPanel.appendChild(h('p', null, 'Music folder was not found.'));
+        return;
+      }
+      if (!found.files.length) {
+        playlistsPanel.appendChild(h('p', null,
+          'No saved playlists yet. Queue some tracks (or leave the queue ' +
+          'empty for the full list), then tap Save playlist.'));
+        return;
+      }
+      found.files.forEach(function (f) {
+        var parsed = parsePlaylist(f);
+        var row = h('div', 'list-row music-playlist-row');
+        if (parsed) {
+          var open = btn('btn btn-ghost music-playlist-open',
+            'Load playlist ' + parsed.name, 'play',
+            parsed.name + ' · ' + parsed.indexes.length +
+            ' track' + (parsed.indexes.length === 1 ? '' : 's'));
+          open.addEventListener('click', function () {
+            queue = parsed.indexes.slice(1);
+            renderQueue();
+            pushHistory(trackIdx);
+            selectTrack(parsed.indexes[0], true, playing);
+            notify(ctx, 'Playlist loaded',
+              parsed.name + ' — ' + parsed.indexes.length + ' tracks queued in order.');
+          });
+          row.appendChild(open);
+        } else {
+          row.appendChild(h('span', 'music-playlist-open',
+            f.name + ' — not a valid playlist file'));
+        }
+        var del = btn('btn btn-icon', 'Delete playlist ' + f.name, 'trash');
+        del.setAttribute('data-destructive', '1');
+        del.addEventListener('click', function () {
+          confirmDlg({
+            title: 'Delete playlist?',
+            body: '“' + f.name + '” will be removed from the Music folder.',
+            danger: true, okLabel: 'Delete playlist'
+          }).then(function (ok) {
+            if (!ok) return;
+            var fs2 = fsOf(ctx);
+            var res = null;
+            try { res = fs2 && fs2.remove(f.id); } catch (e) { res = { ok: false }; }
+            if (res && res.ok === false) {
+              notify(ctx, 'Delete failed', res.error || 'Could not delete that playlist.');
+              return;
+            }
+            notify(ctx, 'Playlist deleted', f.name);
+            renderPlaylists();
+          });
+        });
+        row.appendChild(del);
+        playlistsPanel.appendChild(row);
+      });
+    }
+    savePlaylistBtn.addEventListener('click', function () {
+      var indexes = queue.length ? queue.slice()
+        : TRACKS.map(function (t, i) { return i; });
+      var source = queue.length
+        ? 'the ' + indexes.length + ' queued track' + (indexes.length === 1 ? '' : 's')
+        : 'the full track list';
+      promptDlg({
+        title: 'Save playlist',
+        label: 'Playlist name (saves ' + source + ' to the Music folder)',
+        value: 'My playlist'
+      }).then(function (name) {
+        if (name == null) return;
+        name = String(name).trim().replace(/[\\/]/g, '-').slice(0, 80);
+        if (!name) name = 'My playlist';
+        var fs = fsOf(ctx);
+        var folder = findFolder(ctx, 'Music');
+        if (!fs || !folder) {
+          notify(ctx, 'Save failed', 'Music folder was not found.');
+          return;
+        }
+        var fileName = name.replace(/\.playlist\.json$/i, '') + '.playlist.json';
+        var payload = JSON.stringify({
+          app: 'SolsticeOS', kind: 'music-playlist', version: 1,
+          name: name, createdAt: new Date().toISOString(),
+          tracks: indexes.map(function (i) { return TRACKS[i].title; })
+        }, null, 2);
+        /* Validate our own JSON before it touches the file system. */
+        var check = null;
+        try { check = JSON.parse(payload); } catch (e) { check = null; }
+        if (!check || !Array.isArray(check.tracks) ||
+            check.tracks.length !== indexes.length) {
+          notify(ctx, 'Save failed', 'The playlist data did not validate.');
+          return;
+        }
+        var existing = childrenOf(fs, folder.id).filter(function (n) {
+          return n && n.type === 'file' &&
+            String(n.name).toLowerCase() === fileName.toLowerCase();
+        })[0];
+        var res = null;
+        try {
+          res = existing && typeof fs.write === 'function'
+            ? fs.write(existing.id, payload)
+            : fs.createFile(folder.id, fileName, payload, 'application/json');
+        } catch (e) { res = { ok: false, error: String(e && e.message || e) }; }
+        if (res && res.ok === false) {
+          notify(ctx, 'Save failed', res.error || 'Storage may be full.');
+          return;
+        }
+        notify(ctx, 'Playlist saved',
+          fileName + ' in Music · ' + indexes.length + ' tracks' +
+          (existing ? ' (updated)' : ''));
+        if (!playlistsPanel.hidden) renderPlaylists();
+      });
+    });
+    loadPlaylistBtn.addEventListener('click', function () {
+      playlistsPanel.hidden = !playlistsPanel.hidden;
+      loadPlaylistBtn.setAttribute('aria-expanded', String(!playlistsPanel.hidden));
+      if (!playlistsPanel.hidden) renderPlaylists();
     });
 
     /* ---- visualizer: real analyser tap if audio exposes ctx/master,
@@ -2118,6 +2879,8 @@
       onClose: function () {
         closed = true;
         playing = false;
+        clearSleep();
+        stopFade(true); /* never leave the shared volume ramped down */
         stopTimers();
         if (analyser) { try { analyser.disconnect(); } catch (e) {} analyser = null; }
         var audio = audioOf(ctx);
@@ -2129,25 +2892,25 @@
   /* ---------------- registration (declarative only) ---------------- */
   Sol.registerApp({
     id: 'browser', title: 'Browser', icon: 'globe', category: 'Explore',
-    keywords: 'web internet search bookmarks url',
+    keywords: 'web internet search bookmarks history url',
     width: 980, height: 640, singleton: true, fill: true,
     create: createBrowser
   });
   Sol.registerApp({
     id: 'paint', title: 'Paint', icon: 'paint', category: 'Create',
-    keywords: 'draw sketch brush canvas image edit',
+    keywords: 'draw sketch brush spray symmetry mirror canvas image edit',
     width: 920, height: 620, singleton: true, fill: true,
     create: createPaint
   });
   Sol.registerApp({
     id: 'photos', title: 'Photos', icon: 'image', category: 'Media',
-    keywords: 'gallery pictures images viewer',
+    keywords: 'gallery pictures images viewer sort favorites slideshow',
     width: 900, height: 600, singleton: true, fill: true,
     create: createPhotos
   });
   Sol.registerApp({
     id: 'music', title: 'Music', icon: 'music', category: 'Media',
-    keywords: 'songs playlist player audio generative',
+    keywords: 'songs playlist player audio generative sleep timer queue',
     width: 840, height: 580, singleton: true, fill: true,
     create: createMusic
   });

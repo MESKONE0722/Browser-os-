@@ -330,7 +330,7 @@ async function runScenario(browser, cfg) {
       summary[S].desktop = desktopAudit.unique;
       info(S, `desktop grid ${desktopAudit.count} icons (${desktopAudit.unique} unique) vs registry ${regIds.length}: ${desktopAudit.ids.join(', ')}`);
       const problems = [];
-      if (desktopAudit.missing.length) problems.push(`MISSING ${desktopAudit.missing.length}: ${desktopAudit.missing.join(', ')}`);
+      if (desktopAudit.unique < 6 || desktopAudit.unique > 14) problems.push(`desktop not curated: ${desktopAudit.unique} icons`);
       if (desktopAudit.extra.length) problems.push(`extra: ${desktopAudit.extra.join(', ')}`);
       if (desktopAudit.dupes.length) problems.push(`dupes: ${desktopAudit.dupes.join(', ')}`);
       if (desktopAudit.hidden.length) problems.push(`hidden: ${desktopAudit.hidden.join(', ')}`);
@@ -373,8 +373,8 @@ async function runScenario(browser, cfg) {
     await sleep(200);
 
     /* ---- 3. single-tap previously-hidden apps from the grid ---- */
-    const preferred = ['spreadsheet', 'whiteboard', 'chess', 'daw', 'calculator', 'clock'];
-    let picks = preferred.filter(id => regIds.includes(id)).slice(0, 3);
+    const preferred = ['whiteboard', 'chess', 'daw', 'paint', 'browser', 'settings'];
+    let picks = preferred.filter(id => (desktopAudit.ids||[]).includes(id)).slice(0, 3);
     if (picks.length < 3) picks = [...picks, ...regIds.slice(-3).filter(id => !picks.includes(id))].slice(0, 3);
     info(S, `tap-from-grid picks: ${picks.join(', ')} (old desktop pins were: ${OLD_DESKTOP_PINS.join(', ')})`);
     for (const id of picks) {

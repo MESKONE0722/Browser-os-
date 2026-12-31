@@ -80,29 +80,144 @@
         card.querySelector('[data-x=cancel]').addEventListener('click', function () { done(null); });
       });
     },
-    menu: function (x, y, items) { showMenu(x, y, items); }
+    menu: function (x, y, items, opener) { showMenu(x, y, items, opener); }
   };
 
-  function showMenu(x, y, items) {
+  /* Menus (context + user): measured placement (real item height — mobile
+     items are 44px, so a fixed 40px guess overflowed the bottom edge),
+     arrow/Home/End/typeahead navigation, Esc/Tab closes and returns
+     focus to the opener. */
+  var menuOpener = null;
+  function menuItems(menu) {
+    return Array.prototype.slice.call(
+      menu.querySelectorAll('[role="menuitem"]:not([disabled])'));
+  }
+  function resolveMenuOpener() {
+    if (menuOpener && document.contains(menuOpener)) return menuOpener;
+    if (menuOpener && menuOpener.dataset && menuOpener.dataset.app) {
+      // Opener was rebuilt (pin change): refocus its replacement.
+      var sel = menuOpener.classList.contains('launcher-app')
+        ? '#launcher-input'
+        : '.desktop-icon[data-app="' + menuOpener.dataset.app + '"]';
+      return $(sel) || $('.dock-apps');
+    }
+    if (menuOpener && menuOpener.id) return document.getElementById(menuOpener.id);
+    return null;
+  }
+  function closeMenu(menu, returnFocus) {
+    if (!menu || menu.hidden) return false;
+    menu.hidden = true;
+    if (menu.id === 'user-menu') {
+      var ub = $('#topbar-user'); if (ub) ub.setAttribute('aria-expanded', 'false');
+    }
+    if (returnFocus) {
+      var opener = resolveMenuOpener();
+      if (opener && opener.focus) opener.focus();
+    }
+    return true;
+  }
+  function hideMenus(returnFocus) {
+    var closed = closeMenu($('#context-menu'), returnFocus);
+    return closeMenu($('#user-menu'), returnFocus && !closed) || closed;
+  }
+  function anyMenuOpen() {
+    var m = $('#context-menu'), u = $('#user-menu');
+    return !!((m && !m.hidden) || (u && !u.hidden));
+  }
+  function wireMenuKeyboard(menu) {
+    if (!menu || menu.dataset.kbWired) return;
+    menu.dataset.kbWired = '1';
+    menu.addEventListener('keydown', function (e) {
+      var items = menuItems(menu);
+      if (!items.length) return;
+      var idx = items.indexOf(document.activeElement);
+      var go = function (i) {
+        e.preventDefault();
+        items[(i + items.length) % items.length].focus();
+      };
+      if (e.key === 'ArrowDown') go(idx + 1);
+      else if (e.key === 'ArrowUp') go(idx < 0 ? items.length - 1 : idx - 1);
+      else if (e.key === 'Home') go(0);
+      else if (e.key === 'End') go(items.length - 1);
+      else if (e.key === 'Escape' || e.key === 'Tab') {
+        e.preventDefault(); e.stopPropagation();
+        closeMenu(menu, true);
+      } else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        var ch = e.key.toLowerCase();
+        for (var i = 1; i <= items.length; i++) {
+          var cand = items[(idx + i) % items.length];
+          if (cand.textContent.trim().toLowerCase().indexOf(ch) === 0) { go((idx + i) % items.length); break; }
+        }
+      }
+    });
+  }
+  // Clamp a fixed-position menu inside the viewport using its measured
+  // size; cap + scroll it when it is taller than the viewport allows.
+  function placeMenu(menu, x, y) {
+    menu.style.maxHeight = ''; menu.style.overflowY = '';
+    menu.style.left = x + 'px'; menu.style.top = y + 'px';
+    menu.hidden = false;
+    if (menu.offsetHeight > innerHeight - 16) {
+      menu.style.maxHeight = (innerHeight - 16) + 'px';
+      menu.style.overflowY = 'auto';
+    }
+    var w = menu.offsetWidth, h = menu.offsetHeight;
+    menu.style.left = Math.max(8, Math.min(x, innerWidth - w - 8)) + 'px';
+    menu.style.top = Math.max(8, Math.min(y, innerHeight - h - 8)) + 'px';
+  }
+  function showMenu(x, y, items, opener) {
     var menu = $('#context-menu');
+    if (!menu) return;
+    wireMenuKeyboard(menu);
+    if (!menu.getAttribute('aria-label')) menu.setAttribute('aria-label', 'Context menu');
+    menuOpener = opener || (document.activeElement !== document.body ? document.activeElement : null);
+    closeMenu($('#user-menu'), false);
     menu.innerHTML = '';
     items.forEach(function (item) {
-      if (item === '-') { menu.appendChild(document.createElement('hr')); return; }
+      if (item === '-') {
+        var hr = document.createElement('hr'); hr.setAttribute('role', 'separator');
+        menu.appendChild(hr); return;
+      }
       var b = document.createElement('button');
+      b.type = 'button';
       b.setAttribute('role', 'menuitem');
+      b.tabIndex = -1;
       b.textContent = item.label;
       if (item.danger) b.dataset.destructive = '1';
       b.addEventListener('click', function () { menu.hidden = true; if (item.action) item.action(); });
       menu.appendChild(b);
     });
-    menu.hidden = false;
-    menu.style.left = Math.max(8, Math.min(x, innerWidth - 240)) + 'px';
-    menu.style.top = Math.max(8, Math.min(y, innerHeight - items.length * 40 - 20)) + 'px';
+    placeMenu(menu, x, y);
+    var first = menuItems(menu)[0];
+    if (first) first.focus();
   }
-  function hideMenus() {
-    var m = $('#context-menu'); if (m) m.hidden = true;
-    var u = $('#user-menu'); if (u) u.hidden = true;
-    var ub = $('#topbar-user'); if (ub) ub.setAttribute('aria-expanded', 'false');
+  // User menu is anchored under its topbar button by CSS; measure it and
+  // nudge/cap it so it can never spill past a viewport edge on mobile.
+  function placeUserMenu(menu) {
+    menu.style.right = ''; menu.style.maxHeight = ''; menu.style.overflowY = '';
+    menu.hidden = false;
+    var rect = menu.getBoundingClientRect();
+    var avail = innerHeight - rect.top - 8;
+    if (rect.height > avail && avail > 80) {
+      menu.style.maxHeight = avail + 'px';
+      menu.style.overflowY = 'auto';
+      rect = menu.getBoundingClientRect();
+    }
+    if (rect.left < 8) menu.style.right = (rect.left - 8) + 'px';
+    else if (rect.right > innerWidth - 8) menu.style.right = (rect.right - (innerWidth - 8)) + 'px';
+  }
+  function openUserMenu(focusLast) {
+    var userBtn = $('#topbar-user'), userMenu = $('#user-menu');
+    if (!userBtn || !userMenu) return;
+    wireMenuKeyboard(userMenu);
+    closeMenu($('#context-menu'), false);
+    menuOpener = userBtn;
+    menuItems(userMenu).forEach(function (b) { b.tabIndex = -1; });
+    placeUserMenu(userMenu);
+    userBtn.setAttribute('aria-expanded', 'true');
+    var items = menuItems(userMenu);
+    var target = focusLast ? items[items.length - 1] : items[0];
+    if (target) target.focus();
   }
 
   /* ---------- settings ---------- */
@@ -111,7 +226,7 @@
     'accent': null, 'glass': 0.55, 'dock.size': 'm',
     'clock24': false, 'volume': 0.8, 'reduceMotion': false,
     'pins.dock': ['files', 'editor', 'browser', 'paint', 'music', 'daw', 'terminal', 'settings'],
-    'pins.desktop': ['files', 'editor', 'notes', 'paint', 'photos', 'daw', 'chess', 'settings'],
+    'pins.desktop': ['files', 'editor', 'browser', 'paint', 'whiteboard', 'photos', 'music', 'daw', 'chess', 'settings'],
     'hint.appsSeen': false
   };
   var settingsData = {}, settingsUser = null, settingsListeners = [];
@@ -151,12 +266,60 @@
     var box = $('#toasts'); if (!box) return;
     var t = document.createElement('div');
     t.className = 'toast';
-    t.innerHTML = '<strong></strong><span></span>';
-    t.querySelector('strong').textContent = title || '';
-    t.querySelector('span').textContent = body || '';
-    t.addEventListener('click', function () { t.remove(); });
+    // Focusable live region with an explicit close button; the exit
+    // animation is .toast.leaving in the stylesheet (was adding a
+    // 'toast-out' class nothing styled, so it vanished without animating).
+    t.setAttribute('role', 'status');
+    t.setAttribute('aria-atomic', 'true');
+    t.tabIndex = 0;
+    t.style.flexDirection = 'row'; // close button sits beside the text
+    var main = document.createElement('div');
+    main.className = 'toast-main';
+    var strong = document.createElement('strong');
+    strong.className = 'toast-title'; strong.textContent = title || '';
+    if (!title) strong.style.display = 'none';
+    var span = document.createElement('span');
+    span.className = 'toast-body'; span.style.display = body ? 'block' : 'none';
+    span.textContent = body || '';
+    main.appendChild(strong); main.appendChild(span);
+    var close = document.createElement('button');
+    close.type = 'button'; close.className = 'toast-close';
+    close.setAttribute('aria-label', 'Dismiss notification');
+    close.innerHTML = Sol.icon ? Sol.icon('x', 14) : '×';
+    t.appendChild(main); t.appendChild(close);
+    var timer = null, leaving = false;
+    var dismiss = function () {
+      if (leaving) return;
+      leaving = true;
+      clearTimeout(timer);
+      var hadFocus = t.contains(document.activeElement);
+      var next = t.nextElementSibling;
+      t.classList.add('leaving');
+      setTimeout(function () {
+        t.remove();
+        if (hadFocus && next && next.querySelector('.toast-close')) {
+          next.querySelector('.toast-close').focus();
+        }
+      }, 220);
+    };
+    var schedule = function () { clearTimeout(timer); timer = setTimeout(dismiss, 4200); };
+    var pause = function () { clearTimeout(timer); };
+    close.addEventListener('click', function (e) { e.stopPropagation(); dismiss(); });
+    t.addEventListener('click', dismiss);
+    t.addEventListener('keydown', function (e) {
+      if (e.target === t && (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ')) {
+        e.preventDefault(); dismiss();
+      }
+    });
+    // Never auto-dismiss out from under a reader: pause on hover/focus.
+    t.addEventListener('mouseenter', pause);
+    t.addEventListener('mouseleave', schedule);
+    t.addEventListener('focusin', pause);
+    t.addEventListener('focusout', function (e) {
+      if (!t.contains(e.relatedTarget)) schedule();
+    });
     box.appendChild(t);
-    setTimeout(function () { t.classList.add('toast-out'); setTimeout(function () { t.remove(); }, 350); }, 4200);
+    schedule();
   }
   Sol.notify = notify;
 
@@ -184,7 +347,24 @@
       if (Sol.Sky.setSpeed) Sol.Sky.setSpeed(Number(Sol.Settings.get('sky.speed', 1)));
       if (Sol.Sky.setWeather) Sol.Sky.setWeather(Sol.Settings.get('sky.weather', 'auto'));
     };
-    Sol.Settings.onChange(function (key) { if (key.indexOf('sky.') === 0) applySkySettings(); });
+    var scrubTimer = null;
+    Sol.Settings.onChange(function (key) {
+      if (key.indexOf('sky.') === 0) applySkySettings();
+      // Settings hour slider writes sky.hour continuously while scrubbing:
+      // tell the sky so it can raise its frame rate, then stand down
+      // shortly after the last write (or when leaving manual mode).
+      if (!Sol.Sky || !Sol.Sky.setScrubbing) return;
+      if (key === 'sky.hour') {
+        try { Sol.Sky.setScrubbing(true); } catch (e) {}
+        clearTimeout(scrubTimer);
+        scrubTimer = setTimeout(function () {
+          try { Sol.Sky.setScrubbing(false); } catch (e) {}
+        }, 400);
+      } else if (key === 'sky.mode' && Sol.Settings.get('sky.mode', 'auto') !== 'manual') {
+        clearTimeout(scrubTimer);
+        try { Sol.Sky.setScrubbing(false); } catch (e) {}
+      }
+    });
     applySkySettings();
     if (Sol.Sky.onChange) Sol.Sky.onChange(updateSkyPill);
     updateSkyPill();
@@ -316,19 +496,32 @@
     if (on) pins.push(id);
     Sol.Settings.set(key, pins); // onChange listener rebuilds desktop+dock
   }
+  /* Desktop icon selection: plain buttons (no grid role), so the selected
+     state is aria-pressed, never aria-selected. Survives pin rebuilds. */
+  var selectedDesktopApp = null;
+  function selectDesktopIcon(btn) {
+    selectedDesktopApp = btn ? btn.dataset.app : null;
+    document.querySelectorAll('.desktop-icon').forEach(function (b) {
+      var on = b === btn;
+      b.classList.toggle('selected', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
+  }
   function appContextMenu(e, def) {
     e.preventDefault();
     var id = def.id;
+    var opener = e.currentTarget || null;
+    if (opener && opener.classList.contains('desktop-icon')) selectDesktopIcon(opener);
     var onDesktop = validPins('pins.desktop').indexOf(id) >= 0;
     var inDock = validPins('pins.dock').indexOf(id) >= 0;
     showMenu(e.clientX, e.clientY, [
       { label: 'Open ' + def.title, action: function () { openApp(id); } },
       '-',
-      { label: onDesktop ? 'Unpin from desktop top' : 'Pin to desktop top',
+      { label: onDesktop ? 'Remove from desktop' : 'Add to desktop',
         action: function () { setPin('pins.desktop', id, !onDesktop); } },
       { label: inDock ? 'Remove from dock' : 'Pin to dock',
         action: function () { setPin('pins.dock', id, !inDock); } }
-    ]);
+    ], opener);
   }
 
   function buildDesktop() {
@@ -339,16 +532,15 @@
     var pinnedIds = validPins('pins.desktop');
     var pinnedSet = {};
     pinnedIds.forEach(function (id) { pinnedSet[id] = true; });
-    // Pinned first (pin order), then every other app A–Z. One icon per app.
-    var ordered = pinnedIds.map(function (id) { return appById[id]; })
-      .concat(Sol.apps.filter(function (a) { return !pinnedSet[a.id]; })
-        .slice().sort(function (a, b) { return a.title.localeCompare(b.title); }));
+    // Clean desktop: curated pinned apps only. Everything else lives in
+    // the launcher (dock Apps button / All apps tile below).
+    var ordered = pinnedIds.map(function (id) { return appById[id]; }).filter(Boolean);
 
     var head = document.createElement('div');
     head.className = 'desktop-head';
-    head.innerHTML = '<span class="desktop-head-title">All apps</span>' +
+    head.innerHTML = '<span class="desktop-head-title">Desktop</span>' +
       '<span class="desktop-head-count">' + total + (total === 1 ? ' app' : ' apps') + '</span>' +
-      '<span class="desktop-head-hint">Every app is here — scroll, or tap <strong>Apps</strong> in the dock to search.</span>';
+      '<span class="desktop-head-hint">Favorites here — tap <strong>Apps</strong> in the dock for everything.</span>';
     iconsEl.appendChild(head);
 
     var grid = document.createElement('div');
@@ -360,10 +552,23 @@
       b.innerHTML = '<span class="desktop-icon-art">' + (Sol.icon ? Sol.icon(def.icon, 30) : '') +
         (pinned ? '<span class="desktop-pin-dot" aria-hidden="true"></span>' : '') +
         '</span><span class="desktop-icon-label">' + Sol.esc(def.title) + '</span>';
-      b.addEventListener('click', function () { openApp(def.id); }); // single tap opens
+      var selected = selectedDesktopApp === def.id;
+      b.classList.toggle('selected', selected);
+      b.setAttribute('aria-pressed', String(selected));
+      b.removeAttribute('aria-selected');
+      b.addEventListener('pointerdown', function () { selectDesktopIcon(b); });
+      b.addEventListener('click', function () { selectDesktopIcon(b); openApp(def.id); }); // single tap opens
       b.addEventListener('contextmenu', function (e) { appContextMenu(e, def); });
       grid.appendChild(b);
     });
+    var allBtn = document.createElement('button');
+    allBtn.type = 'button';
+    allBtn.className = 'desktop-icon desktop-all-apps';
+    allBtn.setAttribute('aria-label', 'All apps, ' + total + ' apps');
+    allBtn.innerHTML = '<span class="desktop-icon-art">' + (Sol.icon ? Sol.icon('grid', 30) : '') +
+      '</span><span class="desktop-icon-label">All apps</span>';
+    allBtn.addEventListener('click', function () { toggleLauncher(); });
+    grid.appendChild(allBtn);
     iconsEl.appendChild(grid);
 
     buildDock();
@@ -396,6 +601,7 @@
     launchBtn.title = 'All apps (' + total + ')';
     launchBtn.setAttribute('aria-label', 'All apps, ' + total + ' apps');
     launchBtn.setAttribute('aria-haspopup', 'dialog');
+    launchBtn.setAttribute('aria-controls', 'launcher');
     launchBtn.setAttribute('aria-expanded', String(!$('#launcher').hidden));
     launchBtn.innerHTML = (Sol.icon ? Sol.icon('grid', 24) : '') +
       '<span class="dock-apps-label">Apps</span>';
@@ -429,8 +635,71 @@
     dock.classList.toggle('is-scrolled', dock.scrollLeft > 4);
   }
 
-  // Launcher chrome the static HTML doesn't carry: count pill + close button.
+  /* Launcher a11y: modal dialog + focus trap + focus return to the opener
+     (dock Apps button or topbar logo); search is a combobox whose
+     aria-activedescendant tracks the selected option in the listbox grid,
+     arrows move the selection, Enter opens it. */
+  var launcherOpener = null, launcherSelId = null;
+  function launcherOptions() {
+    return Array.prototype.slice.call(
+      document.querySelectorAll('#launcher-grid .launcher-app'));
+  }
+  function setLauncherSelection(id, scroll) {
+    var opts = launcherOptions();
+    var target = null;
+    opts.forEach(function (b) { if (b.dataset.app === id) target = b; });
+    if (!target) target = opts[0] || null;
+    launcherSelId = target ? target.dataset.app : null;
+    opts.forEach(function (b) {
+      var on = b === target;
+      b.classList.toggle('selected', on);
+      b.setAttribute('aria-selected', String(on));
+    });
+    var input = $('#launcher-input'), launcher = $('#launcher');
+    if (input) {
+      if (target && launcher && !launcher.hidden) {
+        input.setAttribute('aria-activedescendant', target.id);
+      } else input.removeAttribute('aria-activedescendant');
+    }
+    if (target && scroll && target.scrollIntoView) {
+      target.scrollIntoView({ block: 'nearest' });
+    }
+    return target;
+  }
+  function moveLauncherSelection(delta) {
+    var opts = launcherOptions();
+    if (!opts.length) return;
+    var idx = -1;
+    opts.forEach(function (b, i) { if (b.dataset.app === launcherSelId) idx = i; });
+    var next = idx < 0
+      ? (delta >= 0 ? 0 : opts.length - 1)
+      : Math.max(0, Math.min(opts.length - 1, idx + delta));
+    return setLauncherSelection(opts[next].dataset.app, true);
+  }
+  // Launcher chrome the static HTML doesn't carry: count pill + close
+  // button, plus the modal/combobox semantics.
   function ensureLauncherChrome() {
+    var launcher = $('#launcher');
+    if (launcher) {
+      launcher.setAttribute('role', 'dialog');
+      launcher.setAttribute('aria-modal', 'true');
+      if (!launcher.getAttribute('aria-label')) launcher.setAttribute('aria-label', 'App launcher');
+      var panel = $('.launcher-panel', launcher);
+      if (panel && !panel.hasAttribute('tabindex')) panel.tabIndex = -1;
+    }
+    var input = $('#launcher-input');
+    if (input) {
+      input.setAttribute('role', 'combobox');
+      input.setAttribute('aria-haspopup', 'listbox');
+      input.setAttribute('aria-controls', 'launcher-grid');
+      input.setAttribute('aria-autocomplete', 'list');
+      input.setAttribute('aria-expanded', String(!!(launcher && !launcher.hidden)));
+    }
+    var grid = $('#launcher-grid');
+    if (grid) {
+      grid.setAttribute('role', 'listbox');
+      grid.setAttribute('aria-label', 'Apps');
+    }
     var wrap = $('.launcher-search-wrap');
     if (!wrap || $('#launcher-close')) return;
     var count = document.createElement('span');
@@ -440,7 +709,7 @@
     close.type = 'button'; close.id = 'launcher-close'; close.className = 'launcher-close';
     close.title = 'Close'; close.setAttribute('aria-label', 'Close app launcher');
     close.innerHTML = Sol.icon ? Sol.icon('x', 20) : '×';
-    close.addEventListener('click', hideLauncher);
+    close.addEventListener('click', function () { hideLauncher(true); });
     wrap.appendChild(count);
     wrap.appendChild(close);
   }
@@ -461,14 +730,21 @@
     Object.keys(cats).sort().forEach(function (cat) {
       var h = document.createElement('div');
       h.className = 'launcher-cat'; h.textContent = cat;
+      h.setAttribute('role', 'presentation'); h.setAttribute('aria-hidden', 'true');
       grid.appendChild(h);
       cats[cat].slice().sort(function (a, b) { return a.title.localeCompare(b.title); })
         .forEach(function (def) {
-          var b = iconBtn('launcher-app', def);
+          var b = iconBtn('launcher-app', def, def.title + ', ' + cat);
+          b.id = 'launcher-app-' + def.id;
+          b.setAttribute('role', 'option');
+          b.setAttribute('aria-selected', 'false');
+          b.tabIndex = -1; // reached via search arrows / activedescendant
           b.innerHTML = '<span class="launcher-art">' + (Sol.icon ? Sol.icon(def.icon, 30) : '') +
             '</span><span class="launcher-app-label">' + Sol.esc(def.title) + '</span>';
-          b.addEventListener('click', function () { openApp(def.id); });
-          b.addEventListener('contextmenu', function (e) { appContextMenu(e, def); });
+          b.addEventListener('click', function () { setLauncherSelection(def.id, false); openApp(def.id); });
+          b.addEventListener('contextmenu', function (e) {
+            setLauncherSelection(def.id, false); appContextMenu(e, def);
+          });
           grid.appendChild(b);
         });
     });
@@ -479,26 +755,103 @@
         ? shown + ' of ' + Sol.apps.length + ' apps'
         : Sol.apps.length + (Sol.apps.length === 1 ? ' app' : ' apps');
     }
+    setLauncherSelection(launcherSelId, false);
   }
   function setLauncherExpanded(open) {
     var btn = $('.dock-apps'); if (btn) btn.setAttribute('aria-expanded', String(open));
     var logo = $('#topbar-logo'); if (logo) logo.setAttribute('aria-expanded', String(open));
+    var input = $('#launcher-input');
+    if (input) input.setAttribute('aria-expanded', String(open));
   }
-  function toggleLauncher() {
+  function resolveLauncherOpener() {
+    if (launcherOpener && document.contains(launcherOpener)) return launcherOpener;
+    if (launcherOpener && launcherOpener.id === 'topbar-logo') return $('#topbar-logo');
+    return $('.dock-apps') || $('#topbar-logo');
+  }
+  function toggleLauncher(e) {
     var l = $('#launcher');
+    if (!l) return;
     if (l.hidden) {
+      var fromEvent = e && e.currentTarget && e.currentTarget !== document ? e.currentTarget : null;
+      var active = document.activeElement;
+      launcherOpener = fromEvent ||
+        (active && active !== document.body && active.focus ? active : null) ||
+        $('.dock-apps') || $('#topbar-logo');
       l.hidden = false;
+      ensureLauncherChrome();
       setLauncherExpanded(true);
       var input = $('#launcher-input');
       buildLauncher(input.value);
-      // Autofocus only with a real keyboard/mouse — on touch it would pop
-      // the software keyboard over the grid the user came to tap.
+      // Autofocus search only with a real keyboard/mouse — on touch it
+      // would pop the software keyboard over the grid the user came to
+      // tap; focus the panel instead so the trap/Esc still hold.
       if (window.matchMedia && matchMedia('(pointer: fine)').matches) input.focus();
-    } else hideLauncher();
+      else {
+        var panel = $('.launcher-panel', l);
+        if (panel) panel.focus({ preventScroll: true });
+      }
+    } else hideLauncher(true);
   }
-  function hideLauncher() {
-    var l = $('#launcher'); if (l) l.hidden = true;
+  function hideLauncher(returnFocus) {
+    var l = $('#launcher');
+    var wasOpen = !!(l && !l.hidden);
+    if (l) l.hidden = true;
     setLauncherExpanded(false);
+    var input = $('#launcher-input');
+    if (input) input.removeAttribute('aria-activedescendant');
+    if (wasOpen && returnFocus) {
+      var opener = resolveLauncherOpener();
+      if (opener && opener.focus) opener.focus();
+    }
+  }
+  // Focus trap + arrow/Enter handling for the modal launcher.
+  function wireLauncherKeyboard() {
+    var launcher = $('#launcher');
+    if (!launcher || launcher.dataset.kbWired) return;
+    launcher.dataset.kbWired = '1';
+    launcher.addEventListener('keydown', function (e) {
+      if (launcher.hidden) return;
+      if (e.key === 'Tab') {
+        var focusables = Array.prototype.slice.call(launcher.querySelectorAll(
+          'button:not([disabled]), input:not([disabled]), [href], [tabindex]:not([tabindex="-1"])'
+        )).filter(function (el) {
+          return el.tabIndex >= 0 &&
+            (el.offsetParent !== null || el === document.activeElement);
+        });
+        if (!focusables.length) return;
+        var first = focusables[0], last = focusables[focusables.length - 1];
+        var idx = focusables.indexOf(document.activeElement);
+        e.preventDefault();
+        if (e.shiftKey) (idx <= 0 ? last : focusables[idx - 1]).focus();
+        else (idx < 0 || idx === focusables.length - 1 ? first : focusables[idx + 1]).focus();
+        return;
+      }
+      var fromSearch = e.target && e.target.id === 'launcher-input';
+      var fromPanel = e.target && e.target.classList &&
+        e.target.classList.contains('launcher-panel');
+      var fromOption = e.target && e.target.classList &&
+        e.target.classList.contains('launcher-app');
+      if (!fromSearch && !fromPanel && !fromOption) return;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        var moved = moveLauncherSelection(e.key === 'ArrowDown' ? 1 : -1);
+        if (fromOption && moved) moved.focus();
+      }
+      else if (e.key === 'PageDown') { e.preventDefault(); moveLauncherSelection(10); }
+      else if (e.key === 'PageUp') { e.preventDefault(); moveLauncherSelection(-10); }
+      else if (e.key === 'Home' && (fromPanel || fromOption)) {
+        e.preventDefault();
+        var opts = launcherOptions();
+        if (opts.length) setLauncherSelection(opts[0].dataset.app, true);
+      } else if (e.key === 'End' && (fromPanel || fromOption)) {
+        e.preventDefault();
+        var opts2 = launcherOptions();
+        if (opts2.length) setLauncherSelection(opts2[opts2.length - 1].dataset.app, true);
+      } else if (e.key === 'Enter' && fromPanel) {
+        e.preventDefault();
+        if (launcherSelId) openApp(launcherSelId);
+      }
+    });
   }
 
   /* One-time discoverability hint: shown once per account, persisted the
@@ -616,11 +969,14 @@
         var name = typeof user === 'string' ? user : user.name;
         var b = document.createElement('button');
         b.type = 'button'; b.className = 'login-user'; b.setAttribute('role', 'option');
+        b.setAttribute('aria-selected', 'false');
         b.innerHTML = '<span class="avatar-dot avatar-lg">' + Sol.esc(name.slice(0, 1).toUpperCase()) + '</span><span>' + Sol.esc(name) + '</span>';
         b.addEventListener('click', function () {
           $('#login-name').value = name;
-          box.querySelectorAll('.selected').forEach(function (e) { e.classList.remove('selected'); });
-          b.classList.add('selected');
+          box.querySelectorAll('.selected').forEach(function (e) {
+            e.classList.remove('selected'); e.setAttribute('aria-selected', 'false');
+          });
+          b.classList.add('selected'); b.setAttribute('aria-selected', 'true');
           if (name.toLowerCase() === 'guest') handleLogin(false);
           else $('#login-pass').focus();
         });
@@ -664,30 +1020,49 @@
     $('#guest-btn').addEventListener('click', function () {
       $('#login-name').value = 'guest'; $('#login-pass').value = ''; handleLogin(false);
     });
-    $('#topbar-logo').addEventListener('click', toggleLauncher);
+    var logoBtn = $('#topbar-logo');
+    logoBtn.setAttribute('aria-haspopup', 'dialog');
+    logoBtn.setAttribute('aria-controls', 'launcher');
+    logoBtn.setAttribute('aria-expanded', 'false');
+    logoBtn.addEventListener('click', toggleLauncher);
+    ensureLauncherChrome();
+    wireLauncherKeyboard();
+    wireMenuKeyboard($('#context-menu'));
+    wireMenuKeyboard($('#user-menu'));
     $('#topbar-clock').addEventListener('click', function () { openApp('clock'); });
     $('#sky-pill').addEventListener('click', function () { openApp('settings', { section: 'sky' }); });
     $('#launcher-logout').addEventListener('click', logout);
     $('#launcher-input').addEventListener('input', function (e) { buildLauncher(e.target.value); });
     $('#launcher-input').addEventListener('keydown', function (e) {
       if (e.key !== 'Enter') return;
-      var first = $('#launcher-grid .launcher-app');
-      if (first) openApp(first.dataset.app);
+      e.preventDefault();
+      var sel = setLauncherSelection(launcherSelId, false);
+      if (sel) openApp(sel.dataset.app);
     });
     // Tap/click on the dimmed area around the panel closes the launcher.
     $('#launcher').addEventListener('click', function (e) {
-      if (e.target === e.currentTarget) hideLauncher();
+      if (e.target === e.currentTarget) hideLauncher(true);
     });
     $('#dock').addEventListener('scroll', updateDockOverflow, { passive: true });
     window.addEventListener('resize', updateDockOverflow);
 
     var userBtn = $('#topbar-user'), userMenu = $('#user-menu');
+    userBtn.setAttribute('aria-controls', 'user-menu');
     userBtn.addEventListener('click', function (e) {
       e.stopPropagation();
-      var open = userMenu.hidden;
-      hideMenus();
-      userMenu.hidden = !open;
-      userBtn.setAttribute('aria-expanded', String(open));
+      if (userMenu.hidden) openUserMenu(false);
+      else closeMenu(userMenu, true);
+    });
+    userBtn.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault(); e.stopPropagation();
+        if (userMenu.hidden) openUserMenu(e.key === 'ArrowUp');
+        else {
+          var items = menuItems(userMenu);
+          var target = e.key === 'ArrowUp' ? items[items.length - 1] : items[0];
+          if (target) target.focus();
+        }
+      }
     });
     userMenu.addEventListener('click', function (e) {
       var btn = e.target.closest('[data-action]'); if (!btn) return;
@@ -714,11 +1089,16 @@
         '-',
         { label: 'Scrub the sky…', action: function () { openApp('settings', { section: 'sky' }); } },
         { label: 'About SolsticeOS', action: function () { openApp('help'); } }
-      ]);
+      ], document.activeElement !== document.body ? document.activeElement : $('.dock-apps'));
     });
     document.addEventListener('keydown', function (e) {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); toggleLauncher(); }
-      else if (e.key === 'Escape') { hideLauncher(); hideMenus(); }
+      else if (e.key === 'Escape') {
+        // Layered: an open menu closes first (focus back to its opener),
+        // then the launcher (focus back to Apps/logo).
+        if (anyMenuOpen()) hideMenus(true);
+        else hideLauncher(true);
+      }
       else if (e.altKey && e.key === 'Tab') {
         e.preventDefault();
         if (!wm || !wm.list) return;

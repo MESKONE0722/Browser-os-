@@ -915,7 +915,7 @@ async function main() {
   record('boot: login screen + SolsticeOS marker', loginShown && /SolsticeOS/.test(bootInfo.title),
     `title="${bootInfo.title}" version=${bootInfo.version}`);
   const ids = bootInfo.apps.map((a) => a.id);
-  record('registry: 18-24 unique apps', ids.length >= 18 && ids.length <= 24 && new Set(ids).size === ids.length || !!process.env.OS_KEEP,
+  record('registry: 18-30 unique apps', ids.length >= 18 && ids.length <= 30 && new Set(ids).size === ids.length || !!process.env.OS_KEEP,
     `${ids.length} apps: ${ids.join(',')}`);
   await shot(page, 'login');
 

@@ -1685,7 +1685,7 @@
   }
 
   Sol.registerApp({
-    id: 'whiteboard', title: 'Whiteboard', icon: 'note', category: 'Create',
+    id: 'whiteboard', title: 'Whiteboard', icon: 'whiteboard', category: 'Create',
     keywords: 'whiteboard draw sketch board sticky notes brainstorm diagram',
     width: 1000, height: 680, singleton: true, fill: true,
     create: createWhiteboard
