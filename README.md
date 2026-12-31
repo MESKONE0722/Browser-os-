@@ -14,11 +14,18 @@ Settings and watch the whole OS change light.
 - User accounts (create / log in / lock / guest), per-user files + settings,
   persistent across sessions (localStorage only — nothing uploaded)
 - Glass windows: drag, resize, snap, minimize/maximize, single tap opens
-- 24 working apps: Files, Text Editor, Notes, Tasks, Terminal, Settings,
+- Every app is on the desktop: the grid shows all of them (scrollable on
+  phone, pinned apps first), and the dock's labeled **Apps** button opens a
+  searchable launcher with a live count — nothing is hidden behind a gesture
+- 25 working apps: Files, Text Editor, Notes, Tasks, Terminal, Settings,
   System Monitor, App Store, Help, Browser, Paint, Photos, Music,
   Calculator, Clock, Weather, Mail, Maps, Code Editor, Spreadsheet,
-  **Studio** (DAW: step sequencer, piano roll, synth + drums, WAV export),
-  **Chess** (legal moves, vs AI or 2-player), Snake, Minesweeper
+  **Whiteboard** (pen, marker, highlighter, eraser, shapes, sticky notes,
+  pan/zoom, save + PNG export),
+  **Studio** (DAW: step sequencer, piano roll, patterns + playlist, synth +
+  drums, mixer with pan, swing, WAV export),
+  **Chess** (full legal moves incl. castling/promotion, vs AI or 2-player),
+  **Snake** (swipe or keys), **Minesweeper** (flagging, difficulty levels)
 
 ## Run locally
 
