@@ -182,7 +182,7 @@ Leader fixed, in order:
 
 # Round 2 — SolsticeOS (TidalOS scrapped)
 
-2026-12-30 ~20:02 EST: Noel tested TidalOS live and rejected it: "none of the
+2026-12-30 ~20:02 EST: The owner tested TidalOS live and rejected it: "none of the
 buttons work, design is garbage, apps are garbage, beginner level", then
 "Scrape this shit and start over." Final spec: 18 agents (1 Lead, 4 Backend,
 6 Frontend, 2 Designers, 3 Testers, 2 Quality), "One sky" concept, DAW +
@@ -224,14 +224,14 @@ Milestones (EST Dec 30): ~20:07 plan written; Quality 1 approve-with-changes,
 ~20:14 all app/backend/design files delivered; Tester 3 mobile 49/51 ->
 launcher markup, dawn contrast, Files folder single-tap fixed -> 51/51;
 Tester 2 logic 20/20; chess perft 20/400/8902 exact; DAW upgraded to
-FL-style patterns + 8-bar playlist + mixer pan at Noel's clarification.
-Noel: keep working through the 8-hour budget, no idle, no early wrap-up.
+FL-style patterns + 8-bar playlist + mixer pan at the owner's clarification.
+Owner: keep working through the 8-hour budget, no idle, no early wrap-up.
 Gate: clickthrough 42/42 PASS (24 apps, every button, zero console
 errors/warnings/pageerrors), logic 20/20, mobile-a11y 51/51. Pushing
 SolsticeOS to main, deleting Round 1 stale files. Work continues after
-push per Noel: deeper polish/testing passes through the 8-hour budget.
+push per the owner: deeper polish/testing passes through the 8-hour budget.
 
-## Second passes (continuous work, Noel's order)
+## Second passes (continuous work, owner's order)
 
 After the gate-green push, deeper passes ran in parallel with exclusive
 file ownership: Designer 1 visual polish (css/os.css + css/apps.css);
@@ -254,7 +254,7 @@ deepening.
 
 ## Extra agents (beyond 18) — app visibility + Whiteboard
 
-2026-12-30 ~22:11 EST: Noel asked for a whiteboard app, then reported he
+2026-12-30 ~22:11 EST: the owner asked for a whiteboard app, then reported he
 only sees about 8 apps and asked for more agents to help. Diagnosis:
 desktop/dock defaults pin 8 apps each; the other 16+ lived only in a
 launcher with non-obvious entry points on a phone. Three extra agents
@@ -276,7 +276,7 @@ migration. Games deepening pushed earlier (commit 2607634).
 
 ## Polish wave (extra agents, strictly non-overlapping)
 
-2026-12-30 ~22:25 EST: Noel — more agents to polish + visibility, no
+2026-12-30 ~22:25 EST: Owner — more agents to polish + visibility, no
 stepping on assigned work, faster. Running files stay locked
 (clickthrough, apps-b, apps-d, whiteboard, app-visibility). Seven more
 spawned, one file/area each:
@@ -292,3 +292,6 @@ spawned, one file/area each:
 | 28 | A11y | css/os.css — contrast/focus/targets (sequenced after Frontend 8) |
 
 Lead integrates each verified increment and pushes to GitHub.
+
+Privacy: owner name removed at owner's request from this log and all
+repo files. Standing rule: no personal names in any pushed file.

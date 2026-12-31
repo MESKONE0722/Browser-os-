@@ -1,7 +1,7 @@
 # SolsticeOS — Round 2 Plan (PLAN PLAN, before code)
 
 Date: 2026-12-30 night EST. Deadline ~03:18 EST Dec 31.
-Owner direction: Round 1 (TidalOS) scrapped entirely at Noel's word — dead-feeling
+Owner direction: Round 1 (TidalOS) scrapped entirely at the owner's word — dead-feeling
 buttons, garbage design/apps, beginner level. This is a from-scratch rebuild.
 Final spec: 18 agents, "One sky" concept, DAW + chess required, 18–24 real
 apps, every button real-browser verified, zero console errors, then push to
@@ -171,7 +171,7 @@ Alt+Tab / Ctrl+K, lock/logout. Every control a real button with aria-label.
 | 24 | Minesweeper | F6 | difficulties, flags (right-click/long-press), timer, win/lose, first-click safe |
 
 *DAW: Backend 4 owns `js/audio.js` + `js/daw.js` (engine+app); F4 owns other
-media apps. Cut rule (Noel): any app that cannot be made fully working is cut
+media apps. Cut rule (owner): any app that cannot be made fully working is cut
 and replaced; final count stays 18–24 working apps.
 
 ## 5. Agent assignments (18 total)
@@ -248,7 +248,7 @@ Full review: QUALITY-PLAN-REVIEW.md. Verdict approve-with-changes; these P0s lan
 
 **Audio**: `note({midi|freq,time,dur,type,gain,cutoff,ctx,dest})` and `drum(type,time,gain,ctx,dest)` — ctx/dest default live; DAW export passes OfflineAudioContext. `Sol.Audio.stopAll()`, `now()` (ctx.currentTime), volume 0–1. Context created/resumed only inside user-gesture handlers.
 
-**Scope tiers**: Must-ship 18: Files, Editor, Notes, Tasks, Terminal, Settings, Monitor, Store, Help, Browser, Paint, Photos, Music, Calculator, Clock, DAW, Chess, Snake. Stretch 6 (ship if working, else cut+replace per Noel): Weather, Mail, Maps, Code, Spreadsheet, Minesweeper. Fences: Browser history = own stack (iframe history unreadable cross-origin; blocked sites show message + open-external button); Weather simulated data labeled "simulated" when offline; Maps is stylized canvas, labeled as such; Spreadsheet formulas: +−*/(), refs, SUM/AVG/MIN/MAX only; Chess AI depth ≤3 alpha-beta.
+**Scope tiers**: Must-ship 18: Files, Editor, Notes, Tasks, Terminal, Settings, Monitor, Store, Help, Browser, Paint, Photos, Music, Calculator, Clock, DAW, Chess, Snake. Stretch 6 (ship if working, else cut+replace per the owner): Weather, Mail, Maps, Code, Spreadsheet, Minesweeper. Fences: Browser history = own stack (iframe history unreadable cross-origin; blocked sites show message + open-external button); Weather simulated data labeled "simulated" when offline; Maps is stylized canvas, labeled as such; Spreadsheet formulas: +−*/(), refs, SUM/AVG/MIN/MAX only; Chess AI depth ≤3 alpha-beta.
 
 **Storage**: keys `solstice:auth`, `solstice:session`, `solstice:fs:<user>`, `solstice:settings:<user>`, each `{v:1,data}`. Corrupt JSON → backup to `<key>:corrupt` + reseed, never crash. Paint saves JPEG quality .85 max 1280px to respect ~5MB. Reset (Settings) clears only current user keys after confirm.
 

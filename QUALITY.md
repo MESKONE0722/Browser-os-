@@ -5,7 +5,7 @@ verification runs land; Quality 2 owns the criteria. Sources: `PLAN.md`
 (incl. §8 contract addendum, binding) and `QUALITY-PLAN-REVIEW.md`.
 Deadline ~03:18 EST Dec 31, 2026. Feature freeze 02:30 EST (PLAN §8).
 
-**The bar in one sentence:** Noel taps anything once, on his phone or PC, and
+**The bar in one sentence:** The owner taps anything once, on their phone or PC, and
 it visibly does the real thing — no dead buttons, no beginner look, no console
 errors — or it does not ship. Round 1 died on exactly this. A button that
 clicks without erroring but does nothing is a **failure**, not a pass
@@ -62,7 +62,7 @@ document recognizes.
       Help, Browser, Paint, Photos, Music, Calculator, Clock, DAW, Chess,
       Snake. Stretch 6 (Weather, Mail, Maps, Code, Spreadsheet,
       Minesweeper) ship only if fully working — a half-broken stretch app
-      is cut, not shipped (Noel's cut rule). Count is of *working* apps,
+      is cut, not shipped (owner's cut rule). Count is of *working* apps,
       verified by opening each, not of registrations.
 - [ ] No placeholder screens, no "coming soon", no lorem ipsum, no seeded
       fake data presented as real (Weather offline data labeled
@@ -237,7 +237,7 @@ document recognizes.
 
 ## 2. Design review criteria — what "pro, not beginner" means concretely
 
-Noel's Round 1 verdict was "garbage design, beginner level." These are the
+The owner's Round 1 verdict was "garbage design, beginner level." These are the
 measurable tells. A screenshot that violates three or more of these reads as
 beginner regardless of how much code is under it.
 
@@ -557,4 +557,4 @@ however nice it is.
 5. **Gate theater.** The harness can pass dead buttons if effect
    assertions (§1.1/§1.2) get squeezed at the deadline. That is Round 1
    repeating with better paperwork. Protect tester time in the schedule
-   like it is a feature, because it is the feature Noel asked for.
+   like it is a feature, because it is the feature the owner asked for.
