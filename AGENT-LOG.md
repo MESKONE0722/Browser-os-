@@ -177,3 +177,56 @@ Leader fixed, in order:
 - **Result:** pushed successfully. Initial commit
   `6ce319018cee097467424001cebba47024cfd373` on `main`
   (17 files). This log entry was added in a follow-up commit.
+
+---
+
+# Round 2 — SolsticeOS (TidalOS scrapped)
+
+2026-12-30 ~20:02 EST: Noel tested TidalOS live and rejected it: "none of the
+buttons work, design is garbage, apps are garbage, beginner level", then
+"Scrape this shit and start over." Final spec: 18 agents (1 Lead, 4 Backend,
+6 Frontend, 2 Designers, 3 Testers, 2 Quality), "One sky" concept, DAW +
+chess, 18–24 real apps, plan first, every button real-browser verified.
+
+Teardown (Lead, real headless Chromium, desktop + mobile touch): dock/launcher
+did open windows with no console errors, but desktop icons required
+double-click/double-tap (single tap only selected) — dead on a phone — and
+windows cascaded clipped under the topbar. DOM-stub tests never caught it.
+Round 1 files archived out of the repo folder; only this log and PLAN.md remain.
+
+Plan written first: PLAN.md. Quality 1 reviewing plan before build begins.
+
+## Round 2 team (18)
+
+| # | Role | Ownership |
+|---|------|-----------|
+| 1 | Lead | PLAN.md, index.html, js/core.js, integration, log, push |
+| 2 | Backend 1 | js/auth.js — accounts |
+| 3 | Backend 2 | js/fs.js — persistent file system |
+| 4 | Backend 3 | js/sky.js — One Sky engine |
+| 5 | Backend 4 | js/audio.js + js/daw.js — Studio DAW |
+| 6 | Frontend 1 | js/window-manager.js |
+| 7 | Frontend 2 | js/apps-a.js — Files, Editor, Notes, Tasks |
+| 8 | Frontend 3 | js/apps-b.js — Terminal, Settings, Monitor, Store, Help |
+| 9 | Frontend 4 | js/apps-c.js — Browser, Paint, Photos, Music |
+| 10 | Frontend 5 | js/apps-d.js — Calculator, Clock, Weather, Mail, Maps, Code, Spreadsheet |
+| 11 | Frontend 6 | js/games.js — Chess, Snake, Minesweeper |
+| 12 | Designer 1 | css/os.css — design system + shell |
+| 13 | Designer 2 | js/icons.js + css/apps.css |
+| 14 | Tester 1 | tests/clickthrough.mjs — every app/button, real Chromium |
+| 15 | Tester 2 | tests/logic.mjs — auth/fs/XSS/calc/sheet/terminal/chess |
+| 16 | Tester 3 | tests/mobile-a11y.mjs — mobile taps, sky contrast, a11y |
+| 17 | Quality 1 | QUALITY-PLAN-REVIEW.md — plan review before build |
+| 18 | Quality 2 | QUALITY.md — ship checklist + design bar |
+
+Milestones (EST Dec 30): ~20:07 plan written; Quality 1 approve-with-changes,
+§8 contract addendum landed; 16 builders/testers spawned in parallel;
+~20:14 all app/backend/design files delivered; Tester 3 mobile 49/51 ->
+launcher markup, dawn contrast, Files folder single-tap fixed -> 51/51;
+Tester 2 logic 20/20; chess perft 20/400/8902 exact; DAW upgraded to
+FL-style patterns + 8-bar playlist + mixer pan at Noel's clarification.
+Noel: keep working through the 8-hour budget, no idle, no early wrap-up.
+Gate: clickthrough 42/42 PASS (24 apps, every button, zero console
+errors/warnings/pageerrors), logic 20/20, mobile-a11y 51/51. Pushing
+SolsticeOS to main, deleting Round 1 stale files. Work continues after
+push per Noel: deeper polish/testing passes through the 8-hour budget.

@@ -1,569 +1,722 @@
-/**
- * fs.js — TidalOS per-user persistent filesystem
- * ==============================================
+/*
+ * SolsticeOS — Sol.FS (Backend 2)
  *
- * Plain ES module, no build step. Import as:
- *   import { FS } from './fs.js';   // or: import FS from './fs.js';
+ * Per-user virtual filesystem persisted as one JSON tree in localStorage:
+ *   key   "solstice:fs:<lowercased-user>"
+ *   value JSON.stringify({ v: 1, data: <root node> })
  *
- * Storage: one JSON tree per user in localStorage under
- *   `tidalOS.fs.<username>.v1`
- * If localStorage is unavailable or the quota is exceeded, the tree is
- * kept in memory for the page session (mutations still succeed and report
- * `persisted: false` + a `warning`), so the OS never crashes on a full disk.
+ * Node shape: { id, name, type: 'folder'|'file', content?, mime?,
+ *               created, modified, children? }
+ * Folder children are arrays of child nodes (a nested tree). Every read
+ * returns a deep clone, so callers can never mutate the live tree, create
+ * cycles, or corrupt persisted state by holding onto a returned node.
  *
- * Node shape:
- *   { id, name, type: 'folder' | 'file',
- *     content?: string,        // files only
- *     mime?: string,           // files only
- *     children?: Node[],       // folders only
- *     createdAt, modifiedAt }  // epoch milliseconds
- * The root folder is named 'Home'.
+ * Contract (PLAN.md §2 + §8 addendum):
+ *   init(user) -> Promise<{ok:true,user,root}|{ok:false,error}>
+ *   root() / get(id) -> node|null
+ *   children(id) / search(query) -> node[]
+ *   read(id) -> string|null        (file content)
+ *   pathOf(id) -> string|null      ("/Documents/Welcome.txt", root "/")
+ *   usageBytes() -> number         (UTF-8 bytes of the stored payload)
+ *   mutations -> {ok:true,node} | {ok:false,error}   (never throw)
+ *   onChange(fn) -> unsubscribe    (fn receives {type,id,parentId?,node?})
+ *   flush() -> {ok:true}|{ok:false,error}   (extra: force the debounced save)
  *
- * Return conventions (consistent across the API):
- *   - Mutations & init/import return { ok, node?, root?, error?, persisted?, warning? }.
- *   - Getters return the value directly: getRoot()/getNode() -> Node|null,
- *     list()/findByName() -> Node[], pathOf() -> string[], readFile() -> string|null,
- *     storageUsage() -> number (bytes), exportJSON() -> string.
- *   - Returned nodes are LIVE references into the tree: read them freely,
- *     but mutate only through FS methods (so changes persist + emit events).
+ * Name collisions (case-insensitive, per folder) are errors; the caller
+ * renames. A folder cannot be moved into itself or a descendant. The root
+ * cannot be renamed, removed, or moved. Saves are debounced 250ms;
+ * corrupt stored data is backed up to "<key>:corrupt" and reseeded.
+ * Quota failures are returned as {ok:false,error}, never thrown: very
+ * large payloads are saved immediately so the failing mutation itself can
+ * report (and roll back); smaller ones surface via flush()/onChange
+ * {type:'save-error'} if the debounced save hits the quota.
  *
- * API summary:
- *   FS.init(username)                 -> { ok, root, username, persisted }
- *                                        Loads the user's tree, seeding defaults
- *                                        (Desktop, Documents, Downloads, Music,
- *                                        Pictures + Desktop/Welcome.txt +
- *                                        Documents/README.md) when empty.
- *                                        Call again on user switch; the previous
- *                                        user's tree is saved first.
- *   FS.currentUsername()              -> string | null
- *   FS.getRoot()                      -> Node | null
- *   FS.list(pathArrayOrId?)           -> Node[]  Children of a folder, folders
- *                                        first then A–Z. Accepts a folder id,
- *                                        a path array like ['Documents'] or
- *                                        ['Home', 'Documents'], or nothing (root).
- *   FS.getNode(id)                    -> Node | null
- *   FS.getParent(id)                  -> Node | null
- *   FS.readFile(id)                   -> string | null
- *   FS.createFolder(parentId, name)   -> { ok, node?, error? }
- *   FS.createFile(parentId, name, content = '', mime?) -> { ok, node?, error? }
- *                                        mime is inferred from the extension
- *                                        when omitted.
- *   FS.writeFile(id, content)         -> { ok, node?, error? }
- *   FS.rename(id, name)               -> { ok, node?, error? }
- *   FS.remove(id)                     -> { ok, node? (removed), error? }  recursive
- *   FS.move(id, newParentId)          -> { ok, node?, error? }
- *   FS.findByName(query)              -> Node[]  case-insensitive substring match
- *   FS.pathOf(id)                     -> string[]  e.g. ['Home', 'Documents', 'a.txt']
- *   FS.storageUsage()                 -> number  approx. bytes of the stored JSON
- *   FS.exportJSON()                   -> string  the whole tree as JSON
- *   FS.importJSON(json)               -> { ok, root?, error? }  string or object;
- *                                        validated/normalized before replacing
- *   FS.onChange(cb)                   -> unsubscribe fn; cb({ type, nodeId, username })
- *                                        type: 'init'|'create'|'write'|'rename'|
- *                                              'remove'|'move'|'import'
- *
- * Naming rules: names are trimmed, may not be empty or contain / \ : * ? " < > |,
- * and must be unique within their folder (case-insensitive) — collisions get
- * an auto-suffix: 'notes.txt' -> 'notes (2).txt' -> 'notes (3).txt'.
- * The root folder cannot be renamed, moved, or removed.
+ * Classic script, no DOM access at load. Attaches to window.Sol (created
+ * if the bootstrap has not run yet, preserved if it has).
  */
+(function () {
+  'use strict';
 
-const keyFor = (username) => `tidalOS.fs.${username}.v1`;
-const DEFAULT_FOLDERS = ['Desktop', 'Documents', 'Downloads', 'Music', 'Pictures'];
-const INVALID_NAME_CHARS = /[/\\:*?"<>|\u0000-\u001f]/;
+  var rootObj = typeof window !== 'undefined' ? window : globalThis;
+  rootObj.Sol = rootObj.Sol || {};
 
-const MIME_BY_EXTENSION = {
-  txt: 'text/plain', md: 'text/markdown', html: 'text/html', css: 'text/css',
-  js: 'text/javascript', json: 'application/json', csv: 'text/csv',
-  png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif',
-  webp: 'image/webp', svg: 'image/svg+xml', mp3: 'audio/mpeg', wav: 'audio/wav',
-  mp4: 'video/mp4', pdf: 'application/pdf',
-};
+  var SAVE_DEBOUNCE_MS = 250;
+  /* Above this payload size, save synchronously inside the mutation so a
+   * quota failure can be returned (and rolled back) instead of surfacing
+   * later from the debounced save. ~4.5M chars stays under the common
+   * ~5MB localStorage quota while leaving room for other solstice keys. */
+  var IMMEDIATE_SAVE_CHARS = 4500000;
+  var MAX_NAME_LENGTH = 255;
 
-/* ------------------------------------------------------------------ */
-/* State                                                               */
-/* ------------------------------------------------------------------ */
-
-let username = null;
-let root = null;
-/** username -> serialized tree, for when localStorage can't hold it. */
-const memoryTrees = new Map();
-const listeners = new Set();
-
-function emit(type, nodeId) {
-  const event = { type, nodeId: nodeId ?? null, username };
-  for (const cb of [...listeners]) {
-    try {
-      cb(event);
-    } catch {
-      /* a broken listener must not break the filesystem */
-    }
-  }
-}
-
-/* ------------------------------------------------------------------ */
-/* Node helpers                                                        */
-/* ------------------------------------------------------------------ */
-
-let idCounter = 0;
-function newId() {
-  if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
-  idCounter += 1;
-  return `node-${Date.now().toString(36)}-${idCounter}-${Math.random().toString(36).slice(2, 10)}`;
-}
-
-function makeFolder(name) {
-  const now = Date.now();
-  return { id: newId(), name, type: 'folder', children: [], createdAt: now, modifiedAt: now };
-}
-
-function makeFile(name, content = '', mime) {
-  const now = Date.now();
-  return {
-    id: newId(),
-    name,
-    type: 'file',
-    content: String(content ?? ''),
-    mime: mime || mimeForName(name),
-    createdAt: now,
-    modifiedAt: now,
+  var MIME_BY_EXT = {
+    txt: 'text/plain', md: 'text/markdown', html: 'text/html',
+    htm: 'text/html', css: 'text/css', js: 'text/javascript',
+    json: 'application/json', csv: 'text/csv', xml: 'text/xml',
+    png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg',
+    gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml',
+    mp3: 'audio/mpeg', wav: 'audio/wav', ogg: 'audio/ogg',
+    pdf: 'application/pdf'
   };
-}
 
-function mimeForName(name) {
-  const ext = String(name).split('.').pop()?.toLowerCase();
-  return MIME_BY_EXTENSION[ext] || 'text/plain';
-}
+  /* ---- state ---------------------------------------------------------- */
+  var currentUser = null;   // display name as passed to init()
+  var storageKey = null;    // solstice:fs:<lower>
+  var tree = null;          // root node (live, never handed out directly)
+  var byId = {};            // id -> node
+  var parentOf = {};        // id -> parent id (root -> null)
+  var listeners = [];
+  var saveTimer = null;
+  var lastSaveError = null;
+  var idCounter = 0;
+  var lifecycleHooked = false;
 
-/** @returns {string|null} an error message, or null if the name is valid. */
-function validateName(name) {
-  const trimmed = String(name ?? '').trim();
-  if (!trimmed) return 'Name cannot be empty.';
-  if (trimmed.length > 255) return 'Name is too long (255 characters max).';
-  if (INVALID_NAME_CHARS.test(trimmed)) return 'Name contains characters that are not allowed.';
-  if (trimmed === '.' || trimmed === '..') return 'That name is not allowed.';
-  return null;
-}
+  /* ---- small helpers -------------------------------------------------- */
 
-/**
- * Make `name` unique among `siblings` (case-insensitive) by appending
- * ' (2)', ' (3)', ... before the extension. `ignoreId` excludes one node
- * (used by rename/move so a node doesn't collide with itself).
- */
-function uniqueName(siblings, name, ignoreId = null) {
-  const taken = new Set(
-    siblings.filter((n) => n.id !== ignoreId).map((n) => n.name.toLowerCase()),
-  );
-  if (!taken.has(name.toLowerCase())) return name;
-  const dot = name.lastIndexOf('.');
-  const hasExt = dot > 0;
-  const base = hasExt ? name.slice(0, dot) : name;
-  const ext = hasExt ? name.slice(dot) : '';
-  for (let i = 2; ; i++) {
-    const candidate = `${base} (${i})${ext}`;
-    if (!taken.has(candidate.toLowerCase())) return candidate;
+  function now() { return Date.now(); }
+
+  function clone(node) {
+    if (!node) return null;
+    return JSON.parse(JSON.stringify(node));
   }
-}
 
-/** Depth-first search. Returns { node, parent } or null. */
-function locate(id, node = root, parent = null) {
-  if (!node) return null;
-  if (node.id === id) return { node, parent };
-  if (node.type === 'folder') {
-    for (const child of node.children) {
-      const hit = locate(id, child, node);
-      if (hit) return hit;
-    }
-  }
-  return null;
-}
+  function err(message) { return { ok: false, error: message }; }
 
-function isDescendantOf(candidate, ancestor) {
-  if (ancestor.type !== 'folder') return false;
-  return ancestor.children.some(
-    (child) => child.id === candidate.id || isDescendantOf(candidate, child),
-  );
-}
-
-function touch(node) {
-  node.modifiedAt = Date.now();
-}
-
-/* ------------------------------------------------------------------ */
-/* Persistence                                                         */
-/* ------------------------------------------------------------------ */
-
-/**
- * Serialize + store the current tree.
- * @returns {{persisted: boolean, warning?: string}}
- */
-function save() {
-  if (!username || !root) return { persisted: false, warning: 'Filesystem not initialized.' };
-  const json = JSON.stringify(root);
-  try {
-    globalThis.localStorage.setItem(keyFor(username), json);
-    memoryTrees.delete(username);
-    return { persisted: true };
-  } catch {
-    // Quota exceeded / storage disabled: keep the tree alive in memory.
-    memoryTrees.set(username, json);
-    return {
-      persisted: false,
-      warning: 'Storage is full or unavailable — changes are kept in memory for this session only.',
-    };
-  }
-}
-
-function loadRaw(name) {
-  if (memoryTrees.has(name)) return memoryTrees.get(name);
-  try {
-    return globalThis.localStorage?.getItem(keyFor(name)) ?? null;
-  } catch {
+  function getStorage() {
+    try {
+      if (rootObj && rootObj.localStorage) return rootObj.localStorage;
+    } catch (e) { /* access itself can throw in locked-down contexts */ }
+    try {
+      if (typeof localStorage !== 'undefined') return localStorage;
+    } catch (e) { /* ignore */ }
     return null;
   }
-}
 
-/**
- * Validate/normalize an untrusted tree (from storage or importJSON).
- * Returns a clean root folder, or null if the shape is unusable.
- * Duplicate/missing ids are regenerated so lookups stay unambiguous.
- */
-function normalizeTree(input) {
-  const seenIds = new Set();
-  const clean = (node, isRoot = false) => {
-    if (!node || typeof node !== 'object') return null;
-    const type = node.type === 'folder' ? 'folder' : node.type === 'file' ? 'file' : null;
-    if (!type) return null;
-    const name = typeof node.name === 'string' && node.name.trim() ? node.name.trim() : null;
-    if (!name && !isRoot) return null;
-
-    let id = typeof node.id === 'string' && node.id ? node.id : newId();
-    if (seenIds.has(id)) id = newId();
-    seenIds.add(id);
-
-    const now = Date.now();
-    const base = {
-      id,
-      name: isRoot ? 'Home' : name,
-      type: isRoot ? 'folder' : type,
-      createdAt: Number.isFinite(node.createdAt) ? node.createdAt : now,
-      modifiedAt: Number.isFinite(node.modifiedAt) ? node.modifiedAt : now,
-    };
-    if (base.type === 'folder') {
-      const children = Array.isArray(node.children) ? node.children : [];
-      base.children = children.map((child) => clean(child)).filter(Boolean);
-      // Enforce per-folder name uniqueness on the way in.
-      const placed = [];
-      for (const child of base.children) {
-        child.name = uniqueName(placed, child.name);
-        placed.push(child);
-      }
-    } else {
-      base.content = typeof node.content === 'string' ? node.content : String(node.content ?? '');
-      base.mime = typeof node.mime === 'string' && node.mime ? node.mime : mimeForName(base.name);
+  function inferMime(name) {
+    var dot = String(name).lastIndexOf('.');
+    if (dot > 0) {
+      var ext = String(name).slice(dot + 1).toLowerCase();
+      if (MIME_BY_EXT[ext]) return MIME_BY_EXT[ext];
     }
-    return base;
-  };
-  if (!input || typeof input !== 'object' || input.type !== 'folder') return null;
-  const cleaned = clean(input, true);
-  return cleaned && cleaned.type === 'folder' ? cleaned : null;
-}
-
-function seedTree(displayName) {
-  const home = makeFolder('Home');
-  const byName = {};
-  for (const folderName of DEFAULT_FOLDERS) {
-    const folder = makeFolder(folderName);
-    byName[folderName] = folder;
-    home.children.push(folder);
+    return 'text/plain';
   }
-  byName.Desktop.children.push(
-    makeFile(
-      'Welcome.txt',
-      `Welcome to TidalOS${displayName ? `, ${displayName}` : ''}!\n\n` +
-        'This is your personal space. Your files live right here in your\n' +
-        'browser and are still here when you come back.\n\n' +
-        'A few places to start:\n' +
-        '  • Documents — notes and writing\n' +
-        '  • Pictures  — images\n' +
-        '  • Music     — songs\n' +
-        '  • Downloads — things you save\n' +
-        '  • Desktop   — what you see on your home screen\n\n' +
-        'Open the Files app to look around. Have fun!\n',
-      'text/plain',
-    ),
-  );
-  byName.Documents.children.push(
-    makeFile(
-      'README.md',
-      '# TidalOS\n\n' +
-        'Your files are stored locally in your browser, per user account.\n' +
-        'Nothing leaves this device.\n\n' +
-        '- Create folders and files from the Files app.\n' +
-        '- Duplicate names are auto-renamed, e.g. `notes (2).txt`.\n' +
-        '- Deleting a folder deletes everything inside it.\n',
-      'text/markdown',
-    ),
-  );
-  return home;
-}
 
-function notReady() {
-  return { ok: false, error: 'Filesystem not initialized. Call FS.init(username) first.' };
-}
+  function newId() {
+    var id;
+    do {
+      idCounter += 1;
+      id = 'n' + now().toString(36) + idCounter.toString(36) +
+        Math.random().toString(36).slice(2, 9);
+    } while (byId[id]);
+    return id;
+  }
 
-/** Wrap a mutation result with persistence info + change event. */
-function commit(type, node) {
-  const { persisted, warning } = save();
-  emit(type, node?.id);
-  return { ok: true, node, persisted, ...(warning ? { warning } : {}) };
-}
-
-/* ------------------------------------------------------------------ */
-/* Public API                                                          */
-/* ------------------------------------------------------------------ */
-
-export const FS = {
-  /**
-   * Load (or seed) `name`'s filesystem. Safe to call again when switching
-   * users — the outgoing tree is saved before the new one loads.
-   */
-  init(name) {
-    const nextUser = String(name ?? '').trim();
-    if (!nextUser) return { ok: false, error: 'A username is required.' };
-    if (root && username && username !== nextUser) save();
-
-    username = nextUser;
-    root = null;
-
-    const raw = loadRaw(username);
-    if (raw) {
-      try {
-        root = normalizeTree(JSON.parse(raw));
-      } catch {
-        root = null; // corrupt blob -> reseed below rather than crash
-      }
-    }
-    const seeded = !root;
-    if (seeded) root = seedTree(username);
-
-    const { persisted, warning } = save();
-    emit('init', root.id);
-    return { ok: true, root, username, seeded, persisted, ...(warning ? { warning } : {}) };
-  },
-
-  currentUsername() {
-    return username;
-  },
-
-  getRoot() {
-    return root;
-  },
-
-  getNode(id) {
-    return locate(id)?.node ?? null;
-  },
-
-  getParent(id) {
-    return locate(id)?.parent ?? null;
-  },
-
-  /**
-   * Children of a folder (folders first, then alphabetical).
-   * @param {string|string[]} [pathOrId] folder id, path array
-   *   (['Documents'] or ['Home', 'Documents']), or omitted for root.
-   * @returns {object[]} [] if the folder doesn't exist or isn't a folder.
-   */
-  list(pathOrId) {
-    let folder = null;
-    if (pathOrId === undefined || pathOrId === null) {
-      folder = root;
-    } else if (Array.isArray(pathOrId)) {
-      folder = root;
-      const parts = pathOrId.filter((p) => typeof p === 'string' && p.length > 0);
-      if (parts[0]?.toLowerCase() === 'home') parts.shift();
-      for (const part of parts) {
-        if (!folder || folder.type !== 'folder') return [];
-        folder = folder.children.find((c) => c.name.toLowerCase() === part.toLowerCase()) ?? null;
-      }
-    } else {
-      folder = locate(pathOrId)?.node ?? null;
-    }
-    if (!folder || folder.type !== 'folder') return [];
-    return folder.children.slice().sort((a, b) => {
-      if (a.type !== b.type) return a.type === 'folder' ? -1 : 1;
-      return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
-    });
-  },
-
-  createFolder(parentId, name) {
-    if (!root) return notReady();
-    const parent = locate(parentId)?.node;
-    if (!parent) return { ok: false, error: 'Parent folder not found.' };
-    if (parent.type !== 'folder') return { ok: false, error: 'Parent is not a folder.' };
-    const trimmed = String(name ?? '').trim();
-    const nameError = validateName(trimmed);
-    if (nameError) return { ok: false, error: nameError };
-
-    const node = makeFolder(uniqueName(parent.children, trimmed));
-    parent.children.push(node);
-    touch(parent);
-    return commit('create', node);
-  },
-
-  createFile(parentId, name, content = '', mime) {
-    if (!root) return notReady();
-    const parent = locate(parentId)?.node;
-    if (!parent) return { ok: false, error: 'Parent folder not found.' };
-    if (parent.type !== 'folder') return { ok: false, error: 'Parent is not a folder.' };
-    const trimmed = String(name ?? '').trim();
-    const nameError = validateName(trimmed);
-    if (nameError) return { ok: false, error: nameError };
-
-    const node = makeFile(uniqueName(parent.children, trimmed), content, mime);
-    parent.children.push(node);
-    touch(parent);
-    return commit('create', node);
-  },
-
-  /** File contents, or null if missing / not a file. */
-  readFile(id) {
-    const node = locate(id)?.node;
-    return node && node.type === 'file' ? node.content : null;
-  },
-
-  writeFile(id, content) {
-    if (!root) return notReady();
-    const node = locate(id)?.node;
-    if (!node) return { ok: false, error: 'File not found.' };
-    if (node.type !== 'file') return { ok: false, error: 'That is a folder, not a file.' };
-    node.content = String(content ?? '');
-    touch(node);
-    return commit('write', node);
-  },
-
-  rename(id, name) {
-    if (!root) return notReady();
-    const found = locate(id);
-    if (!found) return { ok: false, error: 'Item not found.' };
-    if (!found.parent) return { ok: false, error: 'The Home folder cannot be renamed.' };
-    const trimmed = String(name ?? '').trim();
-    const nameError = validateName(trimmed);
-    if (nameError) return { ok: false, error: nameError };
-
-    found.node.name = uniqueName(found.parent.children, trimmed, found.node.id);
-    touch(found.node);
-    touch(found.parent);
-    return commit('rename', found.node);
-  },
-
-  /** Remove a file or folder (folders recursively). */
-  remove(id) {
-    if (!root) return notReady();
-    const found = locate(id);
-    if (!found) return { ok: false, error: 'Item not found.' };
-    if (!found.parent) return { ok: false, error: 'The Home folder cannot be deleted.' };
-    found.parent.children = found.parent.children.filter((c) => c.id !== id);
-    touch(found.parent);
-    return commit('remove', found.node);
-  },
-
-  move(id, newParentId) {
-    if (!root) return notReady();
-    const found = locate(id);
-    if (!found) return { ok: false, error: 'Item not found.' };
-    if (!found.parent) return { ok: false, error: 'The Home folder cannot be moved.' };
-    const newParent = locate(newParentId)?.node;
-    if (!newParent) return { ok: false, error: 'Destination folder not found.' };
-    if (newParent.type !== 'folder') return { ok: false, error: 'Destination is not a folder.' };
-    if (newParent.id === found.node.id || isDescendantOf(newParent, found.node)) {
-      return { ok: false, error: 'A folder cannot be moved into itself.' };
-    }
-    if (newParent.id === found.parent.id) {
-      return { ok: true, node: found.node, persisted: true }; // already there
-    }
-
-    found.parent.children = found.parent.children.filter((c) => c.id !== id);
-    found.node.name = uniqueName(newParent.children, found.node.name, found.node.id);
-    newParent.children.push(found.node);
-    touch(found.node);
-    touch(found.parent);
-    touch(newParent);
-    return commit('move', found.node);
-  },
-
-  /** All nodes whose name contains `query` (case-insensitive), root excluded. */
-  findByName(query) {
-    const needle = String(query ?? '').trim().toLowerCase();
-    if (!root || !needle) return [];
-    const matches = [];
-    const walk = (node) => {
-      for (const child of node.children ?? []) {
-        if (child.name.toLowerCase().includes(needle)) matches.push(child);
-        if (child.type === 'folder') walk(child);
-      }
-    };
-    walk(root);
-    return matches;
-  },
-
-  /** Names from the root down to the node, e.g. ['Home', 'Documents', 'a.txt']. */
-  pathOf(id) {
-    if (!root) return [];
-    const trail = [];
-    const walk = (node) => {
-      trail.push(node.name);
-      if (node.id === id) return true;
-      if (node.type === 'folder') {
-        for (const child of node.children) {
-          if (walk(child)) return true;
+  function rebuildIndex() {
+    byId = {};
+    parentOf = {};
+    if (!tree) return;
+    (function walk(node, parentId) {
+      byId[node.id] = node;
+      parentOf[node.id] = parentId;
+      if (node.type === 'folder' && Array.isArray(node.children)) {
+        for (var i = 0; i < node.children.length; i++) {
+          walk(node.children[i], node.id);
         }
       }
-      trail.pop();
-      return false;
-    };
-    return walk(root) ? trail.slice() : [];
-  },
+    })(tree, null);
+  }
 
-  /** Approximate size of the stored tree, in bytes (UTF-8 JSON). */
-  storageUsage() {
-    if (!root) return 0;
-    return new TextEncoder().encode(JSON.stringify(root)).length;
-  },
+  function emit(event) {
+    var snapshot = listeners.slice();
+    for (var i = 0; i < snapshot.length; i++) {
+      try { snapshot[i](event); } catch (e) { /* a listener must not break FS */ }
+    }
+  }
 
-  /** The whole tree as a JSON string (for backup/download). */
-  exportJSON() {
-    return root ? JSON.stringify(root, null, 2) : 'null';
-  },
+  function byteLength(str) {
+    if (typeof TextEncoder !== 'undefined') {
+      return new TextEncoder().encode(str).length;
+    }
+    /* UTF-8 byte count without TextEncoder. */
+    return unescape(encodeURIComponent(str)).length;
+  }
 
-  /**
-   * Replace the current user's tree from a JSON string or parsed object.
-   * The input is validated/normalized first; on failure the existing
-   * tree is left untouched.
-   */
-  importJSON(json) {
-    if (!root) return notReady();
-    let parsed = json;
-    if (typeof json === 'string') {
-      try {
-        parsed = JSON.parse(json);
-      } catch {
-        return { ok: false, error: 'That is not valid JSON.' };
+  /* ---- name validation ------------------------------------------------ */
+
+  /* Returns {ok:true,name} with the trimmed name, or {ok:false,error}. */
+  function validateName(name) {
+    if (typeof name !== 'string') return err('Name must be text.');
+    var trimmed = name.trim();
+    if (!trimmed) return err('Name cannot be empty.');
+    if (trimmed === '.' || trimmed === '..') {
+      return err('"' + trimmed + '" is not a valid name.');
+    }
+    if (/[\/\\\0]/.test(trimmed)) {
+      return err('Names cannot contain / or \\.');
+    }
+    if (trimmed.length > MAX_NAME_LENGTH) {
+      return err('Name is too long (max ' + MAX_NAME_LENGTH + ' characters).');
+    }
+    return { ok: true, name: trimmed };
+  }
+
+  function hasCollision(parentNode, name, excludeId) {
+    var wanted = name.toLowerCase();
+    var kids = parentNode.children || [];
+    for (var i = 0; i < kids.length; i++) {
+      if (kids[i].id !== excludeId &&
+          String(kids[i].name).toLowerCase() === wanted) {
+        return true;
       }
     }
-    const normalized = normalizeTree(parsed);
-    if (!normalized) return { ok: false, error: 'That JSON is not a TidalOS filesystem.' };
-    root = normalized;
-    const { persisted, warning } = save();
-    emit('import', root.id);
-    return { ok: true, root, persisted, ...(warning ? { warning } : {}) };
-  },
+    return false;
+  }
 
-  /** Subscribe to filesystem changes. Returns an unsubscribe function. */
-  onChange(cb) {
-    if (typeof cb === 'function') listeners.add(cb);
-    return () => listeners.delete(cb);
-  },
-};
+  /* ---- persistence ---------------------------------------------------- */
 
-export default FS;
+  function serialize() {
+    return JSON.stringify({ v: 1, data: tree });
+  }
+
+  function isQuotaError(e) {
+    if (!e) return false;
+    return e.name === 'QuotaExceededError' ||
+      e.name === 'NS_ERROR_DOM_QUOTA_REACHED' ||
+      e.code === 22 || e.code === 1014 ||
+      /quota/i.test(String(e.message || ''));
+  }
+
+  /* Synchronous save attempt. Returns {ok:true} or {ok:false,error}. */
+  function saveNow(payload) {
+    if (!tree || !storageKey) return err('Filesystem is not initialized.');
+    var storage = getStorage();
+    if (!storage) {
+      /* No localStorage (rare locked-down context): keep working in
+       * memory rather than failing every mutation. */
+      lastSaveError = null;
+      return { ok: true, persisted: false };
+    }
+    try {
+      storage.setItem(storageKey, payload || serialize());
+      lastSaveError = null;
+      return { ok: true, persisted: true };
+    } catch (e) {
+      var message = isQuotaError(e)
+        ? 'Storage is full. Delete some files and try again.'
+        : 'Could not save your files: ' + (e && e.message ? e.message : 'unknown error');
+      lastSaveError = message;
+      return err(message);
+    }
+  }
+
+  function scheduleSave() {
+    if (saveTimer !== null) clearTimeout(saveTimer);
+    saveTimer = setTimeout(function () {
+      saveTimer = null;
+      var result = saveNow();
+      if (!result.ok) emit({ type: 'save-error', error: result.error });
+    }, SAVE_DEBOUNCE_MS);
+  }
+
+  function flush() {
+    if (!tree) return err('Filesystem is not initialized.');
+    if (saveTimer !== null) {
+      clearTimeout(saveTimer);
+      saveTimer = null;
+    }
+    return saveNow();
+  }
+
+  /* Flush on pagehide / tab-hidden so a mutation made <250ms before a
+   * reload or logout is not lost. Registered from init(), never at load. */
+  function hookLifecycle() {
+    if (lifecycleHooked) return;
+    lifecycleHooked = true;
+    try {
+      if (rootObj && typeof rootObj.addEventListener === 'function') {
+        rootObj.addEventListener('pagehide', function () { flush(); });
+        if (typeof document !== 'undefined' &&
+            typeof document.addEventListener === 'function') {
+          document.addEventListener('visibilitychange', function () {
+            if (document.visibilityState === 'hidden') flush();
+          });
+        }
+      }
+    } catch (e) { /* lifecycle flush is best-effort only */ }
+  }
+
+  /* ---- seeding -------------------------------------------------------- */
+
+  function folder(id, name, ts, children) {
+    return {
+      id: id, name: name, type: 'folder',
+      created: ts, modified: ts, children: children || []
+    };
+  }
+
+  function file(id, name, ts, content, mime) {
+    return {
+      id: id, name: name, type: 'file', content: content,
+      mime: mime || inferMime(name), created: ts, modified: ts
+    };
+  }
+
+  function seedTree(displayName) {
+    var ts = now();
+    var who = displayName ? ', ' + displayName : '';
+    var welcome = [
+      'Welcome to SolsticeOS' + who + '!',
+      '',
+      'There is exactly one sky here, and it is yours. The light behind',
+      'every window is the same sky, turning from dawn to day to dusk to',
+      'night with the real clock. Scrub the time in Settings (or tap the',
+      'sky pill up top) and watch the whole desktop change its mood.',
+      '',
+      'A few good first steps:',
+      '  - Open Files to look around. This note lives in Documents.',
+      '  - Try the Studio to make a beat, then Chess for a quiet game.',
+      '  - Open Projects/hello.html in the Code Editor and press Run.',
+      '  - Everything you make is saved on this device, per user.',
+      '',
+      'Make yourself at home. The sky will keep the time.',
+      ''
+    ].join('\n');
+
+    var ideas = [
+      'Ideas',
+      '-----',
+      '',
+      '- A playlist for golden hour',
+      '- Sketch the skyline at dusk in Paint',
+      '- Beat idea: slow tempo, lots of space, one bright synth line',
+      '- Weekend project: finish hello.html and make it sing',
+      '',
+      'Write yours below. Notes and the Text Editor both save right here.',
+      ''
+    ].join('\n');
+
+    var hello = [
+      '<!DOCTYPE html>',
+      '<html lang="en">',
+      '<head>',
+      '<meta charset="utf-8">',
+      '<meta name="viewport" content="width=device-width, initial-scale=1">',
+      '<title>Hello from SolsticeOS</title>',
+      '<style>',
+      '  body { font-family: system-ui, sans-serif; margin: 0; min-height: 100vh;',
+      '         display: grid; place-items: center; text-align: center;',
+      '         background: linear-gradient(#2b4a73, #e8a56b); color: #fff8ee; }',
+      '  h1 { font-size: 2.2rem; margin: 0 0 .4rem; }',
+      '  p { opacity: .9; }',
+      '  button { font: inherit; padding: .6rem 1.2rem; border: 0; cursor: pointer;',
+      '           border-radius: 999px; background: #fff8ee; color: #2b4a73; }',
+      '</style>',
+      '</head>',
+      '<body>',
+      '  <main>',
+      '    <h1 id="msg">Hello from SolsticeOS</h1>',
+      '    <p>One sky, one small page. Edit me in the Code Editor.</p>',
+      '    <button id="btn" type="button">Chase the sun</button>',
+      '  </main>',
+      '  <script>',
+      '    var lines = ["Hello from SolsticeOS", "Dawn is a good look on you.",',
+      '                 "Golden hour, all hours.", "See you at dusk."];',
+      '    var i = 0;',
+      '    document.getElementById("btn").addEventListener("click", function () {',
+      '      i = (i + 1) % lines.length;',
+      '      document.getElementById("msg").textContent = lines[i];',
+      '    });',
+      '  <\/script>',
+      '</body>',
+      '</html>',
+      ''
+    ].join('\n');
+
+    return folder('root', 'Home', ts, [
+      folder('desktop', 'Desktop', ts),
+      folder('documents', 'Documents', ts, [
+        file('welcome-txt', 'Welcome.txt', ts, welcome, 'text/plain'),
+        file('ideas-txt', 'Ideas.txt', ts, ideas, 'text/plain')
+      ]),
+      folder('pictures', 'Pictures', ts),
+      folder('music', 'Music', ts),
+      folder('downloads', 'Downloads', ts),
+      folder('projects', 'Projects', ts, [
+        file('hello-html', 'hello.html', ts, hello, 'text/html')
+      ])
+    ]);
+  }
+
+  /* ---- stored-tree validation ----------------------------------------- */
+
+  /* Normalizes a parsed tree in place; returns true if it is a usable
+   * tree, false if it is corrupt (caller backs it up and reseeds). */
+  function validateTree(node, seenIds, isRoot) {
+    if (!node || typeof node !== 'object' || Array.isArray(node)) return false;
+    if (typeof node.id !== 'string' || !node.id) return false;
+    if (seenIds[node.id]) return false;
+    seenIds[node.id] = true;
+    if (typeof node.name !== 'string' || !node.name) return false;
+    if (node.type !== 'folder' && node.type !== 'file') return false;
+    if (isRoot && node.type !== 'folder') return false;
+    var ts = now();
+    if (typeof node.created !== 'number' || !isFinite(node.created)) node.created = ts;
+    if (typeof node.modified !== 'number' || !isFinite(node.modified)) node.modified = node.created;
+    if (node.type === 'folder') {
+      if (!Array.isArray(node.children)) return false;
+      delete node.content;
+      delete node.mime;
+      for (var i = 0; i < node.children.length; i++) {
+        if (!validateTree(node.children[i], seenIds, false)) return false;
+      }
+    } else {
+      if (typeof node.content !== 'string') {
+        if (node.content === undefined || node.content === null) node.content = '';
+        else return false;
+      }
+      if (typeof node.mime !== 'string' || !node.mime) node.mime = inferMime(node.name);
+      delete node.children;
+    }
+    return true;
+  }
+
+  /* ---- init ----------------------------------------------------------- */
+
+  function userDisplayName(user) {
+    if (typeof user === 'string') return user.trim();
+    if (user && typeof user === 'object') {
+      var name = user.name || user.username || user.displayName || user.id;
+      if (typeof name === 'string') return name.trim();
+      if (name !== undefined && name !== null) return String(name).trim();
+    }
+    return '';
+  }
+
+  function init(user) {
+    /* Never rejects: failures resolve {ok:false,error} so the shell can
+     * show a message instead of dying on an unhandled rejection. */
+    try {
+      var displayName = userDisplayName(user);
+      if (!displayName) {
+        return Promise.resolve(err('A user is required to open the filesystem.'));
+      }
+
+      /* Persist the previous user's pending debounced save before
+       * switching trees, so no mutation is lost or leaked across users. */
+      if (tree && saveTimer !== null) flush();
+
+      currentUser = displayName;
+      storageKey = 'solstice:fs:' + displayName.toLowerCase();
+      tree = null;
+      byId = {};
+      parentOf = {};
+      lastSaveError = null;
+
+      var storage = getStorage();
+      var raw = null;
+      if (storage) {
+        try { raw = storage.getItem(storageKey); } catch (e) { raw = null; }
+      }
+
+      if (raw !== null && raw !== undefined) {
+        var parsed = null;
+        var valid = false;
+        try {
+          parsed = JSON.parse(raw);
+          valid = !!parsed && parsed.v === 1 &&
+            validateTree(parsed.data, {}, true);
+        } catch (e) {
+          valid = false;
+        }
+        if (valid) {
+          tree = parsed.data;
+        } else {
+          /* Corrupt JSON / wrong version / broken tree: keep the raw
+           * bytes for recovery, then reseed. Never crash. */
+          if (storage) {
+            try { storage.setItem(storageKey + ':corrupt', String(raw)); }
+            catch (e) { /* backup is best-effort (quota may be why) */ }
+          }
+          tree = seedTree(displayName);
+          rebuildIndex();
+          saveNow();
+        }
+      } else {
+        tree = seedTree(displayName);
+        rebuildIndex();
+        saveNow();
+      }
+
+      rebuildIndex();
+      hookLifecycle();
+      emit({ type: 'init', id: tree.id, node: clone(tree) });
+      return Promise.resolve({ ok: true, user: currentUser, root: clone(tree) });
+    } catch (e) {
+      return Promise.resolve(err(
+        'Could not open the filesystem: ' +
+        (e && e.message ? e.message : 'unknown error')));
+    }
+  }
+
+  /* ---- mutation plumbing ---------------------------------------------- */
+
+  function requireTree() {
+    return tree ? null : err('Filesystem is not initialized.');
+  }
+
+  /*
+   * Runs after a mutation has been applied to the live tree.
+   * snapshot: JSON of the tree before the mutation (for quota rollback).
+   * node: the affected live node to hand back (cloned), or null.
+   */
+  function commit(type, node, parentId, snapshot) {
+    rebuildIndex();
+    var payload = serialize();
+    if (payload.length > IMMEDIATE_SAVE_CHARS) {
+      var result = saveNow(payload);
+      if (!result.ok) {
+        /* Roll back so memory and storage stay in agreement, and the
+         * caller sees the quota error from the mutation itself. */
+        try {
+          tree = JSON.parse(snapshot);
+          rebuildIndex();
+        } catch (e) { /* snapshot came from serialize(); cannot fail */ }
+        return result;
+      }
+      if (saveTimer !== null) { clearTimeout(saveTimer); saveTimer = null; }
+    } else {
+      scheduleSave();
+    }
+    var outNode = node ? clone(node) : null;
+    emit({ type: type, id: node ? node.id : null, parentId: parentId || null, node: outNode });
+    return { ok: true, node: outNode };
+  }
+
+  function snapshotTree() {
+    return JSON.stringify(tree);
+  }
+
+  function resolveParent(parentId) {
+    /* null/undefined parent means the root, a convenience for callers
+     * that have not looked the root id up yet. */
+    if (parentId === null || parentId === undefined) return tree;
+    return byId[parentId] || null;
+  }
+
+  /* ---- public API ----------------------------------------------------- */
+
+  function root() {
+    return tree ? clone(tree) : null;
+  }
+
+  function get(id) {
+    if (!tree || typeof id !== 'string') return null;
+    var node = byId[id];
+    return node ? clone(node) : null;
+  }
+
+  function children(id) {
+    if (!tree) return [];
+    var node = (id === null || id === undefined) ? tree : byId[id];
+    if (!node || node.type !== 'folder') return [];
+    return (node.children || []).map(clone);
+  }
+
+  function createFolder(parentId, name) {
+    var bad = requireTree(); if (bad) return bad;
+    var parent = resolveParent(parentId);
+    if (!parent) return err('Parent folder not found.');
+    if (parent.type !== 'folder') return err('"' + parent.name + '" is not a folder.');
+    var checked = validateName(name);
+    if (!checked.ok) return checked;
+    if (hasCollision(parent, checked.name, null)) {
+      return err('"' + checked.name + '" already exists in ' + parent.name + '.');
+    }
+    var snapshot = snapshotTree();
+    var ts = now();
+    var node = folder(newId(), checked.name, ts);
+    parent.children.push(node);
+    parent.modified = ts;
+    return commit('create', node, parent.id, snapshot);
+  }
+
+  function createFile(parentId, name, content, mime) {
+    var bad = requireTree(); if (bad) return bad;
+    var parent = resolveParent(parentId);
+    if (!parent) return err('Parent folder not found.');
+    if (parent.type !== 'folder') return err('"' + parent.name + '" is not a folder.');
+    var checked = validateName(name);
+    if (!checked.ok) return checked;
+    if (hasCollision(parent, checked.name, null)) {
+      return err('"' + checked.name + '" already exists in ' + parent.name + '.');
+    }
+    var snapshot = snapshotTree();
+    var ts = now();
+    var text = content === undefined || content === null ? '' : String(content);
+    var node = file(newId(), checked.name, ts, text,
+      typeof mime === 'string' && mime ? mime : inferMime(checked.name));
+    parent.children.push(node);
+    parent.modified = ts;
+    return commit('create', node, parent.id, snapshot);
+  }
+
+  function write(id, content) {
+    var bad = requireTree(); if (bad) return bad;
+    var node = byId[id];
+    if (!node) return err('File not found.');
+    if (node.type !== 'file') return err('"' + node.name + '" is a folder, not a file.');
+    var snapshot = snapshotTree();
+    node.content = content === undefined || content === null ? '' : String(content);
+    node.modified = now();
+    return commit('write', node, parentOf[id], snapshot);
+  }
+
+  function read(id) {
+    if (!tree) return null;
+    var node = byId[id];
+    if (!node || node.type !== 'file') return null;
+    return typeof node.content === 'string' ? node.content : '';
+  }
+
+  function rename(id, name) {
+    var bad = requireTree(); if (bad) return bad;
+    var node = byId[id];
+    if (!node) return err('Item not found.');
+    if (node === tree) return err('The home folder cannot be renamed.');
+    var checked = validateName(name);
+    if (!checked.ok) return checked;
+    var parent = byId[parentOf[id]];
+    if (parent && hasCollision(parent, checked.name, id)) {
+      return err('"' + checked.name + '" already exists in ' + parent.name + '.');
+    }
+    var snapshot = snapshotTree();
+    node.name = checked.name;
+    node.modified = now();
+    return commit('rename', node, parentOf[id], snapshot);
+  }
+
+  function remove(id) {
+    var bad = requireTree(); if (bad) return bad;
+    var node = byId[id];
+    if (!node) return err('Item not found.');
+    if (node === tree) return err('The home folder cannot be deleted.');
+    var parent = byId[parentOf[id]];
+    if (!parent) return err('Item not found.');
+    var snapshot = snapshotTree();
+    var removed = clone(node);
+    parent.children = parent.children.filter(function (child) {
+      return child.id !== id;
+    });
+    parent.modified = now();
+    var result = commit('remove', null, parent.id, snapshot);
+    if (result.ok) result.node = removed;
+    return result;
+  }
+
+  function move(id, newParentId) {
+    var bad = requireTree(); if (bad) return bad;
+    var node = byId[id];
+    if (!node) return err('Item not found.');
+    if (node === tree) return err('The home folder cannot be moved.');
+    var dest = resolveParent(newParentId);
+    if (!dest) return err('Destination folder not found.');
+    if (dest.type !== 'folder') return err('"' + dest.name + '" is not a folder.');
+
+    /* No cycles: dest may not be the node itself or inside it. Walk
+     * dest's ancestor chain; meeting `id` means a cycle. */
+    var cursor = dest;
+    while (cursor) {
+      if (cursor.id === id) {
+        return err('A folder cannot be moved into itself or its own subfolder.');
+      }
+      cursor = parentOf[cursor.id] ? byId[parentOf[cursor.id]] : null;
+    }
+
+    if (parentOf[id] === dest.id) {
+      return { ok: true, node: clone(node) }; /* already there: no-op */
+    }
+    if (hasCollision(dest, node.name, id)) {
+      return err('"' + node.name + '" already exists in ' + dest.name + '.');
+    }
+
+    var snapshot = snapshotTree();
+    var oldParent = byId[parentOf[id]];
+    if (oldParent) {
+      oldParent.children = oldParent.children.filter(function (child) {
+        return child.id !== id;
+      });
+      oldParent.modified = now();
+    }
+    dest.children.push(node);
+    dest.modified = now();
+    node.modified = now();
+    return commit('move', node, dest.id, snapshot);
+  }
+
+  function search(query) {
+    if (!tree || typeof query !== 'string') return [];
+    var needle = query.trim().toLowerCase();
+    if (!needle) return [];
+    var results = [];
+    (function walk(node, isRoot) {
+      if (!isRoot && node.name.toLowerCase().indexOf(needle) !== -1) {
+        results.push(clone(node));
+      }
+      if (node.type === 'folder') {
+        (node.children || []).forEach(function (child) { walk(child, false); });
+      }
+    })(tree, true);
+    return results;
+  }
+
+  function pathOf(id) {
+    if (!tree) return null;
+    var node = byId[id];
+    if (!node) return null;
+    if (node === tree) return '/';
+    var parts = [];
+    var cursor = node;
+    while (cursor && cursor !== tree) {
+      parts.unshift(cursor.name);
+      cursor = parentOf[cursor.id] ? byId[parentOf[cursor.id]] : null;
+    }
+    return '/' + parts.join('/');
+  }
+
+  function usageBytes() {
+    if (!tree) return 0;
+    try {
+      return byteLength(serialize());
+    } catch (e) {
+      return 0;
+    }
+  }
+
+  function onChange(fn) {
+    if (typeof fn !== 'function') return function () {};
+    listeners.push(fn);
+    return function unsubscribe() {
+      listeners = listeners.filter(function (listener) { return listener !== fn; });
+    };
+  }
+
+  rootObj.Sol.FS = {
+    init: init,
+    root: root,
+    get: get,
+    children: children,
+    createFolder: createFolder,
+    createFile: createFile,
+    write: write,
+    read: read,
+    rename: rename,
+    remove: remove,
+    move: move,
+    search: search,
+    pathOf: pathOf,
+    usageBytes: usageBytes,
+    onChange: onChange,
+    /* Extra (not in contract): force the debounced save now, e.g. on
+     * logout. Returns {ok:true}|{ok:false,error}. */
+    flush: flush
+  };
+})();

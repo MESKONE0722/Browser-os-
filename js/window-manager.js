@@ -1,858 +1,797 @@
-/**
- * TidalOS — Window Manager
- * ========================
- * ES module. Owns window chrome, dragging, resizing, stacking and state.
- * It does NOT own visual styling: the Design agent's stylesheet must style
- * the classes below. Inline styles are used only for left/top/width/height,
- * z-index, and `display:none` is avoided in favour of the `hidden` property.
+/* SolsticeOS — Window Manager (Frontend 1)
+ *
+ * Classic script, no DOM access at load. Attaches Sol.WM.
  *
  * API
- * ---
- *   import { WindowManager } from './window-manager.js';
+ *   Sol.WM.init(layerEl, { onChange(list), onFocus(handle|null) })
+ *   Sol.WM.open({ appId, title, icon, content, width, height, fill,
+ *                 onClose, canClose, onFocus, onMinimize, onRestore, onResize })
+ *     -> handle { id, appId, title, focused, minimized, maximized, el, bodyEl,
+ *                 close(force?) -> Promise<bool>, minimize(), restore(),
+ *                 maximizeToggle(), focus(), setTitle(t) }
+ *   Sol.WM.list()        -> handles, bottom-to-top z order
+ *   Sol.WM.get(appId)    -> topmost handle for appId, or null
+ *   Sol.WM.focused()     -> focused handle, or null (Lead owns the Esc stack)
+ *   Sol.WM.closeAll(force?) -> Promise<number closed>  (force skips canClose)
  *
- *   const wm = new WindowManager(desktopEl, {
- *     onFocus(win)        {},  // a window became the active window
- *     onClose(win)        {},  // a window was closed (already removed)
- *     onMinimize(win)     {},  // a window was minimized (hidden)
- *     onStateChange(list) {},  // any open/close/minimize/restore/focus/
- *                              // maximize/title change; list === wm.list()
- *   });
- *
- *   const win = wm.open({
- *     id,                 // string, required for singleton behaviour;
- *                         // auto-generated ("win-1", ...) when omitted
- *     title,              // string shown in the titlebar
- *     icon,               // emoji/text, or an SVG markup string ("<svg…>")
- *     contentEl,          // HTMLElement appended into win.bodyEl
- *                         // (a string is also accepted and set as HTML)
- *     width, height,      // px; defaults 640×440, clamped to the desktop
- *     x, y,               // px; default: cascade from the top-left
- *     resizable = true,   // false hides resize handles + maximize button
- *     singleton = true,   // true: re-opening the same id focuses/restores
- *                         // the existing window and returns it unchanged
- *                         // (new contentEl/title are ignored)
- *   });
- *
- *   win = { id, el, bodyEl, title, icon, minimized, maximized, focused,
- *           focus(), close(), minimize(), restore(), maximizeToggle(),
- *           setTitle(t), setIcon(icon) }
- *
- *   wm.list()      -> [{ id, title, icon, minimized, maximized, focused }]
- *                     in stacking order (last = topmost). For the taskbar.
- *   wm.get(id)     -> win | undefined
- *   wm.focus(id) / wm.close(id) / wm.minimize(id) / wm.restore(id)
- *   wm.destroy()   -> remove global listeners and all windows
- *
- * Behaviour
- * ---------
- * - Drag by titlebar (Pointer Events: mouse + touch + pen), kept inside
- *   the desktop (titlebar always reachable). Dragging a maximized window
- *   restores it and keeps it under the pointer.
- * - Drag to the top edge (<= 4px) shows a snap preview; releasing there
- *   maximizes the window.
- * - Resize from all 8 edges/corners (E, S, SE included) when resizable.
- * - Double-click titlebar toggles maximize. Minimize hides the window
- *   (taskbar restores it via win.restore() / wm.restore(id)).
- * - Clicking/tapping anywhere in a window focuses it (z-index stacking,
- *   most-recently-used order). Alt+Tab / Alt+Shift+Tab cycles windows.
- *   Esc deliberately does nothing.
- *
- * Required CSS classes (Design agent)
- * -----------------------------------
- * Structure created per window:
- *
- *   <section class="tos-win [tos-win--active|tos-win--inactive]
- *                         [tos-win--maximized] [tos-win--minimized]
- *                         [tos-win--resizable] [tos-win--dragging]
- *                         [tos-win--resizing] [tos-win--opening]"
- *            data-window-id="…">
- *     <header class="tos-titlebar">
- *       <span class="tos-win-icon">…emoji or <svg>…</span>
- *       <span class="tos-win-title">Title</span>
- *       <div class="tos-win-controls">
- *         <button class="tos-win-btn tos-win-btn--minimize"
- *                 aria-label="Minimize">−</button>
- *         <button class="tos-win-btn tos-win-btn--maximize"
- *                 aria-label="Maximize">▢</button>   (glyph becomes ❐
- *                                                      when maximized)
- *         <button class="tos-win-btn tos-win-btn--close"
- *                 aria-label="Close">✕</button>
- *       </div>
- *     </header>
- *     <div class="tos-win-body">…contentEl…</div>
- *     <div class="tos-resize-handle tos-resize-handle--n"></div>
- *     … --s --e --w --ne --nw --se --sw …
- *   </section>
- *   <div class="tos-snap-preview"></div>  (direct child of desktop,
- *                                          shown while snapping to top)
- *
- * CSS expectations:
- * - .tos-win          { position:absolute; display:flex; flex-direction:column;
- *                       overflow:hidden; }  (left/top/width/height/z-index inline)
- * - .tos-win[hidden]  { display:none; }    (minimized windows)
- * - .tos-win-body     { flex:1; min-height:0; overflow:auto; position:relative; }
- * - .tos-titlebar     { display:flex; align-items:center; touch-action:none;
- *                       user-select:none; cursor:grab; flex:none; }
- * - .tos-win--dragging .tos-titlebar { cursor:grabbing; }
- * - .tos-win-title    { flex:1; min-width:0; overflow:hidden;
- *                       text-overflow:ellipsis; white-space:nowrap; }
- * - .tos-win-icon svg { width:1em; height:1em; display:block; }
- * - .tos-win-controls { display:flex; flex:none; }
- * - .tos-resize-handle{ position:absolute; touch-action:none; z-index:5; }
- *     --n  { top:0;    left:8px;  right:8px;  height:6px; cursor:ns-resize; }
- *     --s  { bottom:0; left:8px;  right:8px;  height:6px; cursor:ns-resize; }
- *     --e  { right:0;  top:8px;   bottom:8px; width:6px;  cursor:ew-resize; }
- *     --w  { left:0;   top:8px;   bottom:8px; width:6px;  cursor:ew-resize; }
- *     --ne { top:0;    right:0;  width:14px; height:14px; cursor:nesw-resize; }
- *     --nw { top:0;    left:0;   width:14px; height:14px; cursor:nwse-resize; }
- *     --se { bottom:0; right:0;  width:14px; height:14px; cursor:nwse-resize; }
- *     --sw { bottom:0; left:0;   width:14px; height:14px; cursor:nesw-resize; }
- * - .tos-win--maximized .tos-resize-handle { display:none; }
- * - .tos-snap-preview { position:absolute; pointer-events:none; z-index:9998; }
- *                       (left/top/width/height set inline while visible;
- *                        `hidden` property toggles visibility)
- * - .tos-win--active / --inactive: focused vs unfocused chrome (titlebar
- *   colour, shadow, opacity, …). --opening is present for ~300ms after
- *   open for an entry animation. --dragging / --resizing while interacting.
- *
- * The desktop element should be position:relative (or otherwise the
- * containing block) with overflow:hidden; windows are positioned in px
- * relative to it.
+ * Notes
+ *   - content: Element / DocumentFragment / HTML string. icon: SVG string,
+ *     Element, or an icon name resolved through Sol.icon(name, size) if present.
+ *   - canClose() may return bool or Promise<bool>; false (or a throw) vetoes.
+ *   - onResize(w, h) reports the *body* size, once after open and on every
+ *     geometry change that alters it (resize, maximize, snap, sheet switch).
+ *   - Geometry is inline (left/top/width/height/z-index); all visual styling
+ *     belongs to Designer 1 via .win / .win-titlebar / .win-icon / .win-title /
+ *     .win-controls / .win-btn (+ .win-btn-min/-max/-close) / .win-body /
+ *     .win-resize (+ .win-resize-<dir>) / .win-snap-preview / .win-drag-shield.
+ *     State classes: .focused, .minimized, .maximized, .snapped-left/right,
+ *     .win-mobile, .win-fill, .win-dragging, .win-resizing (plus win- aliases).
+ *   - Work area: below the topbar (never above y=52) and above the dock when
+ *     #dock / #topbar are measurable; falls back to 52 / 0 when they are not.
+ *   - <=720px wide: windows become full-width sheets in the work area,
+ *     drag/resize/maximize are inert, resize handles are hidden. Crossing
+ *     back to desktop restores the pre-sheet rect.
  */
+(function (global) {
+  'use strict';
 
-const MIN_WIDTH = 240;
-const MIN_HEIGHT = 160;
-const DEFAULT_WIDTH = 640;
-const DEFAULT_HEIGHT = 440;
-const CASCADE_STEP = 28;
-const CASCADE_ORIGIN = 24;
-const SNAP_EDGE_PX = 4; // pointer within this many px of the top => snap
-const TITLEBAR_KEEP_PX = 48; // px of titlebar kept reachable horizontally
+  var TOPBAR_MIN = 52;
+  var MIN_W = 300;
+  var MIN_H = 220;
+  var MOBILE_MAX = 720;
+  var Z_START = 10;
+  var Z_CEIL = 480; /* stay under launcher 500 / topbar+dock 600 (PLAN §8) */
+  var SNAP_EDGE = 8; /* px from a screen edge that arms snap while dragging */
+  var DRAG_THRESHOLD = 3;
 
-let autoIdCounter = 0;
+  var layer = null;
+  var callbacks = {};
+  var wins = []; /* internal records, open order */
+  var focusedId = null;
+  var zTop = Z_START;
+  var idCounter = 0;
+  var cascadeCounter = 0;
+  var shield = null;
+  var snapPreview = null;
+  var listeningResize = false;
 
-function isSvgString(icon) {
-  return typeof icon === 'string' && icon.trimStart().startsWith('<');
-}
+  /* ------------------------------------------------ helpers */
 
-function clamp(value, min, max) {
-  return Math.min(Math.max(value, min), Math.max(min, max));
-}
-
-export class WindowManager {
-  /**
-   * @param {HTMLElement} desktopEl element windows live inside
-   * @param {{onFocus?:Function,onClose?:Function,onMinimize?:Function,
-   *          onStateChange?:Function}} [opts]
-   */
-  constructor(desktopEl, opts = {}) {
-    if (!desktopEl || typeof desktopEl.appendChild !== 'function') {
-      throw new TypeError('WindowManager: desktopEl must be an HTMLElement');
-    }
-    this.desktopEl = desktopEl;
-    this.onFocus = typeof opts.onFocus === 'function' ? opts.onFocus : null;
-    this.onClose = typeof opts.onClose === 'function' ? opts.onClose : null;
-    this.onMinimize =
-      typeof opts.onMinimize === 'function' ? opts.onMinimize : null;
-    this.onStateChange =
-      typeof opts.onStateChange === 'function' ? opts.onStateChange : null;
-
-    /** @type {Map<string, object>} id -> internal record */
-    this._records = new Map();
-    /** @type {string[]} ids in stacking order, last = topmost */
-    this._stack = [];
-    this._zCounter = 10;
-    this._cascadeCount = 0;
-    this._activeId = null;
-
-    this._snapPreview = document.createElement('div');
-    this._snapPreview.className = 'tos-snap-preview';
-    this._snapPreview.hidden = true;
-    this.desktopEl.appendChild(this._snapPreview);
-
-    this._onKeyDown = (event) => this._handleKeyDown(event);
-    document.addEventListener('keydown', this._onKeyDown);
-
-    // Keep windows reachable when the desktop itself shrinks.
-    this._resizeObserver = null;
-    if (typeof ResizeObserver === 'function') {
-      this._resizeObserver = new ResizeObserver(() => this._clampAll());
-      this._resizeObserver.observe(this.desktopEl);
-    }
+  function clamp(v, lo, hi) {
+    if (hi < lo) hi = lo;
+    return v < lo ? lo : (v > hi ? hi : v);
   }
 
-  // ------------------------------------------------------------------ API
+  function isMobile() {
+    return global.innerWidth <= MOBILE_MAX;
+  }
 
-  open(options = {}) {
-    const {
-      title = 'Untitled',
-      icon = '',
-      contentEl = null,
-      resizable = true,
-      singleton = true,
-    } = options;
-    const id = options.id != null ? String(options.id) : `win-${++autoIdCounter}`;
+  /* Work area rect: below topbar, above dock. Measured live so a floating
+     dock / taller topbar is respected; sane fallbacks when absent/hidden. */
+  function workArea() {
+    var vw = global.innerWidth || 1024;
+    var vh = global.innerHeight || 768;
+    var top = TOPBAR_MIN;
+    var dockReserve = 0;
+    try {
+      var doc = global.document;
+      var bar = doc && doc.getElementById('topbar');
+      if (bar) {
+        var br = bar.getBoundingClientRect();
+        if (br.height > 0 && br.top <= 4 && br.bottom > top && br.bottom < vh / 2) {
+          top = Math.round(br.bottom);
+        }
+      }
+      var dock = doc && doc.getElementById('dock');
+      if (dock) {
+        var dr = dock.getBoundingClientRect();
+        if (dr.height > 0 && dr.bottom >= vh - 2 && dr.top > vh / 2) {
+          dockReserve = Math.round(vh - dr.top);
+        }
+      }
+    } catch (e) { /* fallbacks stand */ }
+    var bottom = Math.max(top + 80, vh - dockReserve);
+    return { x: 0, y: top, w: vw, h: bottom - top, bottom: bottom, vw: vw, vh: vh };
+  }
 
-    if (singleton && this._records.has(id)) {
-      const existing = this._records.get(id).win;
-      existing.restore(); // un-minimize if needed, then focus
-      return existing;
-    }
-    // Non-singleton duplicate id: make the new one addressable separately.
-    const uniqueId = this._records.has(id) ? `${id}-${++autoIdCounter}` : id;
-
-    const { width: dw, height: dh } = this._desktopSize();
-    const width = clamp(
-      Math.round(options.width ?? DEFAULT_WIDTH),
-      Math.min(MIN_WIDTH, dw),
-      dw,
-    );
-    const height = clamp(
-      Math.round(options.height ?? DEFAULT_HEIGHT),
-      Math.min(MIN_HEIGHT, dh),
-      dh,
-    );
-
-    let x = options.x;
-    let y = options.y;
-    if (x == null || y == null) {
-      const cascade = this._cascadePosition(width, height);
-      x = x ?? cascade.x;
-      y = y ?? cascade.y;
-    }
-    const rect = this._clampRect({ x, y, width, height });
-
-    const record = {
-      id: uniqueId,
-      title: String(title),
-      icon,
-      resizable: Boolean(resizable),
-      minimized: false,
-      maximized: false,
-      rect, // current geometry (pre-maximize geometry kept in prevRect)
-      prevRect: null,
-      el: null,
-      bodyEl: null,
-      titleEl: null,
-      iconEl: null,
-      maximizeBtn: null,
-      win: null,
-      onCloseHook: typeof options.onClose === 'function' ? options.onClose : null,
+  function clampSize(w, h, wa) {
+    return {
+      w: clamp(Math.round(w) || 760, Math.min(MIN_W, wa.w), wa.w),
+      h: clamp(Math.round(h) || 520, Math.min(MIN_H, wa.h), wa.h)
     };
-
-    record.el = this._buildElement(record, contentEl);
-    this._applyRect(record);
-    this.desktopEl.appendChild(record.el);
-    this._records.set(uniqueId, record);
-    this._stack.push(uniqueId);
-
-    record.win = this._makeWin(record);
-
-    // Entry-animation hook; removed shortly after regardless of CSS.
-    record.el.classList.add('tos-win--opening');
-    setTimeout(() => record.el.classList.remove('tos-win--opening'), 320);
-
-    this._focusRecord(record, { silent: true });
-    this._emitState();
-    if (this.onFocus) this.onFocus(record.win);
-    return record.win;
   }
 
-  list() {
-    return this._stack
-      .map((id) => this._records.get(id))
-      .filter(Boolean)
-      .map((r) => ({
-        id: r.id,
-        title: r.title,
-        icon: r.icon,
-        minimized: r.minimized,
-        maximized: r.maximized,
-        focused: r.id === this._activeId && !r.minimized,
-      }));
+  function clampRect(r, wa) {
+    var s = clampSize(r.w, r.h, wa);
+    return {
+      w: s.w, h: s.h,
+      x: clamp(Math.round(r.x), 0, Math.max(0, wa.w - s.w)),
+      y: clamp(Math.round(r.y), wa.y, Math.max(wa.y, wa.bottom - s.h))
+    };
   }
 
-  get(id) {
-    const record = this._records.get(String(id));
-    return record ? record.win : undefined;
+  function maximizedRect(wa) {
+    return { x: 0, y: wa.y, w: wa.w, h: wa.h };
   }
 
-  focus(id) {
-    const win = this.get(id);
-    if (win) win.focus();
-    return win;
+  function snappedRect(side, wa) {
+    var half = Math.floor(wa.w / 2);
+    if (side === 'left') return { x: 0, y: wa.y, w: half, h: wa.h };
+    return { x: half, y: wa.y, w: wa.w - half, h: wa.h };
   }
 
-  close(id) {
-    const win = this.get(id);
-    if (win) win.close();
-    return win;
+  function safeCall(fn, a, b) {
+    if (typeof fn !== 'function') return undefined;
+    try { return fn(a, b); } catch (e) { return undefined; }
   }
 
-  minimize(id) {
-    const win = this.get(id);
-    if (win) win.minimize();
-    return win;
+  function raf(fn) {
+    if (typeof global.requestAnimationFrame === 'function') global.requestAnimationFrame(fn);
+    else setTimeout(fn, 0);
   }
 
-  restore(id) {
-    const win = this.get(id);
-    if (win) win.restore();
-    return win;
-  }
-
-  destroy() {
-    document.removeEventListener('keydown', this._onKeyDown);
-    if (this._resizeObserver) this._resizeObserver.disconnect();
-    for (const record of this._records.values()) record.el.remove();
-    this._records.clear();
-    this._stack = [];
-    this._activeId = null;
-    this._snapPreview.remove();
-  }
-
-  // ------------------------------------------------------------- building
-
-  _buildElement(record, contentEl) {
-    const el = document.createElement('section');
-    el.className = 'tos-win tos-win--inactive';
-    if (record.resizable) el.classList.add('tos-win--resizable');
-    el.dataset.windowId = record.id;
-    el.setAttribute('role', 'dialog');
-    el.setAttribute('aria-label', record.title);
-
-    const titlebar = document.createElement('header');
-    titlebar.className = 'tos-titlebar';
-
-    const iconEl = document.createElement('span');
-    iconEl.className = 'tos-win-icon';
-    iconEl.setAttribute('aria-hidden', 'true');
-    this._renderIcon(iconEl, record.icon);
-
-    const titleEl = document.createElement('span');
-    titleEl.className = 'tos-win-title';
-    titleEl.textContent = record.title;
-
-    const controls = document.createElement('div');
-    controls.className = 'tos-win-controls';
-
-    const minimizeBtn = this._makeButton(
-      'tos-win-btn--minimize',
-      'Minimize',
-      '−',
-      () => record.win.minimize(),
-    );
-    const maximizeBtn = this._makeButton(
-      'tos-win-btn--maximize',
-      'Maximize',
-      '▢',
-      () => record.win.maximizeToggle(),
-    );
-    const closeBtn = this._makeButton(
-      'tos-win-btn--close',
-      'Close',
-      '✕',
-      () => record.win.close(),
-    );
-    if (!record.resizable) maximizeBtn.hidden = true;
-    controls.append(minimizeBtn, maximizeBtn, closeBtn);
-
-    titlebar.append(iconEl, titleEl, controls);
-
-    const bodyEl = document.createElement('div');
-    bodyEl.className = 'tos-win-body';
-    if (contentEl != null) {
-      if (typeof contentEl === 'string') bodyEl.innerHTML = contentEl;
-      else bodyEl.appendChild(contentEl);
+  function iconMarkup(icon, size) {
+    if (!icon) return '';
+    if (typeof icon !== 'string') return null; /* Element: caller appends */
+    if (icon.charAt(0) === '<') return icon;
+    if (global.Sol && typeof global.Sol.icon === 'function') {
+      var svg = safeCall(global.Sol.icon, icon, size);
+      if (typeof svg === 'string' && svg.charAt(0) === '<') return svg;
     }
+    return icon.length <= 2 ? icon : ''; /* emoji/char ok, bare name w/o set: blank */
+  }
 
-    el.append(titlebar, bodyEl);
+  /* ------------------------------------------------ records */
 
-    if (record.resizable) {
-      for (const dir of ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw']) {
-        const handle = document.createElement('div');
-        handle.className = `tos-resize-handle tos-resize-handle--${dir}`;
-        handle.dataset.dir = dir;
-        handle.setAttribute('aria-hidden', 'true');
-        handle.addEventListener('pointerdown', (event) =>
-          this._startResize(event, record, dir),
-        );
-        el.appendChild(handle);
+  function byId(id) {
+    for (var i = 0; i < wins.length; i++) if (wins[i].id === id) return wins[i];
+    return null;
+  }
+
+  function topmostVisible(exceptId) {
+    var best = null;
+    for (var i = 0; i < wins.length; i++) {
+      var w = wins[i];
+      if (w.minimized || w.id === exceptId) continue;
+      if (!best || w.z > best.z) best = w;
+    }
+    return best;
+  }
+
+  function effectiveRect(win) {
+    if (isMobile()) return maximizedRect(workArea());
+    return win.rect;
+  }
+
+  function applyGeometry(win) {
+    var r = effectiveRect(win);
+    var el = win.el;
+    el.style.left = r.x + 'px';
+    el.style.top = r.y + 'px';
+    el.style.width = r.w + 'px';
+    el.style.height = r.h + 'px';
+    el.style.display = win.minimized ? 'none' : '';
+    var mobile = isMobile();
+    el.classList.toggle('win-mobile', mobile);
+    el.classList.toggle('win-sheet', mobile);
+    for (var i = 0; i < win.handles.length; i++) {
+      win.handles[i].style.display = mobile ? 'none' : '';
+    }
+  }
+
+  function reportResize(win) {
+    if (!win.opts.onResize || win.minimized) return;
+    var w = win.bodyEl.clientWidth;
+    var h = win.bodyEl.clientHeight;
+    if (!w && !h) { var r = effectiveRect(win); w = r.w; h = r.h; }
+    if (w === win.lastBodyW && h === win.lastBodyH) return;
+    win.lastBodyW = w; win.lastBodyH = h;
+    safeCall(win.opts.onResize, w, h);
+  }
+
+  function notifyChange() {
+    safeCall(callbacks.onChange, list());
+  }
+
+  function normalizeZ() {
+    var sorted = wins.slice().sort(function (a, b) { return a.z - b.z; });
+    for (var i = 0; i < sorted.length; i++) {
+      sorted[i].z = Z_START + i;
+      sorted[i].el.style.zIndex = String(sorted[i].z);
+    }
+    zTop = Z_START + sorted.length;
+  }
+
+  /* Internal focus. opts.restore un-minimizes; opts.dom moves DOM focus to
+     the window section when focus currently lives outside it. */
+  function setFocus(win, opts) {
+    opts = opts || {};
+    if (win && win.minimized) {
+      if (!opts.restore) return;
+      win.minimized = false;
+      win.el.classList.remove('minimized');
+      win.el.classList.remove('win-minimized');
+      applyGeometry(win);
+      safeCall(win.opts.onRestore);
+    }
+    var changed = (win ? win.id : null) !== focusedId;
+    focusedId = win ? win.id : null;
+    for (var i = 0; i < wins.length; i++) {
+      var on = !!win && wins[i].id === win.id;
+      wins[i].el.classList.toggle('focused', on);
+      wins[i].el.classList.toggle('win-focused', on);
+    }
+    if (win) {
+      if (zTop >= Z_CEIL) normalizeZ();
+      win.z = ++zTop;
+      win.el.style.zIndex = String(win.z);
+      if (opts.dom) {
+        var ae = global.document && global.document.activeElement;
+        if (!ae || !win.el.contains(ae)) {
+          try { win.el.focus({ preventScroll: true }); } catch (e) { /* older engines */ }
+        }
       }
     }
-
-    record.bodyEl = bodyEl;
-    record.titleEl = titleEl;
-    record.iconEl = iconEl;
-    record.maximizeBtn = maximizeBtn;
-
-    // Focus on any press inside the window (capture so app content that
-    // stops propagation still focuses the window).
-    el.addEventListener(
-      'pointerdown',
-      () => this._focusRecord(record),
-      { capture: true },
-    );
-    titlebar.addEventListener('pointerdown', (event) =>
-      this._startDrag(event, record),
-    );
-    titlebar.addEventListener('dblclick', (event) => {
-      if (event.target.closest('.tos-win-btn')) return;
-      if (record.resizable) record.win.maximizeToggle();
-    });
-
-    return el;
-  }
-
-  _makeButton(modifierClass, label, glyph, onClick) {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = `tos-win-btn ${modifierClass}`;
-    btn.setAttribute('aria-label', label);
-    btn.title = label;
-    btn.textContent = glyph;
-    // Pressing a control must not start a titlebar drag.
-    btn.addEventListener('pointerdown', (event) => event.stopPropagation());
-    btn.addEventListener('click', (event) => {
-      event.stopPropagation();
-      onClick();
-    });
-    return btn;
-  }
-
-  _renderIcon(iconEl, icon) {
-    if (isSvgString(icon)) iconEl.innerHTML = icon;
-    else iconEl.textContent = icon == null ? '' : String(icon);
-    iconEl.hidden = !icon;
-  }
-
-  _makeWin(record) {
-    const wm = this;
-    const win = {
-      id: record.id,
-      el: record.el,
-      bodyEl: record.bodyEl,
-      get title() {
-        return record.title;
-      },
-      get icon() {
-        return record.icon;
-      },
-      get minimized() {
-        return record.minimized;
-      },
-      get maximized() {
-        return record.maximized;
-      },
-      get focused() {
-        return wm._activeId === record.id && !record.minimized;
-      },
-      focus() {
-        wm._focusRecord(record);
-      },
-      close() {
-        wm._closeRecord(record);
-      },
-      minimize() {
-        wm._minimizeRecord(record);
-      },
-      restore() {
-        wm._restoreRecord(record);
-      },
-      maximizeToggle() {
-        wm._maximizeToggleRecord(record);
-      },
-      setTitle(t) {
-        record.title = String(t);
-        record.titleEl.textContent = record.title;
-        record.el.setAttribute('aria-label', record.title);
-        wm._emitState();
-      },
-      setIcon(icon) {
-        record.icon = icon;
-        wm._renderIcon(record.iconEl, icon);
-        wm._emitState();
-      },
-    };
-    return win;
-  }
-
-  // ------------------------------------------------------------ lifecycle
-
-  _focusRecord(record, { silent = false } = {}) {
-    if (!this._records.has(record.id) || record.minimized) return;
-    const alreadyActive = this._activeId === record.id;
-    this._activeId = record.id;
-
-    // Move to top of stack + fresh z-index.
-    this._stack = this._stack.filter((id) => id !== record.id);
-    this._stack.push(record.id);
-    record.el.style.zIndex = String(++this._zCounter);
-
-    for (const r of this._records.values()) {
-      const active = r.id === record.id;
-      r.el.classList.toggle('tos-win--active', active);
-      r.el.classList.toggle('tos-win--inactive', !active);
+    if (changed || opts.force) {
+      safeCall(callbacks.onFocus, win ? win.handle : null);
+      if (win) safeCall(win.opts.onFocus);
     }
+    if (!opts.silent) notifyChange();
+  }
 
-    if (!alreadyActive && !silent) {
-      if (this.onFocus) this.onFocus(record.win);
-      this._emitState();
+  function setMode(win, mode, rect, prevRect) {
+    win.mode = mode;
+    win.rect = rect;
+    if (prevRect !== undefined) win.prevRect = prevRect;
+    win.el.classList.toggle('maximized', mode === 'maximized');
+    win.el.classList.toggle('win-maximized', mode === 'maximized');
+    win.el.classList.toggle('snapped-left', mode === 'snapped-left');
+    win.el.classList.toggle('snapped-right', mode === 'snapped-right');
+    var label = (mode === 'maximized' ? 'Restore ' : 'Maximize ') + win.title;
+    win.maxBtn.setAttribute('aria-label', label);
+    win.maxBtn.title = mode === 'maximized' ? 'Restore' : 'Maximize';
+    applyGeometry(win);
+    reportResize(win);
+  }
+
+  /* ------------------------------------------------ shield / snap preview */
+
+  function ensureChrome() {
+    if (!layer) return;
+    var doc = global.document;
+    if (!shield) {
+      shield = doc.createElement('div');
+      shield.className = 'win-drag-shield';
+      shield.setAttribute('aria-hidden', 'true');
+      shield.style.cssText = 'position:fixed;inset:0;z-index:490;display:none;';
+      layer.appendChild(shield);
+    } else if (shield.parentNode !== layer) {
+      layer.appendChild(shield);
+    }
+    if (!snapPreview) {
+      snapPreview = doc.createElement('div');
+      snapPreview.className = 'win-snap-preview';
+      snapPreview.setAttribute('aria-hidden', 'true');
+      snapPreview.style.cssText =
+        'position:absolute;z-index:489;display:none;pointer-events:none;' +
+        'box-sizing:border-box;border-radius:16px;' +
+        'border:2px solid var(--accent,#6ab4ff);' +
+        'background:rgba(106,180,255,.16);';
+      layer.appendChild(snapPreview);
+    } else if (snapPreview.parentNode !== layer) {
+      layer.appendChild(snapPreview);
     }
   }
 
-  _closeRecord(record, force = false) {
-    if (!this._records.has(record.id)) return;
-    // Per-window onClose hook (Leader integration fix): may veto by returning false
-    // (e.g. Editor unsaved changes). Cleanup hooks run here too.
-    if (!force && record.onCloseHook) {
-      let verdict;
-      try { verdict = record.onCloseHook(record.win); } catch (e) { console.error('[TidalOS] onClose hook failed', e); }
-      if (verdict === false) return;
+  function showShield(cursor) {
+    ensureChrome();
+    if (!shield) return;
+    shield.style.cursor = cursor || 'grabbing';
+    shield.style.display = 'block';
+    if (global.document && global.document.body) {
+      global.document.body.style.userSelect = 'none';
+      global.document.body.style.webkitUserSelect = 'none';
     }
-    const wasActive = this._activeId === record.id;
-    this._records.delete(record.id);
-    this._stack = this._stack.filter((id) => id !== record.id);
-    record.el.remove();
-    if (wasActive) {
-      this._activeId = null;
-      this._focusTopmost();
-    }
-    if (this.onClose) this.onClose(record.win);
-    this._emitState();
   }
 
-  _minimizeRecord(record) {
-    if (!this._records.has(record.id) || record.minimized) return;
-    record.minimized = true;
-    record.el.hidden = true;
-    record.el.classList.add('tos-win--minimized');
-    record.el.classList.remove('tos-win--active');
-    record.el.classList.add('tos-win--inactive');
-    if (this._activeId === record.id) {
-      this._activeId = null;
-      this._focusTopmost();
+  function hideShield() {
+    if (shield) shield.style.display = 'none';
+    hideSnapPreview();
+    if (global.document && global.document.body) {
+      global.document.body.style.userSelect = '';
+      global.document.body.style.webkitUserSelect = '';
     }
-    if (this.onMinimize) this.onMinimize(record.win);
-    this._emitState();
   }
 
-  _restoreRecord(record) {
-    if (!this._records.has(record.id)) return;
-    if (record.minimized) {
-      record.minimized = false;
-      record.el.hidden = false;
-      record.el.classList.remove('tos-win--minimized');
-      if (record.maximized) {
-        this._applyMaximizedRect(record);
-      } else {
-        record.rect = this._clampRect(record.rect);
-        this._applyRect(record);
+  function showSnapPreview(rect) {
+    ensureChrome();
+    if (!snapPreview) return;
+    snapPreview.style.left = rect.x + 'px';
+    snapPreview.style.top = rect.y + 'px';
+    snapPreview.style.width = rect.w + 'px';
+    snapPreview.style.height = rect.h + 'px';
+    snapPreview.style.display = 'block';
+  }
+
+  function hideSnapPreview() {
+    if (snapPreview) snapPreview.style.display = 'none';
+  }
+
+  /* ------------------------------------------------ gestures */
+
+  function snapTargetAt(px, py, wa) {
+    if (py <= wa.y + SNAP_EDGE) return 'maximized';
+    if (px <= SNAP_EDGE) return 'snapped-left';
+    if (px >= wa.vw - SNAP_EDGE) return 'snapped-right';
+    return null;
+  }
+
+  function startDrag(win, e) {
+    var startX = e.clientX, startY = e.clientY;
+    var startRect = { x: win.rect.x, y: win.rect.y, w: win.rect.w, h: win.rect.h };
+    var startMode = win.mode;
+    var startPrev = win.prevRect;
+    var grabDX = startX - win.rect.x;
+    var grabDY = startY - win.rect.y;
+    var active = false;
+    var snap = null;
+    var pointerId = e.pointerId;
+
+    function onMove(ev) {
+      if (ev.pointerId !== pointerId) return;
+      var dx = ev.clientX - startX;
+      var dy = ev.clientY - startY;
+      if (!active) {
+        if (Math.abs(dx) < DRAG_THRESHOLD && Math.abs(dy) < DRAG_THRESHOLD) return;
+        active = true;
+        win.el.classList.add('win-dragging');
+        win.el.style.transition = 'none';
+        showShield('grabbing');
+        if (win.mode !== 'normal') {
+          /* Dragging a maximized/snapped window restores its floating size,
+             anchored proportionally under the pointer. */
+          var wa0 = workArea();
+          var base = win.prevRect || clampRect(
+            { x: 0, y: wa0.y, w: win.opts.width || 760, h: win.opts.height || 520 }, wa0);
+          var ratioX = clamp(grabDX / Math.max(1, startRect.w), 0.05, 0.95);
+          var restored = clampRect({
+            w: base.w, h: base.h,
+            x: Math.round(ev.clientX - base.w * ratioX),
+            y: Math.round(ev.clientY - clamp(grabDY, 8, 40))
+          }, wa0);
+          grabDX = ev.clientX - restored.x;
+          grabDY = ev.clientY - restored.y;
+          setMode(win, 'normal', restored, null);
+        }
       }
+      var wa = workArea();
+      var r = clampRect({
+        x: ev.clientX - grabDX, y: ev.clientY - grabDY,
+        w: win.rect.w, h: win.rect.h
+      }, wa);
+      win.rect = r;
+      applyGeometry(win);
+      snap = snapTargetAt(ev.clientX, ev.clientY, wa);
+      if (snap === 'maximized') showSnapPreview(maximizedRect(wa));
+      else if (snap) showSnapPreview(snappedRect(snap === 'snapped-left' ? 'left' : 'right', wa));
+      else hideSnapPreview();
     }
-    this._focusRecord(record);
-    this._emitState();
-  }
 
-  _maximizeToggleRecord(record) {
-    if (!this._records.has(record.id) || !record.resizable) return;
-    if (record.minimized) this._restoreRecord(record);
-
-    if (record.maximized) {
-      record.maximized = false;
-      record.el.classList.remove('tos-win--maximized');
-      record.rect = this._clampRect(record.prevRect ?? record.rect);
-      record.prevRect = null;
-      this._applyRect(record);
-    } else {
-      record.prevRect = { ...record.rect };
-      record.maximized = true;
-      record.el.classList.add('tos-win--maximized');
-      this._applyMaximizedRect(record);
-    }
-    this._updateMaximizeButton(record);
-    this._focusRecord(record);
-    this._emitState();
-  }
-
-  _updateMaximizeButton(record) {
-    const label = record.maximized ? 'Restore' : 'Maximize';
-    record.maximizeBtn.textContent = record.maximized ? '❐' : '▢';
-    record.maximizeBtn.setAttribute('aria-label', label);
-    record.maximizeBtn.title = label;
-  }
-
-  _focusTopmost() {
-    for (let i = this._stack.length - 1; i >= 0; i--) {
-      const record = this._records.get(this._stack[i]);
-      if (record && !record.minimized) {
-        this._focusRecord(record);
+    function finish(ev, cancelled) {
+      if (ev && ev.pointerId !== undefined && ev.pointerId !== pointerId) return;
+      global.removeEventListener('pointermove', onMove);
+      global.removeEventListener('pointerup', onUp);
+      global.removeEventListener('pointercancel', onCancel);
+      win.el.classList.remove('win-dragging');
+      win.el.style.transition = '';
+      hideShield();
+      if (!active) return;
+      if (cancelled) {
+        setMode(win, startMode, startRect, startPrev);
         return;
       }
-    }
-  }
-
-  _emitState() {
-    if (this.onStateChange) this.onStateChange(this.list());
-  }
-
-  // -------------------------------------------------------------- geometry
-
-  _desktopSize() {
-    return {
-      width: this.desktopEl.clientWidth || window.innerWidth,
-      height: this.desktopEl.clientHeight || window.innerHeight,
-    };
-  }
-
-  _cascadePosition(width, height) {
-    const { width: dw, height: dh } = this._desktopSize();
-    const maxSteps = Math.max(
-      1,
-      Math.floor(
-        Math.min(dw - width - CASCADE_ORIGIN, dh - height - CASCADE_ORIGIN) /
-          CASCADE_STEP,
-      ) + 1,
-    );
-    const step = this._cascadeCount % maxSteps;
-    this._cascadeCount += 1;
-    return {
-      x: CASCADE_ORIGIN + step * CASCADE_STEP,
-      y: CASCADE_ORIGIN + step * CASCADE_STEP,
-    };
-  }
-
-  /** Keep the window inside the desktop; titlebar always reachable. */
-  _clampRect(rect) {
-    const { width: dw, height: dh } = this._desktopSize();
-    const width = clamp(Math.round(rect.width), Math.min(MIN_WIDTH, dw), dw);
-    const height = clamp(Math.round(rect.height), Math.min(MIN_HEIGHT, dh), dh);
-    return {
-      width,
-      height,
-      x: clamp(
-        Math.round(rect.x),
-        -(width - TITLEBAR_KEEP_PX),
-        Math.max(0, dw - TITLEBAR_KEEP_PX),
-      ),
-      y: clamp(Math.round(rect.y), 0, Math.max(0, dh - TITLEBAR_KEEP_PX)),
-    };
-  }
-
-  _applyRect(record) {
-    const { x, y, width, height } = record.rect;
-    record.el.style.left = `${x}px`;
-    record.el.style.top = `${y}px`;
-    record.el.style.width = `${width}px`;
-    record.el.style.height = `${height}px`;
-  }
-
-  _applyMaximizedRect(record) {
-    const { width, height } = this._desktopSize();
-    record.el.style.left = '0px';
-    record.el.style.top = '0px';
-    record.el.style.width = `${width}px`;
-    record.el.style.height = `${height}px`;
-  }
-
-  _clampAll() {
-    for (const record of this._records.values()) {
-      if (record.maximized) this._applyMaximizedRect(record);
-      else {
-        record.rect = this._clampRect(record.rect);
-        this._applyRect(record);
+      if (snap) {
+        var wa = workArea();
+        /* Restore returns to where the window was before this drag. */
+        var prev = startMode === 'normal' ? startRect : startPrev;
+        if (snap === 'maximized') setMode(win, 'maximized', maximizedRect(wa), prev);
+        else setMode(win, snap, snappedRect(snap === 'snapped-left' ? 'left' : 'right', wa), prev);
       }
+      notifyChange();
     }
+    function onUp(ev) { finish(ev, false); }
+    function onCancel(ev) { finish(ev, true); }
+
+    global.addEventListener('pointermove', onMove);
+    global.addEventListener('pointerup', onUp);
+    global.addEventListener('pointercancel', onCancel);
   }
 
-  // ----------------------------------------------------------------- drag
+  var RESIZE_DIRS = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'];
+  var RESIZE_CURSORS = {
+    n: 'ns-resize', s: 'ns-resize', e: 'ew-resize', w: 'ew-resize',
+    ne: 'nesw-resize', sw: 'nesw-resize', nw: 'nwse-resize', se: 'nwse-resize'
+  };
 
-  _startDrag(event, record) {
-    if (event.button != null && event.button !== 0) return; // primary only
-    if (event.target.closest('.tos-win-btn')) return;
-    event.preventDefault();
+  function handleStyle(dir) {
+    var edge = 8, corner = 18, out = 0; /* inside: .win may clip (radius) */
+    var s = 'position:absolute;z-index:5;touch-action:none;cursor:' + RESIZE_CURSORS[dir] + ';';
+    if (dir === 'n') s += 'top:' + out + 'px;left:' + corner + 'px;right:' + corner + 'px;height:' + edge + 'px;';
+    else if (dir === 's') s += 'bottom:' + out + 'px;left:' + corner + 'px;right:' + corner + 'px;height:' + edge + 'px;';
+    else if (dir === 'e') s += 'right:' + out + 'px;top:' + corner + 'px;bottom:' + corner + 'px;width:' + edge + 'px;';
+    else if (dir === 'w') s += 'left:' + out + 'px;top:' + corner + 'px;bottom:' + corner + 'px;width:' + edge + 'px;';
+    else {
+      s += 'width:' + corner + 'px;height:' + corner + 'px;';
+      s += (dir.indexOf('n') >= 0 ? 'top:' + out + 'px;' : 'bottom:' + out + 'px;');
+      s += (dir.indexOf('w') >= 0 ? 'left:' + out + 'px;' : 'right:' + out + 'px;');
+    }
+    return s;
+  }
 
-    const titlebar = event.currentTarget;
-    const startX = event.clientX;
-    const startY = event.clientY;
-    let origin = { ...record.rect };
-    let restoredFromMax = false;
-    let snapping = false;
-    let moved = false;
+  function startResize(win, dir, e) {
+    var startX = e.clientX, startY = e.clientY;
+    var start = { x: win.rect.x, y: win.rect.y, w: win.rect.w, h: win.rect.h };
+    var pointerId = e.pointerId;
+    win.el.classList.add('win-resizing');
+    win.el.style.transition = 'none';
+    showShield(RESIZE_CURSORS[dir]);
 
-    const onMove = (moveEvent) => {
-      const dx = moveEvent.clientX - startX;
-      const dy = moveEvent.clientY - startY;
-      if (!moved && Math.hypot(dx, dy) < 3) return; // click, not a drag
-      moved = true;
+    function onMove(ev) {
+      if (ev.pointerId !== pointerId) return;
+      var dx = ev.clientX - startX;
+      var dy = ev.clientY - startY;
+      var wa = workArea();
+      var r = { x: start.x, y: start.y, w: start.w, h: start.h };
+      if (dir.indexOf('e') >= 0) r.w = start.w + dx;
+      if (dir.indexOf('s') >= 0) r.h = start.h + dy;
+      if (dir.indexOf('w') >= 0) { r.x = start.x + dx; r.w = start.w - dx; }
+      if (dir.indexOf('n') >= 0) { r.y = start.y + dy; r.h = start.h - dy; }
+      /* Clamp against min size first (keeping the anchored edge fixed),
+         then against the work area. */
+      var minW = Math.min(MIN_W, wa.w), minH = Math.min(MIN_H, wa.h);
+      if (r.w < minW) { if (dir.indexOf('w') >= 0) r.x -= (minW - r.w); r.w = minW; }
+      if (r.h < minH) { if (dir.indexOf('n') >= 0) r.y -= (minH - r.h); r.h = minH; }
+      if (r.x < 0) { r.w += r.x; r.x = 0; }
+      if (r.y < wa.y) { r.h += r.y - wa.y; r.y = wa.y; }
+      if (r.x + r.w > wa.w) r.w = wa.w - r.x;
+      if (r.y + r.h > wa.bottom) r.h = wa.bottom - r.y;
+      r.w = Math.max(Math.min(minW, r.w), Math.round(r.w));
+      r.h = Math.max(Math.min(minH, r.h), Math.round(r.h));
+      r.x = Math.round(r.x); r.y = Math.round(r.y);
+      if (win.mode !== 'normal') setMode(win, 'normal', r, null);
+      else { win.rect = r; applyGeometry(win); reportResize(win); }
+    }
+    function finish(ev) {
+      if (ev && ev.pointerId !== undefined && ev.pointerId !== pointerId) return;
+      global.removeEventListener('pointermove', onMove);
+      global.removeEventListener('pointerup', finish);
+      global.removeEventListener('pointercancel', finish);
+      win.el.classList.remove('win-resizing');
+      win.el.style.transition = '';
+      hideShield();
+      reportResize(win);
+      notifyChange();
+    }
+    global.addEventListener('pointermove', onMove);
+    global.addEventListener('pointerup', finish);
+    global.addEventListener('pointercancel', finish);
+  }
 
-      // Dragging a maximized window restores it under the pointer.
-      if (record.maximized && !restoredFromMax) {
-        restoredFromMax = true;
-        const { width: dw } = this._desktopSize();
-        const ratio = dw > 0 ? moveEvent.clientX / dw : 0.5;
-        record.maximized = false;
-        record.el.classList.remove('tos-win--maximized');
-        record.rect = this._clampRect(record.prevRect ?? record.rect);
-        record.prevRect = null;
-        record.rect.x = Math.round(moveEvent.clientX - record.rect.width * ratio);
-        record.rect.y = 0;
-        origin = { ...record.rect };
-        this._updateMaximizeButton(record);
-        this._applyRect(record);
-        this._emitState();
-      }
-      if (record.maximized) return;
+  /* ------------------------------------------------ window actions */
 
-      record.el.classList.add('tos-win--dragging');
-      record.rect = this._clampRect({
-        ...origin,
-        x: origin.x + dx,
-        y: origin.y + dy,
+  function minimize(win) {
+    if (win.minimized) return;
+    var wasFocused = focusedId === win.id;
+    win.minimized = true;
+    win.el.classList.add('minimized');
+    win.el.classList.add('win-minimized');
+    applyGeometry(win);
+    safeCall(win.opts.onMinimize);
+    if (wasFocused) setFocus(topmostVisible(win.id), { silent: true });
+    notifyChange();
+  }
+
+  function restore(win) {
+    if (!win.minimized) { setFocus(win, { dom: true }); return; }
+    setFocus(win, { restore: true, dom: true, silent: true });
+    applyGeometry(win);
+    reportResize(win);
+    notifyChange();
+  }
+
+  function maximizeToggle(win) {
+    if (isMobile()) return; /* sheet already fills the work area */
+    if (win.minimized) restore(win);
+    var wa = workArea();
+    if (win.mode === 'maximized') {
+      var back = win.prevRect ? clampRect(win.prevRect, wa)
+        : cascadeRect(win.opts.width, win.opts.height, wa);
+      setMode(win, 'normal', back, null);
+    } else {
+      var prev = win.mode === 'normal' ? win.rect : win.prevRect;
+      setMode(win, 'maximized', maximizedRect(wa), prev);
+    }
+    setFocus(win, { silent: true });
+    notifyChange();
+  }
+
+  function close(win, force) {
+    if (win.closing) return Promise.resolve(false);
+    win.closing = true;
+    var ask = (!force && typeof win.opts.canClose === 'function')
+      ? Promise.resolve().then(function () { return win.opts.canClose(); })
+      : Promise.resolve(true);
+    return ask.then(function (ok) { return ok !== false; }, function () { return false; })
+      .then(function (allowed) {
+        win.closing = false;
+        if (!allowed) { setFocus(win, { restore: true, dom: true }); return false; }
+        var idx = wins.indexOf(win);
+        if (idx >= 0) wins.splice(idx, 1);
+        var wasFocused = focusedId === win.id;
+        if (win.el.parentNode) win.el.parentNode.removeChild(win.el);
+        if (!wins.length) cascadeCounter = 0;
+        safeCall(win.opts.onClose);
+        if (wasFocused) setFocus(topmostVisible(null), { silent: true });
+        notifyChange();
+        return true;
       });
-      this._applyRect(record);
+  }
 
-      // Snap-to-top preview.
-      const desktopRect = this.desktopEl.getBoundingClientRect();
-      snapping =
-        record.resizable &&
-        moveEvent.clientY - desktopRect.top <= SNAP_EDGE_PX;
-      this._showSnapPreview(snapping);
+  function cascadeRect(width, height, wa) {
+    var s = clampSize(width, height, wa);
+    var availX = Math.max(0, wa.w - s.w);
+    var availY = Math.max(0, wa.bottom - s.h - wa.y);
+    /* Start near center (nudged up-left so the cascade walks down-right
+       through center), always fully inside the work area. */
+    var x0 = clamp(Math.round(availX / 2) - 60, 0, availX);
+    var y0 = clamp(Math.round(availY / 2) - 60, 0, availY);
+    var maxSteps = Math.floor(Math.min(availX - x0, availY - y0) / 30);
+    var step = maxSteps > 0 ? (cascadeCounter % (maxSteps + 1)) : 0;
+    cascadeCounter++;
+    return {
+      x: clamp(x0 + step * 30, 0, availX),
+      y: wa.y + clamp(y0 + step * 30, 0, availY),
+      w: s.w, h: s.h
     };
+  }
 
-    const onUp = () => {
-      titlebar.removeEventListener('pointermove', onMove);
-      titlebar.removeEventListener('pointerup', onUp);
-      titlebar.removeEventListener('pointercancel', onUp);
-      record.el.classList.remove('tos-win--dragging');
-      this._showSnapPreview(false);
-      if (snapping && moved && !record.maximized) {
-        record.prevRect = { ...record.rect };
-        record.maximized = true;
-        record.el.classList.add('tos-win--maximized');
-        this._applyMaximizedRect(record);
-        this._updateMaximizeButton(record);
-        this._emitState();
-      }
-    };
+  /* ------------------------------------------------ public API */
 
-    try {
-      titlebar.setPointerCapture(event.pointerId);
-    } catch {
-      /* capture is best-effort; listeners still work without it */
+  function init(layerEl, cbs) {
+    layer = layerEl || layer;
+    callbacks = cbs || {};
+    ensureChrome();
+    for (var i = 0; i < wins.length; i++) {
+      if (layer && wins[i].el.parentNode !== layer) layer.appendChild(wins[i].el);
+      applyGeometry(wins[i]);
     }
-    titlebar.addEventListener('pointermove', onMove);
-    titlebar.addEventListener('pointerup', onUp);
-    titlebar.addEventListener('pointercancel', onUp);
-  }
-
-  _showSnapPreview(show) {
-    if (!show) {
-      this._snapPreview.hidden = true;
-      return;
+    if (!listeningResize && typeof global.addEventListener === 'function') {
+      listeningResize = true;
+      var pending = false;
+      global.addEventListener('resize', function () {
+        if (pending) return;
+        pending = true;
+        raf(function () {
+          pending = false;
+          var wa = workArea();
+          for (var j = 0; j < wins.length; j++) {
+            var w = wins[j];
+            if (w.mode === 'maximized') w.rect = maximizedRect(wa);
+            else if (w.mode === 'snapped-left') w.rect = snappedRect('left', wa);
+            else if (w.mode === 'snapped-right') w.rect = snappedRect('right', wa);
+            else w.rect = clampRect(w.rect, wa);
+            if (w.prevRect) w.prevRect = clampRect(w.prevRect, wa);
+            applyGeometry(w);
+            reportResize(w);
+          }
+        });
+      });
+      global.addEventListener('blur', hideShield);
     }
-    const { width, height } = this._desktopSize();
-    const style = this._snapPreview.style;
-    style.left = '0px';
-    style.top = '0px';
-    style.width = `${width}px`;
-    style.height = `${height}px`;
-    style.zIndex = '9998';
-    this._snapPreview.hidden = false;
   }
 
-  // --------------------------------------------------------------- resize
+  function makeButton(cls, glyph, iconName, label) {
+    var b = global.document.createElement('button');
+    b.type = 'button';
+    b.className = 'win-btn ' + cls;
+    b.setAttribute('aria-label', label);
+    b.title = label.split(' ')[0];
+    var markup = iconMarkup(iconName, 14);
+    if (markup) b.innerHTML = markup;
+    else b.textContent = glyph;
+    return b;
+  }
 
-  _startResize(event, record, dir) {
-    if (event.button != null && event.button !== 0) return;
-    if (record.maximized || record.minimized) return;
-    event.preventDefault();
-    event.stopPropagation();
-    this._focusRecord(record);
-
-    const handle = event.currentTarget;
-    const startX = event.clientX;
-    const startY = event.clientY;
-    const origin = { ...record.rect };
-    const { width: dw, height: dh } = this._desktopSize();
-    record.el.classList.add('tos-win--resizing');
-
-    const onMove = (moveEvent) => {
-      const dx = moveEvent.clientX - startX;
-      const dy = moveEvent.clientY - startY;
-      let { x, y, width, height } = origin;
-
-      if (dir.includes('e')) width = origin.width + dx;
-      if (dir.includes('s')) height = origin.height + dy;
-      if (dir.includes('w')) {
-        width = origin.width - dx;
-        x = origin.x + dx;
-      }
-      if (dir.includes('n')) {
-        height = origin.height - dy;
-        y = origin.y + dy;
-      }
-
-      // Minimum size, anchoring the opposite edge for w/n drags.
-      if (width < MIN_WIDTH) {
-        if (dir.includes('w')) x -= MIN_WIDTH - width;
-        width = MIN_WIDTH;
-      }
-      if (height < MIN_HEIGHT) {
-        if (dir.includes('n')) y -= MIN_HEIGHT - height;
-        height = MIN_HEIGHT;
-      }
-      // Stay inside the desktop.
-      x = clamp(x, 0, dw - MIN_WIDTH);
-      y = clamp(y, 0, dh - MIN_HEIGHT);
-      width = Math.min(width, dw - x);
-      height = Math.min(height, dh - y);
-
-      record.rect = {
-        x: Math.round(x),
-        y: Math.round(y),
-        width: Math.round(width),
-        height: Math.round(height),
-      };
-      this._applyRect(record);
-    };
-
-    const onUp = () => {
-      handle.removeEventListener('pointermove', onMove);
-      handle.removeEventListener('pointerup', onUp);
-      handle.removeEventListener('pointercancel', onUp);
-      record.el.classList.remove('tos-win--resizing');
-    };
-
-    try {
-      handle.setPointerCapture(event.pointerId);
-    } catch {
-      /* best-effort */
+  function open(opts) {
+    opts = opts || {};
+    if (!layer) {
+      var fallback = global.document.getElementById('window-layer') || global.document.body;
+      init(fallback, callbacks);
     }
-    handle.addEventListener('pointermove', onMove);
-    handle.addEventListener('pointerup', onUp);
-    handle.addEventListener('pointercancel', onUp);
+    ensureChrome();
+    var doc = global.document;
+    var title = opts.title != null ? String(opts.title) : 'Window';
+
+    var el = doc.createElement('section');
+    el.className = 'win' + (opts.fill ? ' win-fill' : '');
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-modal', 'false');
+    el.setAttribute('aria-label', title);
+    el.tabIndex = -1;
+    if (opts.appId) el.setAttribute('data-app', String(opts.appId));
+    el.style.position = 'absolute';
+    el.style.boxSizing = 'border-box';
+    el.style.pointerEvents = 'auto';
+
+    var titlebar = doc.createElement('header');
+    titlebar.className = 'win-titlebar';
+    titlebar.style.touchAction = 'none';
+    titlebar.style.userSelect = 'none';
+    titlebar.style.webkitUserSelect = 'none';
+
+    var iconEl = doc.createElement('span');
+    iconEl.className = 'win-icon';
+    iconEl.setAttribute('aria-hidden', 'true');
+    var iconVal = iconMarkup(opts.icon, 18);
+    if (iconVal === null) iconEl.appendChild(opts.icon);
+    else if (iconVal) iconEl.innerHTML = iconVal;
+
+    var titleEl = doc.createElement('span');
+    titleEl.className = 'win-title';
+    titleEl.textContent = title;
+
+    var controls = doc.createElement('div');
+    controls.className = 'win-controls';
+    var minBtn = makeButton('win-btn-min win-min', '−', 'minus', 'Minimize ' + title);
+    var maxBtn = makeButton('win-btn-max win-max', '□', 'square', 'Maximize ' + title);
+    var closeBtn = makeButton('win-btn-close win-close', '×', 'x', 'Close ' + title);
+    controls.appendChild(minBtn);
+    controls.appendChild(maxBtn);
+    controls.appendChild(closeBtn);
+
+    titlebar.appendChild(iconEl);
+    titlebar.appendChild(titleEl);
+    titlebar.appendChild(controls);
+
+    var bodyEl = doc.createElement('div');
+    bodyEl.className = 'win-body';
+    bodyEl.style.overflow = opts.fill ? 'hidden' : 'auto';
+    bodyEl.style.minHeight = '0';
+    if (opts.content != null) {
+      if (typeof opts.content === 'string') bodyEl.innerHTML = opts.content;
+      else bodyEl.appendChild(opts.content);
+    }
+
+    el.appendChild(titlebar);
+    el.appendChild(bodyEl);
+
+    var win = {
+      id: 'win-' + (++idCounter),
+      appId: opts.appId || null,
+      title: title,
+      opts: opts,
+      el: el, bodyEl: bodyEl, titleEl: titleEl, maxBtn: maxBtn,
+      rect: null, prevRect: null, mode: 'normal',
+      minimized: false, closing: false, z: Z_START,
+      handles: [], lastBodyW: 0, lastBodyH: 0, handle: null
+    };
+    el.setAttribute('data-win-id', win.id);
+    win.rect = cascadeRect(opts.width, opts.height, workArea());
+
+    RESIZE_DIRS.forEach(function (dir) {
+      var h = doc.createElement('div');
+      h.className = 'win-resize win-resize-' + dir;
+      h.setAttribute('data-dir', dir);
+      h.setAttribute('aria-hidden', 'true');
+      h.style.cssText = handleStyle(dir);
+      h.addEventListener('pointerdown', function (e) {
+        if (e.button !== undefined && e.button > 0) return;
+        if (isMobile() || win.mode === 'maximized' || win.minimized) return;
+        e.preventDefault();
+        e.stopPropagation();
+        setFocus(win, { silent: true });
+        try { h.setPointerCapture(e.pointerId); } catch (err) { /* optional */ }
+        startResize(win, dir, e);
+      });
+      el.appendChild(h);
+      win.handles.push(h);
+    });
+
+    minBtn.addEventListener('click', function () { minimize(win); });
+    maxBtn.addEventListener('click', function () { maximizeToggle(win); });
+    closeBtn.addEventListener('click', function () { close(win, false); });
+
+    /* Any press inside raises the window; never blocks the app's own input. */
+    el.addEventListener('pointerdown', function () {
+      if (focusedId !== win.id) { setFocus(win, { silent: true }); notifyChange(); }
+    }, true);
+
+    titlebar.addEventListener('pointerdown', function (e) {
+      if (e.button !== undefined && e.button > 0) return;
+      if (isMobile() || win.minimized) return;
+      var t = e.target;
+      if (t && t.closest && t.closest('button, .win-controls, input, select, textarea, a, [data-no-drag]')) return;
+      e.preventDefault();
+      try { titlebar.setPointerCapture(e.pointerId); } catch (err) { /* optional */ }
+      startDrag(win, e);
+    });
+
+    var handle = {
+      id: win.id,
+      appId: win.appId,
+      el: el,
+      bodyEl: bodyEl,
+      close: function (force) { return close(win, !!force); },
+      minimize: function () { minimize(win); },
+      restore: function () { restore(win); },
+      maximizeToggle: function () { maximizeToggle(win); },
+      focus: function () { setFocus(win, { restore: true, dom: true }); },
+      setTitle: function (t) {
+        win.title = t != null ? String(t) : '';
+        titleEl.textContent = win.title;
+        el.setAttribute('aria-label', win.title);
+        minBtn.setAttribute('aria-label', 'Minimize ' + win.title);
+        closeBtn.setAttribute('aria-label', 'Close ' + win.title);
+        maxBtn.setAttribute('aria-label',
+          (win.mode === 'maximized' ? 'Restore ' : 'Maximize ') + win.title);
+        notifyChange();
+      }
+    };
+    Object.defineProperties(handle, {
+      title: { enumerable: true, get: function () { return win.title; } },
+      focused: { enumerable: true, get: function () { return focusedId === win.id; } },
+      minimized: { enumerable: true, get: function () { return win.minimized; } },
+      maximized: { enumerable: true, get: function () { return win.mode === 'maximized' || isMobile(); } }
+    });
+    win.handle = handle;
+
+    wins.push(win);
+    layer.appendChild(el);
+    applyGeometry(win);
+    setFocus(win, { silent: true, force: true });
+    notifyChange();
+    raf(function () { reportResize(win); });
+    return handle;
   }
 
-  // -------------------------------------------------------------- keyboard
-
-  _handleKeyDown(event) {
-    // Alt+Tab / Alt+Shift+Tab cycles in most-recently-used order.
-    // (Esc intentionally does nothing.)
-    if (!event.altKey || event.key !== 'Tab') return;
-    const candidates = this._stack
-      .map((id) => this._records.get(id))
-      .filter((r) => r && !r.minimized);
-    if (candidates.length < 2) return;
-    event.preventDefault();
-    const currentIndex = candidates.findIndex((r) => r.id === this._activeId);
-    const step = event.shiftKey ? -1 : 1;
-    const next =
-      candidates[
-        (currentIndex + step + candidates.length) % candidates.length
-      ];
-    this._focusRecord(next);
+  function list() {
+    return wins.slice()
+      .sort(function (a, b) { return a.z - b.z; })
+      .map(function (w) { return w.handle; });
   }
-}
 
-export default WindowManager;
+  function get(appId) {
+    var best = null;
+    for (var i = 0; i < wins.length; i++) {
+      if (wins[i].appId === appId && (!best || wins[i].z > best.z)) best = wins[i];
+    }
+    return best ? best.handle : null;
+  }
+
+  function focused() {
+    var w = focusedId ? byId(focusedId) : null;
+    return w ? w.handle : null;
+  }
+
+  function closeAll(force) {
+    var queue = list().reverse(); /* topmost first */
+    var closed = 0;
+    var chain = Promise.resolve();
+    queue.forEach(function (h) {
+      chain = chain.then(function () {
+        return h.close(!!force).then(function (ok) { if (ok) closed++; });
+      });
+    });
+    return chain.then(function () { return closed; });
+  }
+
+  global.Sol = global.Sol || {};
+  global.Sol.WM = {
+    init: init,
+    open: open,
+    list: list,
+    get: get,
+    focused: focused,
+    closeAll: closeAll
+  };
+})(typeof window !== 'undefined' ? window : this);
