@@ -28,6 +28,8 @@
   function fmtNum(n) {
     if (!isFinite(n)) return 'Error';
     if (Object.is(n, -0)) n = 0;
+    var a = Math.abs(n);
+    if (a !== 0 && (a >= 1e15 || a < 1e-9)) return String(n); /* scientific; parser reads it back */
     var r = Math.round(n * 1e10) / 1e10;
     return String(r);
   }
@@ -120,7 +122,7 @@
     var s = document.createElement('style');
     s.id = 'sol-apps-d-style';
     s.textContent = [
-      '.ad-root{display:flex;flex-direction:column;height:100%;min-height:0;color:var(--ink,#eee);font-size:14px}',
+      '.ad-root{display:flex;flex-direction:column;height:100%;min-height:0;color:var(--ink,#eee);font-size:14px;container-type:inline-size}',
       '.ad-root *{box-sizing:border-box}',
       '.ad-scroll{flex:1;min-height:0;overflow:auto;padding:14px}',
       '.ad-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}',
@@ -139,7 +141,7 @@
       '.calc-val{font-size:38px;font-weight:700;word-break:break-all;line-height:1.15}',
       '.calc-val.calc-err{color:#ff8a7a}',
       '.calc-keys{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:12px}',
-      '.calc-key{min-height:52px;border-radius:12px;border:1px solid var(--glass-border,rgba(255,255,255,.25));background:rgba(255,255,255,.07);color:inherit;font-size:18px;cursor:pointer}',
+      '.calc-key{min-height:47px;border-radius:12px;border:1px solid var(--glass-border,rgba(255,255,255,.25));background:rgba(255,255,255,.07);color:inherit;font-size:18px;cursor:pointer}',
       '.calc-key:hover{background:rgba(255,255,255,.16)}',
       '.calc-key:active{transform:scale(.97)}',
       '.calc-op{background:rgba(127,212,255,.16);font-weight:700}',
@@ -150,7 +152,9 @@
       '.clock-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}',
       '.clock-city{font-size:15px;font-weight:700}.clock-time{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums}',
       '.clock-cal{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}',
-      '.clock-cal div{text-align:center;padding:9px 0;border-radius:9px;background:rgba(255,255,255,.05);font-variant-numeric:tabular-nums}',
+      '.clock-cal div,.clock-cal button{text-align:center;padding:9px 0;border-radius:9px;background:rgba(255,255,255,.05);font-variant-numeric:tabular-nums;color:inherit;border:0;font-size:14px;min-height:38px}',
+      '.clock-cal button{cursor:pointer}.clock-cal button:hover{background:rgba(127,212,255,.25)}',
+      '.clock-cal button.clock-sel{outline:2px solid var(--accent,#7fd4ff);outline-offset:-2px}',
       '.clock-cal .clock-dow{background:none;font-weight:700;opacity:.75;font-size:12px}',
       '.clock-cal .clock-today{background:var(--accent,#7fd4ff);color:#10222e;font-weight:800}',
       '.clock-cal .clock-dim{opacity:.35}',
@@ -167,7 +171,7 @@
       '.mail-folder{display:flex;justify-content:space-between;align-items:center;gap:6px;width:100%;text-align:left;background:none;border:0;color:inherit;padding:9px 10px;border-radius:9px;cursor:pointer;font-size:14px;min-height:40px}',
       '.mail-folder[aria-pressed="true"]{background:rgba(127,212,255,.2);font-weight:700}',
       '.mail-badge{background:var(--accent,#7fd4ff);color:#10222e;border-radius:999px;padding:0 8px;font-size:12px;font-weight:800}',
-      '.mail-list{width:300px;flex:none;border-right:1px solid var(--glass-border,rgba(255,255,255,.2));overflow:auto}',
+      '.mail-list{width:300px;flex:none;border-right:1px solid var(--glass-border,rgba(255,255,255,.2));display:flex;flex-direction:column;min-height:0}',
       '.mail-item{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid rgba(255,255,255,.12);color:inherit;padding:11px 13px;cursor:pointer}',
       '.mail-item[aria-pressed="true"]{background:rgba(127,212,255,.16)}',
       '.mail-item .mail-subj{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
@@ -177,7 +181,11 @@
       '.mail-body{white-space:pre-wrap;word-break:break-word;line-height:1.55;margin-top:12px}',
       '.mail-field{width:100%;margin-bottom:9px}',
       'textarea.mail-field{min-height:180px;resize:vertical;font-family:inherit}',
-      '@media(max-width:720px){.mail-folders{width:118px}.mail-list{width:190px}}',
+      '.mail-back{display:none}',
+      '.mail-listhead{display:none}',
+      /* single-pane mail when the window (or viewport) is narrow: one pane at a time, back buttons navigate */
+      '@container (max-width:680px){.mail-layout{position:relative}.mail-folders,.mail-list,.mail-pane{width:100%;flex:1 1 auto;border-right:0}.mail-layout[data-view="folders"] .mail-list,.mail-layout[data-view="folders"] .mail-pane,.mail-layout[data-view="list"] .mail-folders,.mail-layout[data-view="list"] .mail-pane,.mail-layout[data-view="pane"] .mail-folders,.mail-layout[data-view="pane"] .mail-list{display:none}.mail-back{display:inline-flex}.mail-listhead{display:flex}}',
+      '@media(max-width:680px){.mail-folders,.mail-list,.mail-pane{width:100%;flex:1 1 auto;border-right:0}.mail-layout[data-view="folders"] .mail-list,.mail-layout[data-view="folders"] .mail-pane,.mail-layout[data-view="list"] .mail-folders,.mail-layout[data-view="list"] .mail-pane,.mail-layout[data-view="pane"] .mail-folders,.mail-layout[data-view="pane"] .mail-list{display:none}.mail-back{display:inline-flex}.mail-listhead{display:flex}}',
       /* maps */
       '.maps-wrap{position:relative;flex:1;min-height:0;overflow:hidden;border-radius:0 0 12px 12px}',
       '.maps-canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}',
@@ -186,7 +194,13 @@
       '.maps-zoom button{width:42px;height:42px;border-radius:11px;border:1px solid rgba(0,0,0,.25);background:rgba(255,255,255,.92);color:#17303f;font-size:20px;cursor:pointer;font-weight:700}',
       '.maps-card{position:absolute;left:12px;bottom:12px;max-width:300px;background:rgba(255,255,255,.95);color:#17303f;border-radius:13px;padding:13px;box-shadow:0 8px 28px rgba(0,0,0,.3)}',
       '.maps-label{position:absolute;left:12px;top:12px;background:rgba(0,0,0,.45);color:#fff;border-radius:999px;padding:4px 11px;font-size:12px}',
+      '.maps-saved{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:0 14px 10px}',
+      '.maps-chip{border:1px solid var(--glass-border,rgba(255,255,255,.3));background:rgba(255,255,255,.08);color:inherit;border-radius:999px;padding:6px 12px;cursor:pointer;min-height:34px;font-size:13px}',
       /* code */
+      '.code-tabs{display:flex;gap:4px;align-items:center;flex-wrap:wrap;padding:0 14px 8px}',
+      '.code-tab{display:inline-flex;align-items:center;gap:2px;border:1px solid var(--glass-border,rgba(255,255,255,.25));border-radius:9px 9px 0 0;background:rgba(255,255,255,.05)}',
+      '.code-tab[aria-selected="true"]{background:rgba(127,212,255,.22);font-weight:700}',
+      '.code-tab button{background:none;border:0;color:inherit;cursor:pointer;padding:7px 6px;min-height:34px;font-size:13px}',
       '.code-main{display:flex;flex:1;min-height:0}',
       '.code-edit{display:flex;flex:1.15;min-width:0;border-right:1px solid var(--glass-border,rgba(255,255,255,.2))}',
       '.code-lines{padding:12px 8px;text-align:right;opacity:.55;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;overflow:hidden;min-width:44px;user-select:none}',
@@ -215,7 +229,8 @@
      primary := number | '(' expr ')' | ident | FUNC '(' args ')'
      resolveIdent(name) -> number (throws on error); resolveRange(a,b) -> [numbers] */
   function parseArithmetic(src, resolveIdent, resolveRange) {
-    var s = String(src), i = 0;
+    var s = String(src), i = 0, depth = 0;
+    if (s.length > 2000) throw new Error('Syntax');
     function peek() { while (i < s.length && /\s/.test(s[i])) i++; return s[i]; }
     function err(m) { throw new Error(m || 'Syntax'); }
     function expr() {
@@ -229,20 +244,24 @@
         if (c === '*') { i++; v *= factor(); }
         else if (c === '/') { i++; var d = factor(); if (d === 0) err('#DIV/0!'); v /= d; }
         else if (c === '%') { i++; var m = factor(); if (m === 0) err('#DIV/0!'); v %= m; }
+        else if (c === '(') { v *= factor(); } /* implicit multiplication: 2(3+1) */
         else return v;
       }
     }
     function factor() {
-      var c = peek();
-      if (c === '-') { i++; return -factor(); }
-      if (c === '+') { i++; return factor(); }
-      return primary();
+      if (++depth > 120) { depth--; err('Syntax'); } /* nested parens/unary cannot overflow the stack */
+      try {
+        var c = peek();
+        if (c === '-') { i++; return -factor(); }
+        if (c === '+') { i++; return factor(); }
+        return primary();
+      } finally { depth--; }
     }
     function primary() {
       var c = peek();
       if (c === '(') { i++; var v = expr(); if (peek() !== ')') err('Missing )'); i++; return v; }
       if (c != null && /[0-9.]/.test(c)) {
-        var m = /^[0-9]*\.?[0-9]+/.exec(s.slice(i));
+        var m = /^[0-9]*\.?[0-9]+(?:[eE][+-]?[0-9]+)?/.exec(s.slice(i));
         if (!m) err('Bad number');
         i += m[0].length; return parseFloat(m[0]);
       }
@@ -269,6 +288,14 @@
           if (name === 'AVG' || name === 'AVERAGE') return vals.reduce(function (a, b) { return a + b; }, 0) / vals.length;
           if (name === 'MIN') return Math.min.apply(null, vals);
           if (name === 'MAX') return Math.max.apply(null, vals);
+          if (name === 'COUNT') return vals.length;
+          if (name === 'ABS') return Math.abs(vals[0]);
+          if (name === 'SQRT') { if (vals[0] < 0) err('#VALUE!'); return Math.sqrt(vals[0]); }
+          if (name === 'ROUND') {
+            var places = vals.length > 1 ? Math.max(-6, Math.min(10, Math.round(vals[1]))) : 0;
+            var f = Math.pow(10, places);
+            return Math.round(vals[0] * f) / f;
+          }
           err('#NAME?');
         }
         if (!resolveIdent) err('#NAME?');
@@ -296,7 +323,8 @@
     disp.append(exprEl, valEl);
     var keys = h('div', 'calc-keys');
     var tapeTitle = h('div', 'ad-row');
-    tapeTitle.append(h('strong', '', 'History'), h('span', 'ad-muted ad-grow', 'tap an entry to reuse its result'));
+    var memEl = h('span', 'ad-muted', '');
+    tapeTitle.append(h('strong', '', 'History'), h('span', 'ad-muted ad-grow', 'tap an entry to reuse its result'), memEl);
     var clearTape = btn('btn btn-ghost', 'Clear history');
     tapeTitle.append(clearTape);
     var tape = h('div', 'calc-tape');
@@ -304,7 +332,23 @@
     wrap.append(disp, keys, tapeTitle, tape);
     el.append(wrap);
 
-    var expr = '', justEvaled = false, history = [];
+    var expr = '', justEvaled = false, history = [], memory = 0, alive = true;
+    function settingGet(key, fallback) {
+      try { return ctx.settings && ctx.settings.get ? ctx.settings.get(key, fallback) : fallback; }
+      catch (e) { return fallback; }
+    }
+    function settingSet(key, value) {
+      try { if (ctx.settings && ctx.settings.set) ctx.settings.set(key, value); } catch (e) {}
+    }
+    var savedHistory = settingGet('calculator.history', []);
+    if (Array.isArray(savedHistory)) {
+      history = savedHistory.filter(function (it) {
+        return it && typeof it.e === 'string' && typeof it.v === 'number' && isFinite(it.v);
+      }).slice(0, 30);
+    }
+    var savedMemory = settingGet('calculator.memory', 0);
+    if (typeof savedMemory === 'number' && isFinite(savedMemory)) memory = savedMemory;
+    function paintMemory() { memEl.textContent = memory !== 0 ? 'M = ' + fmtNum(memory) : ''; }
     function show(main, sub, isErr) {
       valEl.textContent = main;
       valEl.classList.toggle('calc-err', !!isErr);
@@ -315,9 +359,7 @@
       if (!expr) return 0;
       return parseArithmetic(expr, null, null);
     }
-    function pushHistory(e, v) {
-      history.unshift({ e: e, v: v });
-      if (history.length > 30) history.pop();
+    function renderTape() {
       tape.textContent = '';
       history.forEach(function (item) {
         var row = btn('', '', 'Reuse result ' + fmtNum(item.v));
@@ -328,9 +370,19 @@
         tape.append(row);
       });
     }
-    clearTape.addEventListener('click', function () { history = []; tape.textContent = ''; });
+    function pushHistory(e, v) {
+      history.unshift({ e: e, v: v });
+      if (history.length > 30) history.pop();
+      settingSet('calculator.history', history);
+      renderTape();
+    }
+    clearTape.addEventListener('click', function () {
+      history = []; settingSet('calculator.history', []); renderTape();
+    });
+    renderTape(); paintMemory();
 
     function inputDigit(d) {
+      if (expr.length > 500) return;
       if (justEvaled) { expr = ''; justEvaled = false; }
       if (d === '.') {
         var tail = expr.split(/[+\-*/()]/).pop();
@@ -369,6 +421,42 @@
         show(fmtNum(r), label.replace('x', fmtNum(v)));
       } catch (e) { show('Error', 'Invalid for this value', true); expr = ''; }
     }
+    function percent() {
+      /* 200+10% = 220, 200-10% = 180, 50% = 0.5, 200*10% = 20 */
+      if (/e[+-]/i.test(expr)) { unary(function (v) { return v / 100; }, 'x%'); return; }
+      var m = /^(.*?)([+\-])(\d+(?:\.\d*)?|\.\d+)$/.exec(expr);
+      if (m && m[1] && !/[+\-*/(]$/.test(m[1])) {
+        try {
+          var base = parseArithmetic(m[1], null, null);
+          var part = base * parseFloat(m[3]) / 100;
+          expr = m[1] + m[2] + fmtNum(part); justEvaled = false; render(); return;
+        } catch (e) { /* fall through */ }
+      }
+      var tail = /(\d+(?:\.\d*)?|\.\d+)$/.exec(expr);
+      if (tail) {
+        expr = expr.slice(0, expr.length - tail[1].length) + fmtNum(parseFloat(tail[1]) / 100);
+        justEvaled = false; render(); return;
+      }
+      unary(function (v) { return v / 100; }, 'x%');
+    }
+    function memoryAct(a) {
+      try {
+        if (a === 'mc') memory = 0;
+        else if (a === 'mr') {
+          var v = fmtNum(memory);
+          if (justEvaled || !expr) expr = v;
+          else if (/[+\-*/(]$/.test(expr)) expr += v;
+          else expr = v;
+          justEvaled = false; render();
+        }
+        else if (a === 'mplus') memory += currentValue();
+        else if (a === 'mminus') memory -= currentValue();
+        if (!isFinite(memory)) throw new Error('Overflow');
+        settingSet('calculator.memory', memory); paintMemory();
+        if (a !== 'mr') show(expr === '' ? '0' : expr.replace(/\*/g, '×').replace(/\//g, '÷'),
+          memory !== 0 ? 'Memory = ' + fmtNum(memory) : 'Memory cleared');
+      } catch (e) { show('Error', 'Invalid for this value', true); }
+    }
     function act(a) {
       if (/^[0-9.]$/.test(a)) return inputDigit(a);
       if ('+-*/'.indexOf(a) >= 0) return inputOp(a);
@@ -379,7 +467,12 @@
         case 'back': expr = expr.slice(0, -1); justEvaled = false; render(); break;
         case '(': if (justEvaled) { expr = ''; justEvaled = false; } expr += '('; render(); break;
         case ')': expr += ')'; render(); break;
-        case '%': unary(function (v) { return v / 100; }, 'x%'); break;
+        case '%': percent(); break;
+        case 'mc': case 'mr': case 'mplus': case 'mminus': memoryAct(a); break;
+        case 'pi':
+          if (justEvaled) { expr = ''; justEvaled = false; }
+          if (/[0-9.)]$/.test(expr)) expr += '*';
+          expr += String(Math.PI); render(); break;
         case 'neg': unary(function (v) { return -v; }, '−(x)'); break;
         case 'sqrt': unary(function (v) { if (v < 0) throw new Error('Domain'); return Math.sqrt(v); }, '√x'); break;
         case 'sq': unary(function (v) { return v * v; }, 'x²'); break;
@@ -392,6 +485,7 @@
       ['7', '7'], ['8', '8'], ['9', '9'], ['±', 'neg', 'op'], ['×', '*', 'op'],
       ['4', '4'], ['5', '5'], ['6', '6'], ['−', '-', 'op'], ['+', '+', 'op'],
       ['1', '1'], ['2', '2'], ['3', '3'], ['0', '0'], ['.', '.'],
+      ['MC', 'mc', 'op'], ['MR', 'mr', 'op'], ['M+', 'mplus', 'op'], ['M−', 'mminus', 'op'], ['π', 'pi', 'op'],
       ['=', '=', 'eq']
     ];
     layout.forEach(function (k) {
@@ -401,17 +495,19 @@
       keys.append(b);
     });
     function onKey(e) {
-      var k = e.key;
-      if (/^[0-9.]$/.test(k) || '+-*/()'.indexOf(k) >= 0) { act(k); e.preventDefault(); }
-      else if (k === 'Enter' || k === '=') { act('='); e.preventDefault(); }
-      else if (k === 'Backspace') { act('back'); e.preventDefault(); }
-      else if (k === 'Escape') { act('C'); e.preventDefault(); }
-      else if (k === '%') { act('%'); e.preventDefault(); }
+      var k = e.key, handled = true;
+      if (/^[0-9.]$/.test(k) || '+-*/()'.indexOf(k) >= 0) act(k);
+      else if (k === 'Enter' || k === '=') act('=');
+      else if (k === 'Backspace') act('back');
+      else if (k === 'Escape') act('C'); /* clear here; do not bubble to the shell */
+      else if (k === '%') act('%');
+      else handled = false;
+      if (handled) { e.preventDefault(); e.stopPropagation(); }
     }
     el.addEventListener('keydown', onKey);
     el.addEventListener('pointerdown', function () { el.focus(); });
-    setTimeout(function () { try { el.focus(); } catch (e) {} }, 50);
-    return { el: el, onClose: function () { el.removeEventListener('keydown', onKey); } };
+    setTimeout(function () { if (alive && el.isConnected) { try { el.focus(); } catch (e) {} } }, 50);
+    return { el: el, onClose: function () { alive = false; el.removeEventListener('keydown', onKey); } };
   }
 
   /* ================= 2) Clock ================= */
@@ -424,7 +520,20 @@
     var body = h('div', 'ad-scroll');
     el.append(bar, body);
     var timers = [], tab = 'world';
-    var hour12 = !(ctx.settings && ctx.settings.get && ctx.settings.get('clock24', false));
+    function hour12() { /* read live: Settings may change while Clock is open */
+      try { return !(ctx.settings && ctx.settings.get && ctx.settings.get('clock24', false)); }
+      catch (e) { return true; }
+    }
+    var fmtCache = {};
+    function formatter(tz, kind) {
+      var key = tz + '|' + kind + '|' + hour12();
+      if (!fmtCache[key]) {
+        fmtCache[key] = kind === 'time'
+          ? new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: hour12(), timeZone: tz })
+          : new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric', timeZone: tz });
+      }
+      return fmtCache[key];
+    }
     function every(ms, fn) { fn(); var id = setInterval(fn, ms); timers.push(id); return id; }
     function clearTimers() { timers.forEach(clearInterval); timers = []; }
 
@@ -437,7 +546,10 @@
     });
 
     function showWorld() {
+      var localTz = 'UTC';
+      try { localTz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch (e) {}
       var cities = [
+        ['You (' + localTz.replace(/_/g, ' ') + ')', localTz],
         ['Boston', 'America/New_York'], ['San Juan', 'America/Puerto_Rico'],
         ['Santo Domingo', 'America/Santo_Domingo'], ['London', 'Europe/London'],
         ['Tokyo', 'Asia/Tokyo'], ['Sydney', 'Australia/Sydney']
@@ -456,8 +568,8 @@
         var now = new Date();
         refs.forEach(function (r) {
           try {
-            r.time.textContent = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: hour12, timeZone: r.tz }).format(now);
-            r.date.textContent = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric', timeZone: r.tz }).format(now);
+            r.time.textContent = formatter(r.tz, 'time').format(now);
+            r.date.textContent = formatter(r.tz, 'date').format(now);
           } catch (e) { r.time.textContent = now.toLocaleTimeString(); }
         });
       });
@@ -472,7 +584,9 @@
       var title = h('strong', 'ad-grow', ''); title.style.textAlign = 'center'; title.style.fontSize = '18px';
       head.append(prev, title, todayBtn, next);
       var grid = h('div', 'clock-cal'); grid.style.marginTop = '12px';
-      body.append(head, grid);
+      var detail = h('p', 'ad-muted', 'Tap a day for details.');
+      detail.setAttribute('aria-live', 'polite');
+      body.append(head, grid, detail);
       function render() {
         var y = cursor.getFullYear(), m = cursor.getMonth();
         title.textContent = cursor.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
@@ -484,8 +598,22 @@
         var now = new Date();
         for (var i = first - 1; i >= 0; i--) grid.append(h('div', 'clock-dim', String(prevDays - i)));
         for (var d = 1; d <= days; d++) {
-          var cell = h('div', (d === now.getDate() && m === now.getMonth() && y === now.getFullYear()) ? 'clock-today' : '', String(d));
-          grid.append(cell);
+          (function (day) {
+            var isToday = day === now.getDate() && m === now.getMonth() && y === now.getFullYear();
+            var cell = btn(isToday ? 'clock-today' : '', String(day), 'Select day ' + day);
+            cell.title = new Date(y, m, day).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+            cell.addEventListener('click', function () {
+              grid.querySelectorAll('.clock-sel').forEach(function (n) { n.classList.remove('clock-sel'); });
+              cell.classList.add('clock-sel');
+              var picked = new Date(y, m, day);
+              var startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+              var diff = Math.round((picked - startToday) / 86400000);
+              detail.textContent = picked.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) +
+                (diff === 0 ? ' — today.' : diff > 0 ? ' — in ' + diff + (diff === 1 ? ' day.' : ' days.')
+                  : ' — ' + (-diff) + (diff === -1 ? ' day ago.' : ' days ago.'));
+            });
+            grid.append(cell);
+          })(d);
         }
         var total = first + days, tail = (7 - (total % 7)) % 7;
         for (var t = 1; t <= tail; t++) grid.append(h('div', 'clock-dim', String(t)));
@@ -520,23 +648,42 @@
         });
       }
       renderLaps();
-      every(31, function () {
+      var swInt = null;
+      function swPaint() {
         big.textContent = fmtSw(sw.elapsed + (sw.running ? performance.now() - sw.startAt : 0));
-      });
+      }
+      function swSyncInterval() { /* no 31ms wakeups while paused */
+        if (sw.running && !swInt) { swInt = setInterval(swPaint, 31); timers.push(swInt); }
+        if (!sw.running && swInt) { clearInterval(swInt); swInt = null; }
+      }
+      swPaint(); swSyncInterval();
       startBtn.addEventListener('click', function () {
         if (sw.running) { sw.elapsed += performance.now() - sw.startAt; sw.running = false; startBtn.textContent = 'Start'; }
         else { sw.startAt = performance.now(); sw.running = true; startBtn.textContent = 'Pause'; }
+        swPaint(); swSyncInterval();
       });
       lapBtn.addEventListener('click', function () {
         sw.laps.push(sw.elapsed + (sw.running ? performance.now() - sw.startAt : 0)); renderLaps();
       });
       resetBtn.addEventListener('click', function () {
         sw = { running: false, startAt: 0, elapsed: 0, laps: [] };
-        startBtn.textContent = 'Start'; big.textContent = fmtSw(0); renderLaps();
+        startBtn.textContent = 'Start'; swSyncInterval(); swPaint(); renderLaps();
       });
     }
 
-    var tm = { running: false, endAt: 0, remain: 0, total: 0 };
+    var tm = { running: false, endAt: 0, remain: 0, total: 0, alarmId: null, done: false };
+    var timerPaint = null; /* set while the Timer tab is visible */
+    function cancelAlarm() { if (tm.alarmId) { clearTimeout(tm.alarmId); tm.alarmId = null; } }
+    function fireTimer() {
+      if (!tm.running) return;
+      tm.running = false; tm.remain = 0; tm.done = true; tm.alarmId = null;
+      beep();
+      if (timerPaint) timerPaint();
+    }
+    function scheduleAlarm() {
+      cancelAlarm();
+      if (tm.running) tm.alarmId = setTimeout(fireTimer, Math.max(0, tm.endAt - Date.now()));
+    }
     function beep() {
       try {
         var audio = ctx.audio || (window.Sol && Sol.Audio);
@@ -554,17 +701,32 @@
       var big = h('div', 'clock-big', '00:00');
       var setRow = h('div', 'ad-row'); setRow.style.justifyContent = 'center';
       var mm = h('input', 'ad-input field'); mm.type = 'number'; mm.min = '0'; mm.max = '999'; mm.value = '5';
-      mm.style.width = '90px'; mm.setAttribute('aria-label', 'Timer minutes');
+      mm.style.width = '90px'; mm.setAttribute('aria-label', 'Timer minutes'); mm.id = uid('timer-min');
       var ss = h('input', 'ad-input field'); ss.type = 'number'; ss.min = '0'; ss.max = '59'; ss.value = '0';
-      ss.style.width = '90px'; ss.setAttribute('aria-label', 'Timer seconds');
-      setRow.append(h('label', '', 'Minutes'), mm, h('label', '', 'Seconds'), ss);
+      ss.style.width = '90px'; ss.setAttribute('aria-label', 'Timer seconds'); ss.id = uid('timer-sec');
+      var mmLabel = h('label', '', 'Minutes'); mmLabel.htmlFor = mm.id;
+      var ssLabel = h('label', '', 'Seconds'); ssLabel.htmlFor = ss.id;
+      setRow.append(mmLabel, mm, ssLabel, ss);
+      var presetRow = h('div', 'ad-seg seg'); presetRow.style.justifyContent = 'center';
+      presetRow.style.display = 'flex'; presetRow.style.marginTop = '10px';
+      [1, 5, 10, 25].forEach(function (mins) {
+        var pb = btn('', mins + ' min', 'Set timer to ' + mins + ' minutes');
+        pb.addEventListener('click', function () {
+          if (tm.running) return;
+          mm.value = String(mins); ss.value = '0';
+          tm.remain = 0; tm.done = false;
+          status.textContent = 'Timer set to ' + mins + ' minute' + (mins === 1 ? '' : 's') + ' — press Start timer.';
+          paint();
+        });
+        presetRow.append(pb);
+      });
       var row = h('div', 'ad-row'); row.style.justifyContent = 'center'; row.style.marginTop = '12px';
-      var startBtn = btn('btn btn-primary', tm.running ? 'Pause' : 'Start timer');
+      var startBtn = btn('btn btn-primary', tm.running ? 'Pause' : tm.remain > 0 ? 'Resume' : 'Start timer');
       var resetBtn = btn('btn btn-ghost', 'Reset');
       row.append(startBtn, resetBtn);
-      var status = h('p', 'ad-muted', 'Set minutes and seconds, then Start. An alarm beeps and a notification appears at zero.');
+      var status = h('p', 'ad-muted', 'Set minutes and seconds, then Start. The alarm keeps running if you switch tabs or close Clock, and beeps with a notification at zero.');
       status.style.textAlign = 'center';
-      body.append(big, setRow, row, status);
+      body.append(big, setRow, presetRow, row, status);
       function fmt(ms) {
         var s = Math.max(0, Math.ceil(ms / 1000));
         return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
@@ -572,35 +734,39 @@
       function paint() {
         var remain = tm.running ? tm.endAt - Date.now() : tm.remain;
         big.textContent = fmt(remain);
-        if (tm.running && remain <= 0) {
-          tm.running = false; tm.remain = 0; startBtn.textContent = 'Start timer';
-          status.textContent = 'Time up!';
-          beep();
-        }
+        if (tm.done) { startBtn.textContent = 'Start timer'; status.textContent = 'Time up!'; }
+        else if (tm.running) { startBtn.textContent = 'Pause'; }
+        if (tm.running && remain <= 0) fireTimer();
       }
+      timerPaint = paint;
       every(200, paint);
       startBtn.addEventListener('click', function () {
-        if (tm.running) { tm.remain = Math.max(0, tm.endAt - Date.now()); tm.running = false; startBtn.textContent = 'Resume'; return; }
+        if (tm.running) {
+          tm.remain = Math.max(0, tm.endAt - Date.now()); tm.running = false;
+          cancelAlarm(); startBtn.textContent = 'Resume'; status.textContent = 'Timer paused.'; return;
+        }
         if (tm.remain <= 0) {
           var mins = Math.max(0, Math.min(999, parseInt(mm.value, 10) || 0));
           var secs = Math.max(0, Math.min(59, parseInt(ss.value, 10) || 0));
           tm.remain = (mins * 60 + secs) * 1000; tm.total = tm.remain;
           if (tm.remain <= 0) { status.textContent = 'Set a time above zero first.'; return; }
         }
-        tm.endAt = Date.now() + tm.remain; tm.running = true;
+        tm.endAt = Date.now() + tm.remain; tm.running = true; tm.done = false;
+        scheduleAlarm(); /* app-level: fires even off the Timer tab */
         startBtn.textContent = 'Pause'; status.textContent = 'Timer running…';
         try { var a = ctx.audio || Sol.Audio; if (a && a.ensure) a.ensure(); } catch (e) {}
         paint();
       });
       resetBtn.addEventListener('click', function () {
-        tm = { running: false, endAt: 0, remain: 0, total: 0 };
+        cancelAlarm();
+        tm.running = false; tm.endAt = 0; tm.remain = 0; tm.total = 0; tm.done = false;
         startBtn.textContent = 'Start timer'; status.textContent = 'Timer reset.'; paint();
       });
       paint();
     }
 
     function showTab(name) {
-      tab = name; clearTimers(); body.textContent = '';
+      tab = name; clearTimers(); timerPaint = null; body.textContent = '';
       tabs.forEach(function (t) { tabBtns[t[0]].setAttribute('aria-pressed', String(t[0] === name)); });
       if (name === 'world') showWorld();
       else if (name === 'calendar') showCalendar();
@@ -610,7 +776,9 @@
     showTab(ctx.args && ctx.args.tab && tabBtns[ctx.args.tab] ? ctx.args.tab : 'world');
     return {
       el: el,
-      onClose: clearTimers,
+      /* tab intervals die with the window; a running timer alarm deliberately
+         survives so it still beeps + notifies (like Mail's auto-reply) */
+      onClose: function () { clearTimers(); timerPaint = null; },
       onArgs: function (args) { if (args && args.tab && tabBtns[args.tab]) showTab(args.tab); }
     };
   }
@@ -628,24 +796,40 @@
   };
   function wxLabel(code) { return WX_CODES[code] || ['Unknown', '🌡']; }
 
+  /* Weather times are kept as the searched city's wall-clock labels, never
+     parsed as viewer-local Dates: Open-Meteo (timezone=auto) returns naive
+     local ISO strings, so slicing the hour/date fields is the only correct
+     reading for a city in another timezone (and across DST). */
+  function hourLabel(hour, hour12) {
+    if (!hour12) return String(hour).padStart(2, '0') + ':00';
+    var suffix = hour < 12 ? 'AM' : 'PM';
+    var h12 = hour % 12; if (h12 === 0) h12 = 12;
+    return h12 + ' ' + suffix;
+  }
+  function weekdayLabel(y, m, d) {
+    return new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: 'short' });
+  }
+
   function simulatedWeather(city) {
     var seed = 0;
     for (var i = 0; i < city.length; i++) seed = (seed * 31 + city.charCodeAt(i)) >>> 0;
     function rnd() { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }
     var base = 8 + rnd() * 18, now = new Date(), hourly = [], daily = [];
-    for (var k = 0; k < 24; k++) {
+    for (var k = 0; k < 12; k++) {
       var t = new Date(now.getTime() + k * 3600000);
-      hourly.push({ time: t, temp: base + Math.sin((t.getHours() - 9) / 24 * Math.PI * 2) * 5 + rnd() * 2, code: [0, 1, 2, 3, 61][Math.floor(rnd() * 5)] });
+      hourly.push({ hour: t.getHours(), temp: base + Math.sin((t.getHours() - 9) / 24 * Math.PI * 2) * 5 + rnd() * 2, code: [0, 1, 2, 3, 61][Math.floor(rnd() * 5)] });
     }
     for (var d = 0; d < 5; d++) {
       var day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + d);
       var hi = base + 4 + rnd() * 6;
-      daily.push({ date: day, hi: hi, lo: hi - 7 - rnd() * 4, code: [0, 1, 2, 3, 61, 80][Math.floor(rnd() * 6)] });
+      daily.push({ y: day.getFullYear(), m: day.getMonth() + 1, d: day.getDate(), hi: hi, lo: hi - 7 - rnd() * 4, code: [0, 1, 2, 3, 61, 80][Math.floor(rnd() * 6)] });
     }
     return {
-      simulated: true, city: city, temp: hourly[0].temp, feels: hourly[0].temp - 1.5,
-      humidity: Math.round(45 + rnd() * 40), wind: Math.round(4 + rnd() * 22),
-      code: hourly[0].code, hourly: hourly.slice(0, 12), daily: daily
+      simulated: true, city: city, query: city, temp: hourly[0].temp, feels: hourly[0].temp - 1.5,
+      humidity: Math.round(45 + rnd() * 40), windKmh: Math.round(4 + rnd() * 22),
+      code: hourly[0].code, hourly: hourly, daily: daily,
+      localTime: String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0'),
+      timezone: 'your timezone'
     };
   }
 
@@ -663,47 +847,64 @@
   function createWeather(ctx) {
     injectStyle();
     var el = h('div', 'ad-root');
+    function settingGet(key, fallback) {
+      try { return ctx.settings && ctx.settings.get ? ctx.settings.get(key, fallback) : fallback; }
+      catch (e) { return fallback; }
+    }
+    function settingSet(key, value) {
+      try { if (ctx.settings && ctx.settings.set) ctx.settings.set(key, value); } catch (e) {}
+    }
     var bar = h('div', 'toolbar ad-row'); bar.style.padding = '12px 14px 0';
     var input = h('input', 'ad-input field ad-grow');
-    input.type = 'search'; input.value = 'Boston'; input.placeholder = 'Search a city…';
+    input.type = 'search'; input.placeholder = 'Search a city…';
     input.setAttribute('aria-label', 'City search');
     var searchBtn = btn('btn btn-primary', 'Search');
+    var refreshBtn = btn('btn btn-ghost', 'Refresh', 'Refresh weather');
     var unitSeg = h('div', 'ad-seg seg');
     var cBtn = btn('', '°C', 'Celsius'); var fBtn = btn('', '°F', 'Fahrenheit');
     unitSeg.append(cBtn, fBtn);
-    bar.append(input, searchBtn, unitSeg);
+    bar.append(input, searchBtn, refreshBtn, unitSeg);
     var body = h('div', 'ad-scroll');
     el.append(bar, body);
 
-    var unit = 'C', data = null, alive = true;
+    var unit = settingGet('weather.unit', 'C') === 'F' ? 'F' : 'C';
+    var data = null, alive = true, loadSeq = 0, notice = '';
+    var startCity = (ctx.args && ctx.args.city) || settingGet('weather.city', 'Boston') || 'Boston';
+    input.value = startCity;
     function conv(c) { return unit === 'C' ? Math.round(c) : Math.round(c * 9 / 5 + 32); }
     function deg(c) { return conv(c) + '°' + unit; }
+    function windLabel(kmh) {
+      return unit === 'C' ? Math.round(kmh) + ' km/h' : Math.round(kmh * 0.621371) + ' mph';
+    }
 
     function render() {
       cBtn.setAttribute('aria-pressed', String(unit === 'C'));
       fBtn.setAttribute('aria-pressed', String(unit === 'F'));
       body.textContent = '';
-      if (!data) { body.append(h('p', 'ad-muted', 'Loading weather…')); return; }
+      if (notice) body.append(h('p', 'ad-muted', notice));
+      if (!data) { if (!notice) body.append(h('p', 'ad-muted', 'Loading weather…')); return; }
+      var hour12 = true;
+      try { hour12 = !(ctx.settings && ctx.settings.get && ctx.settings.get('clock24', false)); } catch (e) {}
       var lab = wxLabel(data.code);
       var hero = h('div', 'ad-card card wx-hero');
       var left = h('div', 'ad-grow');
       left.append(h('div', '', data.city));
       var cityEl = left.firstChild; cityEl.style.fontSize = '22px'; cityEl.style.fontWeight = '700';
       left.append(h('div', 'ad-muted', lab[0] + (data.simulated ? ' · Simulated (offline)' : ' · Live from Open-Meteo')));
-      left.append(h('div', 'ad-muted', 'Feels like ' + deg(data.feels) + ' · Humidity ' + data.humidity + '% · Wind ' + data.wind + ' km/h'));
+      left.append(h('div', 'ad-muted', 'Local time ' + data.localTime + ' · ' + data.timezone));
+      left.append(h('div', 'ad-muted', 'Feels like ' + deg(data.feels) + ' · Humidity ' + data.humidity + '% · Wind ' + windLabel(data.windKmh)));
       var big = h('div', 'wx-temp', lab[1] + ' ' + deg(data.temp));
       hero.append(left, big);
       body.append(hero);
       if (data.simulated) {
-        var note = h('p', 'ad-muted', 'Simulated (offline) — live weather could not be reached, so this is sample data for ' + data.city + ', not a real forecast.');
-        body.append(note);
+        body.append(h('p', 'ad-muted', 'Simulated (offline) — live weather could not be reached, so this is sample data for ' + data.city + ', not a real forecast.'));
       }
-      body.append(h('h3', '', 'Next hours'));
+      body.append(h('h3', '', 'Next hours (city local time)'));
       var strip = h('div', 'wx-strip');
-      data.hourly.forEach(function (hr) {
+      data.hourly.forEach(function (hr, idx) {
         var card = h('div', 'ad-card card wx-hour');
         card.append(
-          h('div', 'ad-muted', hr.time.toLocaleTimeString(undefined, { hour: 'numeric' })),
+          h('div', 'ad-muted', idx === 0 ? 'Now' : hourLabel(hr.hour, hour12)),
           h('div', '', wxLabel(hr.code)[1]),
           h('strong', '', deg(hr.temp))
         );
@@ -715,7 +916,7 @@
         var card = h('div', 'ad-card card');
         card.style.textAlign = 'center';
         card.append(
-          h('div', '', idx === 0 ? 'Today' : d.date.toLocaleDateString(undefined, { weekday: 'short' })),
+          h('div', '', idx === 0 ? 'Today' : weekdayLabel(d.y, d.m, d.d)),
           h('div', '', wxLabel(d.code)[1] + ' ' + wxLabel(d.code)[0]),
           h('strong', '', deg(d.hi)),
           h('div', 'ad-muted', 'Low ' + deg(d.lo))
@@ -723,51 +924,87 @@
         days.append(card);
       });
       body.append(days);
-      var skyNote = h('p', 'ad-muted', 'The sky behind this window follows your local time of day — weather here is for the searched city.');
-      body.append(skyNote);
+      body.append(h('p', 'ad-muted', 'The sky behind this window follows your local time of day — weather here is for the searched city, in that city\'s timezone.'));
     }
 
     async function load(city) {
       city = (city || '').trim() || 'Boston';
+      var seq = ++loadSeq; /* only the newest search may land */
+      notice = '';
       body.textContent = ''; body.append(h('p', 'ad-muted', 'Loading weather for ' + city + '…'));
       try {
         var geo = await fetchJSON('https://geocoding-api.open-meteo.com/v1/search?name=' +
           encodeURIComponent(city) + '&count=1&language=en&format=json', 6000);
-        if (!geo.results || !geo.results.length) throw new Error('city not found');
+        if (!alive || seq !== loadSeq) return;
+        if (!geo || !Array.isArray(geo.results)) throw new Error('bad geocoding response');
+        if (!geo.results.length) {
+          notice = 'No city matches “' + city + '”. Check the spelling and search again.';
+          render();
+          return;
+        }
         var place = geo.results[0];
         var fc = await fetchJSON('https://api.open-meteo.com/v1/forecast?latitude=' + place.latitude +
           '&longitude=' + place.longitude +
           '&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m' +
           '&hourly=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min' +
-          '&forecast_days=5&timezone=auto', 6000);
-        if (!alive) return;
-        var nowIdx = 0, nowMs = Date.now();
-        fc.hourly.time.forEach(function (t, i) { if (new Date(t).getTime() <= nowMs) nowIdx = i; });
+          '&forecast_days=6&timezone=auto', 6000);
+        if (!alive || seq !== loadSeq) return;
+        if (!fc || !fc.current || !fc.hourly || !Array.isArray(fc.hourly.time) ||
+            !Array.isArray(fc.hourly.temperature_2m) || !fc.daily || !Array.isArray(fc.daily.time)) {
+          throw new Error('bad forecast response');
+        }
+        /* Anchor "now" in the city's own wall clock: current.time and
+           hourly.time share the same naive local format, so a lexicographic
+           comparison picks the right hour in any viewer timezone. */
+        var nowLocal = String(fc.current.time || '');
+        var nowIdx = 0;
+        fc.hourly.time.forEach(function (t, i) { if (String(t) <= nowLocal) nowIdx = i; });
+        var todayLocal = nowLocal.slice(0, 10);
+        var daily = [];
+        fc.daily.time.forEach(function (t, i) {
+          var ds = String(t).slice(0, 10);
+          if (ds < todayLocal || daily.length >= 5) return;
+          daily.push({
+            y: parseInt(ds.slice(0, 4), 10), m: parseInt(ds.slice(5, 7), 10), d: parseInt(ds.slice(8, 10), 10),
+            hi: fc.daily.temperature_2m_max[i], lo: fc.daily.temperature_2m_min[i], code: fc.daily.weather_code[i]
+          });
+        });
         data = {
-          simulated: false,
+          simulated: false, query: city,
           city: place.name + (place.admin1 ? ', ' + place.admin1 : '') + (place.country ? ', ' + place.country : ''),
           temp: fc.current.temperature_2m, feels: fc.current.apparent_temperature,
-          humidity: Math.round(fc.current.relative_humidity_2m), wind: Math.round(fc.current.wind_speed_10m),
+          humidity: Math.round(fc.current.relative_humidity_2m), windKmh: fc.current.wind_speed_10m,
           code: fc.current.weather_code,
+          localTime: nowLocal.slice(11, 16) || '--:--',
+          timezone: String(fc.timezone || place.timezone || 'local').replace(/_/g, ' '),
           hourly: fc.hourly.time.slice(nowIdx, nowIdx + 12).map(function (t, i) {
-            return { time: new Date(t), temp: fc.hourly.temperature_2m[nowIdx + i], code: fc.hourly.weather_code[nowIdx + i] };
+            return {
+              hour: parseInt(String(t).slice(11, 13), 10) || 0,
+              temp: fc.hourly.temperature_2m[nowIdx + i], code: fc.hourly.weather_code[nowIdx + i]
+            };
           }),
-          daily: fc.daily.time.map(function (t, i) {
-            return { date: new Date(t + 'T12:00:00'), hi: fc.daily.temperature_2m_max[i], lo: fc.daily.temperature_2m_min[i], code: fc.daily.weather_code[i] };
-          })
+          daily: daily
         };
+        settingSet('weather.city', city);
       } catch (e) {
-        if (!alive) return;
+        if (!alive || seq !== loadSeq) return;
         data = simulatedWeather(city);
       }
       render();
     }
     searchBtn.addEventListener('click', function () { load(input.value); });
+    refreshBtn.addEventListener('click', function () { load((data && data.query) || input.value); });
     input.addEventListener('keydown', function (e) { if (e.key === 'Enter') load(input.value); });
-    cBtn.addEventListener('click', function () { unit = 'C'; render(); });
-    fBtn.addEventListener('click', function () { unit = 'F'; render(); });
-    load((ctx.args && ctx.args.city) || 'Boston');
-    return { el: el, onClose: function () { alive = false; } };
+    cBtn.addEventListener('click', function () { unit = 'C'; settingSet('weather.unit', unit); render(); });
+    fBtn.addEventListener('click', function () { unit = 'F'; settingSet('weather.unit', unit); render(); });
+    load(startCity);
+    return {
+      el: el,
+      onClose: function () { alive = false; loadSeq++; },
+      onArgs: function (args) {
+        if (args && args.city) { input.value = args.city; load(args.city); }
+      }
+    };
   }
 
   /* ================= 4) Mail ================= */
@@ -792,17 +1029,40 @@
   function createMail(ctx) {
     injectStyle();
     var el = h('div', 'ad-root');
-    var userName = (ctx.user && (ctx.user.name || ctx.user.username)) || 'you';
+    /* core passes ctx.user as the username string; tolerate an object too */
+    var userName = (typeof ctx.user === 'string' && ctx.user) ||
+      (ctx.user && (ctx.user.name || ctx.user.username)) || 'you';
+    var identity = userName + '@solstice.local';
     var bar = h('div', 'toolbar ad-row'); bar.style.padding = '10px 14px';
     var composeBtn = btn('btn btn-primary', '✎ Compose');
     var search = h('input', 'ad-input field ad-grow');
     search.type = 'search'; search.placeholder = 'Search this folder…'; search.setAttribute('aria-label', 'Search mail');
     bar.append(composeBtn, search);
     var layout = h('div', 'mail-layout');
+    layout.dataset.view = 'list'; /* narrow windows show one pane at a time */
     var foldersEl = h('div', 'mail-folders sidebar');
-    var listEl = h('div', 'mail-list');
+    var listWrap = h('div', 'mail-list');
+    var listHead = h('div', 'mail-listhead ad-row');
+    listHead.style.padding = '10px 12px 0';
+    var foldersBackBtn = btn('btn btn-ghost mail-back', '‹ Folders');
+    listHead.append(foldersBackBtn);
+    var listEl = h('div', '');
+    listEl.style.overflow = 'auto'; listEl.style.flex = '1'; listEl.style.minHeight = '0';
+    listWrap.append(listHead, listEl);
     var pane = h('div', 'mail-pane');
-    layout.append(foldersEl, listEl, pane);
+    layout.append(foldersEl, listWrap, pane);
+    function setView(v) { layout.dataset.view = v; }
+    foldersBackBtn.addEventListener('click', function () { setView('folders'); });
+    function backBtn() {
+      var b = btn('btn btn-ghost mail-back', '‹ Messages');
+      b.style.marginBottom = '10px';
+      b.addEventListener('click', function () { setView('list'); });
+      return b;
+    }
+    function showPaneMessage(text) {
+      pane.textContent = '';
+      pane.append(backBtn(), h('p', 'ad-muted', text));
+    }
     el.append(bar, layout);
 
     var FOLDERS = ['Inbox', 'Sent', 'Drafts', 'Trash'];
@@ -812,13 +1072,37 @@
       var res = await fsWriteFile(ctx, 'Documents', 'Mail.json', JSON.stringify({ v: 1, messages: messages }, null, 2));
       if (res && res.ok === false && ctx.notify) ctx.notify('Mail', 'Could not save: ' + (res.error || 'storage error'));
     }
+    function sanitize(list) {
+      var seenIds = {}, out = [];
+      list.forEach(function (m) {
+        if (!m || typeof m !== 'object') return;
+        var id = typeof m.id === 'string' && m.id && !seenIds[m.id] ? m.id : uid('m');
+        seenIds[id] = true;
+        out.push({
+          id: id,
+          folder: FOLDERS.indexOf(m.folder) >= 0 ? m.folder : 'Inbox',
+          from: String(m.from == null ? '' : m.from),
+          to: String(m.to == null ? '' : m.to),
+          subject: String(m.subject == null ? '' : m.subject),
+          body: String(m.body == null ? '' : m.body),
+          ts: typeof m.ts === 'number' && isFinite(m.ts) ? m.ts : Date.now(),
+          read: !!m.read
+        });
+      });
+      return out;
+    }
     async function load() {
       var raw = await fsReadFile(ctx, 'Documents', 'Mail.json');
       if (raw) {
         try {
           var parsed = JSON.parse(raw);
-          if (parsed && Array.isArray(parsed.messages)) { messages = parsed.messages; return; }
-        } catch (e) { /* reseed below */ }
+          if (parsed && Array.isArray(parsed.messages)) { messages = sanitize(parsed.messages); return; }
+          throw new Error('unexpected shape');
+        } catch (e) {
+          /* never silently destroy a corrupt store: keep a backup copy */
+          await fsWriteFile(ctx, 'Documents', 'Mail.backup.json', raw);
+          if (ctx.notify) ctx.notify('Mail', 'Mail.json was unreadable; backed up to Documents/Mail.backup.json.');
+        }
       }
       messages = mailSeed(userName);
       await persist();
@@ -841,10 +1125,18 @@
         b.append(h('span', '', f));
         var n = unread(f);
         if (n) b.append(h('span', 'mail-badge', String(n)));
-        b.addEventListener('click', function () { folder = f; selectedId = null; render(); });
+        b.addEventListener('click', function () { folder = f; selectedId = null; render(); setView('list'); });
         foldersEl.append(b);
       });
-      var note = h('p', 'ad-muted', 'Local simulation — saved to Documents/Mail.json.');
+      var markReadBtn = btn('btn btn-ghost', 'Mark folder read');
+      markReadBtn.addEventListener('click', async function () {
+        var changed = false;
+        messages.forEach(function (m) { if (m.folder === folder && !m.read) { m.read = true; changed = true; } });
+        if (changed) await persist();
+        render();
+      });
+      foldersEl.append(markReadBtn);
+      var note = h('p', 'ad-muted', 'Signed in as ' + identity + '. Local simulation — saved to Documents/Mail.json.');
       foldersEl.append(note);
     }
     function renderList() {
@@ -866,10 +1158,12 @@
 
     function openMessage(m) {
       selectedId = m.id;
+      setView('pane');
       if (m.folder === 'Drafts') { showCompose(m); render(); return; }
       if (!m.read) { m.read = true; persist(); }
       render();
       pane.textContent = '';
+      pane.append(backBtn());
       var subj = h('h2', '', m.subject || '(no subject)'); subj.style.margin = '0 0 6px';
       pane.append(subj);
       pane.append(h('div', 'ad-muted', 'From: ' + m.from + '  ·  To: ' + m.to));
@@ -895,13 +1189,17 @@
           messages = messages.filter(function (x) { return x.id !== m.id; });
         } else { m.folder = 'Trash'; }
         selectedId = null; await persist(); render();
-        pane.textContent = ''; pane.append(h('p', 'ad-muted', 'Message deleted.'));
+        showPaneMessage('Message deleted.');
+        setView('list');
       });
     }
 
     function showCompose(draft, prefill) {
+      setView('pane');
       pane.textContent = '';
+      pane.append(backBtn());
       pane.append(h('h2', '', draft ? 'Edit draft' : 'New message'));
+      pane.append(h('p', 'ad-muted', 'From: ' + identity));
       var to = h('input', 'ad-input field mail-field'); to.placeholder = 'To'; to.setAttribute('aria-label', 'Recipient');
       to.value = draft ? draft.to : (prefill && prefill.to) || '';
       var subj = h('input', 'ad-input field mail-field'); subj.placeholder = 'Subject'; subj.setAttribute('aria-label', 'Subject');
@@ -922,10 +1220,25 @@
         if (draft) { draft.to = to.value; draft.subject = subj.value; draft.body = bodyTa.value; draft.ts = Date.now(); }
         else messages.unshift({ id: uid('m'), folder: 'Drafts', from: userName, to: to.value, subject: subj.value, body: bodyTa.value, ts: Date.now(), read: true });
         await persist(); folder = 'Drafts'; selectedId = null; render();
-        pane.textContent = ''; pane.append(h('p', 'ad-muted', 'Draft saved.'));
+        showPaneMessage('Draft saved.');
+        setView('list');
       });
-      discardBtn.addEventListener('click', function () {
-        pane.textContent = ''; pane.append(h('p', 'ad-muted', 'Compose discarded. Select a message to read it.'));
+      discardBtn.addEventListener('click', async function () {
+        var dirty = to.value.trim() || subj.value.trim() || bodyTa.value.trim();
+        if (dirty && window.Sol && Sol.UI && Sol.UI.confirm) {
+          var ok = await Sol.UI.confirm({
+            title: draft ? 'Discard this draft?' : 'Discard this message?',
+            body: draft ? 'The saved draft will be deleted.' : 'Your unsent text will be lost.',
+            danger: true
+          });
+          if (!ok) return;
+        }
+        if (draft) {
+          messages = messages.filter(function (x) { return x.id !== draft.id; });
+          await persist(); render();
+        }
+        showPaneMessage('Compose discarded. Select a message to read it.');
+        setView('list');
       });
       sendBtn.addEventListener('click', async function () {
         var recipient = to.value.trim();
@@ -935,8 +1248,13 @@
         messages.unshift({ id: uid('m'), folder: 'Sent', from: userName, to: recipient, subject: subject, body: bodyTa.value, ts: Date.now(), read: true });
         await persist();
         folder = 'Sent'; selectedId = null; render();
-        pane.textContent = ''; pane.append(h('p', 'ad-muted', 'Message sent to ' + recipient + '. A reply may arrive shortly…'));
+        var toSelf = recipient.toLowerCase() === userName.toLowerCase() ||
+          recipient.toLowerCase() === identity.toLowerCase();
+        showPaneMessage('Message sent to ' + recipient + '.' +
+          (toSelf ? ' (That is you, so no auto-reply.)' : ' A reply may arrive shortly…'));
+        setView('list');
         if (ctx.notify) ctx.notify('Mail sent', 'To ' + recipient + ': ' + subject);
+        if (toSelf) return;
         var timer = setTimeout(async function () {
           messages.unshift({
             id: uid('m'), folder: 'Inbox', from: recipient, to: userName,
@@ -957,10 +1275,18 @@
     load().then(function () {
       if (!alive) return;
       render();
-      pane.textContent = '';
-      pane.append(h('p', 'ad-muted', 'Select a message to read it, or compose a new one.'));
+      showPaneMessage('Select a message to read it, or compose a new one.');
+      if (ctx.args && ctx.args.compose) showCompose(null, ctx.args);
     });
-    return { el: el, onClose: function () { alive = false; /* pending auto-replies still land in the FS + notify */ } };
+    return {
+      el: el,
+      onClose: function () { alive = false; /* pending auto-replies still land in the FS + notify */ },
+      onArgs: function (args) {
+        if (!args) return;
+        if (args.folder && FOLDERS.indexOf(args.folder) >= 0) { folder = args.folder; selectedId = null; render(); setView('list'); }
+        if (args.compose) showCompose(null, args);
+      }
+    };
   }
 
   /* ================= 5) Maps ================= */
@@ -989,8 +1315,9 @@
     var bar = h('div', 'toolbar ad-row'); bar.style.padding = '10px 14px';
     var search = h('input', 'ad-input field'); search.type = 'search';
     search.placeholder = 'Search places…'; search.setAttribute('aria-label', 'Search places');
-    search.setAttribute('list', 'maps-place-list');
-    var datalist = h('datalist'); datalist.id = 'maps-place-list';
+    var listId = uid('maps-place-list');
+    search.setAttribute('list', listId);
+    var datalist = h('datalist'); datalist.id = listId;
     MAP_PLACES.forEach(function (p) { var o = h('option'); o.value = p.name; datalist.append(o); });
     var goBtn = btn('btn btn-primary', 'Go');
     var fromSel = h('select', 'ad-input field'); fromSel.setAttribute('aria-label', 'Route from');
@@ -1014,13 +1341,16 @@
     });
     modeBtns.Walk.setAttribute('aria-pressed', 'true');
     var routeBtn = btn('btn', 'Route');
+    var swapBtn = btn('btn btn-ghost', 'Swap', 'Swap route start and destination');
     var clearBtn = btn('btn btn-ghost', 'Clear route');
     bar.append(search, datalist, goBtn, h('span', 'ad-muted', 'From'), fromSel,
-      h('span', 'ad-muted', 'To'), toSel, modeSeg, routeBtn, clearBtn);
+      h('span', 'ad-muted', 'To'), toSel, modeSeg, routeBtn, swapBtn, clearBtn);
+    var savedBar = h('div', 'maps-saved');
     var wrap = h('div', 'maps-wrap');
     var canvas = h('canvas', 'maps-canvas');
     canvas.setAttribute('role', 'img');
-    canvas.setAttribute('aria-label', 'Stylized city map. Drag to pan, scroll to zoom, tap a pin for details.');
+    canvas.tabIndex = 0;
+    canvas.setAttribute('aria-label', 'Stylized city map. Drag to pan, scroll or pinch to zoom, tap a pin for details. Arrow keys pan, plus and minus zoom, Enter selects the nearest place.');
     var label = h('div', 'maps-label', 'Stylized map — not to scale');
     var zoomBox = h('div', 'maps-zoom');
     var zin = btn('', '+', 'Zoom in'), zout = btn('', '−', 'Zoom out'), zhome = btn('', '⌂', 'Reset view');
@@ -1030,10 +1360,50 @@
     var status = h('div', 'ad-muted', 'Drag to pan · scroll or use +/− to zoom · tap a pin for details.');
     status.style.padding = '8px 14px';
     status.setAttribute('aria-live', 'polite');
-    el.append(bar, wrap, status);
+    el.append(bar, savedBar, wrap, status);
 
     var view = { cx: 500, cy: 360, scale: 0.9 }; /* world 1000x720 */
     var selected = null, route = null, alive = true;
+    /* saved places persist per user in Settings */
+    var saved = [];
+    try {
+      var rawSaved = ctx.settings && ctx.settings.get ? ctx.settings.get('maps.saved', []) : [];
+      if (Array.isArray(rawSaved)) {
+        saved = rawSaved.filter(function (name, idx) {
+          return MAP_PLACES.some(function (pl) { return pl.name === name; }) && rawSaved.indexOf(name) === idx;
+        });
+      }
+    } catch (e) { saved = []; }
+    function persistSaved() {
+      try { if (ctx.settings && ctx.settings.set) ctx.settings.set('maps.saved', saved.slice()); } catch (e) {}
+    }
+    function isSaved(name) { return saved.indexOf(name) >= 0; }
+    function renderSaved() {
+      savedBar.textContent = '';
+      savedBar.append(h('strong', '', '★ Saved'));
+      if (!saved.length) {
+        savedBar.append(h('span', 'ad-muted', 'No saved places yet — tap a pin, then “Save place”.'));
+        return;
+      }
+      saved.forEach(function (name) {
+        var chip = btn('maps-chip', '★ ' + name, 'Go to saved place ' + name);
+        chip.addEventListener('click', function () {
+          var place = findPlace(name);
+          if (!place) return;
+          view.cx = place.x; view.cy = place.y; view.scale = Math.max(view.scale, 1.2); clampView();
+          showCard(place);
+        });
+        var remove = btn('maps-chip', '×', 'Remove saved place ' + name);
+        remove.addEventListener('click', function () {
+          saved = saved.filter(function (n) { return n !== name; });
+          persistSaved(); renderSaved();
+          if (selected && selected.name === name) showCard(selected);
+          status.textContent = name + ' removed from saved places.';
+          draw();
+        });
+        savedBar.append(chip, remove);
+      });
+    }
     function phase() {
       try {
         var sky = ctx.sky || (window.Sol && Sol.Sky);
@@ -1103,13 +1473,13 @@
       g.textAlign = 'center';
       MAP_PLACES.forEach(function (p) {
         var isSel = selected && selected.name === p.name;
-        g.fillStyle = isSel ? '#2f7fe0' : pal.pin;
+        g.fillStyle = isSel ? '#2f7fe0' : isSaved(p.name) ? '#e8a020' : pal.pin;
         g.beginPath(); g.arc(p.x, p.y - 14, isSel ? 13 : 10, 0, Math.PI * 2); g.fill();
         g.beginPath(); g.moveTo(p.x - 8, p.y - 8); g.lineTo(p.x + 8, p.y - 8); g.lineTo(p.x, p.y + 6); g.closePath(); g.fill();
         g.fillStyle = '#fff'; g.beginPath(); g.arc(p.x, p.y - 14, 4.5, 0, Math.PI * 2); g.fill();
         g.font = '600 ' + Math.max(11, 13 / Math.max(view.scale, 0.55)) + 'px system-ui, sans-serif';
         g.fillStyle = pal.label;
-        g.fillText(p.name, p.x, p.y + 24);
+        g.fillText((isSaved(p.name) ? '★ ' : '') + p.name, p.x, p.y + 24);
       });
     }
     function toWorld(clientX, clientY) {
@@ -1134,8 +1504,20 @@
       var row = h('div', 'ad-row');
       var fromBtn = btn('btn', 'Route from here');
       var toBtn = btn('btn', 'Route to here');
+      var saveBtn = btn('btn', isSaved(p.name) ? '★ Saved' : 'Save place',
+        isSaved(p.name) ? p.name + ' is saved' : 'Save ' + p.name);
+      saveBtn.setAttribute('aria-pressed', String(isSaved(p.name)));
       var closeBtn = btn('btn btn-ghost', 'Close');
-      row.append(fromBtn, toBtn, closeBtn); card.append(row);
+      row.append(fromBtn, toBtn, saveBtn, closeBtn); card.append(row);
+      saveBtn.addEventListener('click', function () {
+        if (isSaved(p.name)) {
+          status.textContent = p.name + ' is in your ★ Saved row — use its × there to remove it.';
+          return;
+        }
+        saved.push(p.name);
+        persistSaved(); renderSaved(); showCard(p);
+        status.textContent = p.name + ' saved — find it in the ★ Saved row.';
+      });
       fromBtn.addEventListener('click', function () { fromSel.value = p.name; drawRoute(true); });
       toBtn.addEventListener('click', function () { toSel.value = p.name; drawRoute(true); });
       closeBtn.addEventListener('click', function () { card.style.display = 'none'; selected = null; draw(); });
@@ -1144,10 +1526,18 @@
     }
     function findPlace(name) {
       name = (name || '').trim().toLowerCase();
+      if (!name) return null; /* empty search must not jump to the first place */
       return MAP_PLACES.find(function (p) { return p.name.toLowerCase() === name; }) ||
+        MAP_PLACES.find(function (p) { return p.name.toLowerCase().indexOf(name) === 0; }) ||
         MAP_PLACES.find(function (p) { return p.name.toLowerCase().indexOf(name) >= 0; }) || null;
     }
     function goSearch() {
+      if (!search.value.trim()) {
+        status.textContent = 'Type a place name, then Go. Places: ' +
+          MAP_PLACES.map(function (x) { return x.name; }).join(', ') + '.';
+        search.focus();
+        return;
+      }
       var p = findPlace(search.value);
       if (!p) { status.textContent = 'No place matches “' + search.value + '”. Try: ' + MAP_PLACES.map(function (x) { return x.name; }).join(', ') + '.'; return; }
       view.cx = p.x; view.cy = p.y; view.scale = Math.max(view.scale, 1.2); clampView();
@@ -1174,46 +1564,106 @@
     goBtn.addEventListener('click', goSearch);
     search.addEventListener('keydown', function (e) { if (e.key === 'Enter') goSearch(); });
     routeBtn.addEventListener('click', function () { drawRoute(true); });
+    swapBtn.addEventListener('click', function () {
+      var tmp = fromSel.value; fromSel.value = toSel.value; toSel.value = tmp;
+      if (route) drawRoute(false);
+      else status.textContent = 'Route endpoints swapped: ' + fromSel.value + ' → ' + toSel.value + '.';
+    });
     clearBtn.addEventListener('click', function () { route = null; status.textContent = 'Route cleared.'; draw(); });
     zin.addEventListener('click', function () { view.scale *= 1.25; clampView(); draw(); });
     zout.addEventListener('click', function () { view.scale /= 1.25; clampView(); draw(); });
     zhome.addEventListener('click', function () { view = { cx: 500, cy: 360, scale: 0.9 }; draw(); });
     canvas.addEventListener('wheel', function (e) {
       e.preventDefault();
-      view.scale *= e.deltaY < 0 ? 1.12 : 0.89; clampView(); draw();
+      var anchor = toWorld(e.clientX, e.clientY); /* keep the point under the cursor fixed */
+      view.scale *= e.deltaY < 0 ? 1.12 : 0.89; clampView();
+      var r = canvas.getBoundingClientRect();
+      view.cx = anchor.x - (e.clientX - r.left - r.width / 2) / view.scale;
+      view.cy = anchor.y - (e.clientY - r.top - r.height / 2) / view.scale;
+      clampView(); draw();
     }, { passive: false });
-    var drag = null;
+    canvas.addEventListener('keydown', function (e) {
+      var step = 90 / view.scale, handled = true;
+      if (e.key === 'ArrowLeft') view.cx -= step;
+      else if (e.key === 'ArrowRight') view.cx += step;
+      else if (e.key === 'ArrowUp') view.cy -= step;
+      else if (e.key === 'ArrowDown') view.cy += step;
+      else if (e.key === '+' || e.key === '=') view.scale *= 1.25;
+      else if (e.key === '-' || e.key === '_') view.scale /= 1.25;
+      else if (e.key === 'Enter') {
+        var best = null, bestD = Infinity;
+        MAP_PLACES.forEach(function (pl) {
+          var d = Math.hypot(pl.x - view.cx, pl.y - view.cy);
+          if (d < bestD) { bestD = d; best = pl; }
+        });
+        if (best) showCard(best);
+      }
+      else handled = false;
+      if (handled) { e.preventDefault(); clampView(); draw(); }
+    });
+    var drag = null, pointers = {}, pinch = null;
     canvas.addEventListener('pointerdown', function (e) {
-      drag = { x: e.clientX, y: e.clientY, cx: view.cx, cy: view.cy, moved: false };
-      canvas.setPointerCapture(e.pointerId);
+      pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+      var ids = Object.keys(pointers);
+      if (ids.length === 2) {
+        var a = pointers[ids[0]], b = pointers[ids[1]];
+        pinch = { dist: Math.hypot(a.x - b.x, a.y - b.y), scale: view.scale,
+                  mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, cx: view.cx, cy: view.cy };
+        drag = null;
+      } else if (ids.length === 1) {
+        drag = { x: e.clientX, y: e.clientY, cx: view.cx, cy: view.cy, moved: false };
+      }
     });
     canvas.addEventListener('pointermove', function (e) {
+      if (!pointers[e.pointerId]) return;
+      pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+      var ids = Object.keys(pointers);
+      if (pinch && ids.length >= 2) {
+        var a = pointers[ids[0]], b = pointers[ids[1]];
+        var dist = Math.hypot(a.x - b.x, a.y - b.y);
+        if (pinch.dist > 0 && dist > 0) view.scale = pinch.scale * dist / pinch.dist;
+        view.cx = pinch.cx - ((a.x + b.x) / 2 - pinch.mx) / view.scale;
+        view.cy = pinch.cy - ((a.y + b.y) / 2 - pinch.my) / view.scale;
+        clampView(); draw();
+        return;
+      }
       if (!drag) return;
       var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
       if (Math.abs(dx) + Math.abs(dy) > 4) drag.moved = true;
       view.cx = drag.cx - dx / view.scale; view.cy = drag.cy - dy / view.scale;
       clampView(); draw();
     });
-    canvas.addEventListener('pointerup', function (e) {
-      if (drag && !drag.moved) {
+    function pointerEnd(e) {
+      var wasPinch = !!pinch;
+      delete pointers[e.pointerId];
+      if (Object.keys(pointers).length < 2) pinch = null;
+      if (!wasPinch && drag && !drag.moved && e.type === 'pointerup') {
         var w = toWorld(e.clientX, e.clientY);
         var best = null, bestD = 42 / view.scale;
-        MAP_PLACES.forEach(function (p) {
-          var d = Math.hypot(p.x - w.x, p.y - w.y);
-          if (d < bestD) { bestD = d; best = p; }
+        MAP_PLACES.forEach(function (pl) {
+          var d = Math.hypot(pl.x - w.x, pl.y - w.y);
+          if (d < bestD) { bestD = d; best = pl; }
         });
         if (best) showCard(best);
       }
-      drag = null;
-    });
+      if (!Object.keys(pointers).length) drag = null;
+    }
+    canvas.addEventListener('pointerup', pointerEnd);
+    canvas.addEventListener('pointercancel', pointerEnd);
     var ro = ('ResizeObserver' in window) ? new ResizeObserver(function () { if (alive) draw(); }) : null;
     if (ro) ro.observe(wrap);
     var skyTimer = setInterval(function () { if (alive) draw(); }, 60000);
+    renderSaved();
+    showCard(findPlace((ctx.args && ctx.args.place) || 'Central Station') || MAP_PLACES[0]);
     requestAnimationFrame(draw);
     return {
       el: el,
       onResize: function () { draw(); },
-      onClose: function () { alive = false; clearInterval(skyTimer); if (ro) ro.disconnect(); }
+      onClose: function () { alive = false; clearInterval(skyTimer); if (ro) ro.disconnect(); },
+      onArgs: function (args) {
+        if (args && args.place) { search.value = args.place; goSearch(); }
+      }
     };
   }
 
@@ -1248,6 +1698,8 @@
     var openBtn = btn('btn', 'Open');
     var runBtn = btn('btn btn-primary', '▶ Run');
     bar.append(exampleSel, nameInput, saveBtn, openSel, openBtn, runBtn);
+    var tabBar = h('div', 'code-tabs'); tabBar.setAttribute('role', 'tablist');
+    tabBar.setAttribute('aria-label', 'Open files');
     var main = h('div', 'code-main');
     var editWrap = h('div', 'code-edit');
     var lines = h('div', 'code-lines', '1');
@@ -1262,47 +1714,151 @@
     consoleEl.setAttribute('aria-live', 'polite');
     right.append(frame, consoleEl);
     main.append(editWrap, right);
-    var status = h('div', 'ad-muted', 'Ctrl+Enter runs · Tab inserts spaces · saves go to Projects/.');
+    var status = h('div', 'ad-muted', 'Ctrl+Enter runs · Tab indents, Shift+Tab outdents · each tab keeps its own code · saves go to Projects/.');
     status.style.padding = '7px 14px';
-    el.append(bar, main, status);
+    el.append(bar, tabBar, main, status);
 
-    function syncLines() {
+    /* ---- tabs: every open file keeps its own buffer; nothing is
+       overwritten by opening an example or another file ---- */
+    var tabs = [], activeId = null, alive = true, untitledSeq = 1;
+    function activeTab() { return tabs.find(function (t) { return t.id === activeId; }) || null; }
+    function syncFromEditor() {
+      var t = activeTab();
+      if (t) { t.code = area.value; t.name = nameInput.value; }
+    }
+    function renderTabs() {
+      tabBar.textContent = '';
+      tabs.forEach(function (t) {
+        var wrap = h('span', 'code-tab');
+        if (t.id === activeId) wrap.setAttribute('aria-selected', 'true');
+        var label = btn('', t.name + (t.dirty ? ' •' : ''), 'Switch to tab ' + t.name + (t.dirty ? ' (unsaved changes)' : ''));
+        label.setAttribute('role', 'tab');
+        label.setAttribute('aria-selected', String(t.id === activeId));
+        label.addEventListener('click', function () { switchTab(t.id); });
+        var close = btn('', '×', 'Close tab ' + t.name);
+        close.addEventListener('click', function () { closeTab(t.id); });
+        wrap.append(label, close);
+        tabBar.append(wrap);
+      });
+      var newBtn = btn('btn btn-ghost', '+ New tab');
+      newBtn.addEventListener('click', function () {
+        var name = 'untitled' + (untitledSeq === 1 ? '' : '-' + untitledSeq) + '.html';
+        untitledSeq++;
+        openTab(name, CODE_EXAMPLES.hello.code.replace('Hello, SolsticeOS', name), true);
+      });
+      tabBar.append(newBtn);
+    }
+    function showActive(runPreview) {
+      var t = activeTab();
+      if (!t) return;
+      area.value = t.code;
+      nameInput.value = t.name;
+      syncLines(true);
+      renderTabs();
+      if (runPreview) run();
+    }
+    function switchTab(id) {
+      if (id === activeId) return;
+      syncFromEditor();
+      activeId = id;
+      showActive(true);
+      var t = activeTab();
+      status.textContent = 'Switched to ' + (t ? t.name : '') + '.';
+    }
+    async function closeTab(id) {
+      var t = tabs.find(function (x) { return x.id === id; });
+      if (!t) return;
+      if (t.dirty && window.Sol && Sol.UI && Sol.UI.confirm) {
+        var ok = await Sol.UI.confirm({
+          title: 'Close ' + t.name + '?',
+          body: 'This tab has unsaved changes that will be lost.',
+          danger: true
+        });
+        if (!ok) return;
+      }
+      var idx = tabs.indexOf(t);
+      tabs = tabs.filter(function (x) { return x.id !== id; });
+      if (!tabs.length) {
+        tabs.push({ id: uid('tab'), name: 'hello.html', code: CODE_EXAMPLES.hello.code, dirty: false, savedName: null });
+        activeId = tabs[0].id;
+      } else if (activeId === id) {
+        activeId = tabs[Math.max(0, idx - 1)].id;
+      }
+      showActive(true);
+      status.textContent = 'Closed ' + t.name + '.';
+    }
+    function openTab(name, code, dirty) {
+      syncFromEditor();
+      var existing = tabs.find(function (t) { return t.name === name; });
+      if (existing && !existing.dirty) {
+        existing.code = code;
+        activeId = existing.id;
+      } else {
+        var t = { id: uid('tab'), name: name, code: code, dirty: !!dirty, savedName: dirty ? null : name };
+        tabs.push(t);
+        activeId = t.id;
+      }
+      showActive(true);
+    }
+
+    var lastLineCount = 0;
+    function syncLines(force) {
       var count = area.value.split('\n').length;
-      var nums = [];
-      for (var i = 1; i <= count; i++) nums.push(i);
-      lines.textContent = nums.join('\n');
+      if (force || count !== lastLineCount) {
+        lastLineCount = count;
+        var nums = [];
+        for (var i = 1; i <= count; i++) nums.push(i);
+        lines.textContent = nums.join('\n');
+      }
       lines.scrollTop = area.scrollTop;
     }
-    area.addEventListener('input', syncLines);
+    area.addEventListener('input', function () {
+      var t = activeTab();
+      if (t) { t.code = area.value; if (!t.dirty) { t.dirty = true; renderTabs(); } }
+      syncLines(false);
+    });
+    nameInput.addEventListener('input', function () {
+      var t = activeTab();
+      if (t) { t.name = nameInput.value; renderTabs(); }
+    });
     area.addEventListener('scroll', function () { lines.scrollTop = area.scrollTop; });
     area.addEventListener('keydown', function (e) {
       if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); run(); }
-      else if (e.key === 'Tab') {
+      else if (e.key === 'Tab' && !e.shiftKey) {
         e.preventDefault();
-        var s = area.selectionStart;
-        area.setRangeText('  ', s, area.selectionEnd, 'end');
-        syncLines();
+        area.setRangeText('  ', area.selectionStart, area.selectionEnd, 'end');
+        area.dispatchEvent(new Event('input', { bubbles: true }));
+      } else if (e.key === 'Tab' && e.shiftKey) {
+        e.preventDefault();
+        var start = area.value.lastIndexOf('\n', area.selectionStart - 1) + 1;
+        var indent = /^ {1,2}/.exec(area.value.slice(start, start + 2));
+        if (indent) {
+          area.setRangeText('', start, start + indent[0].length, 'preserve');
+          area.dispatchEvent(new Event('input', { bubbles: true }));
+        }
       }
     });
     function logLine(text, isErr) {
-      var line = h('div', isErr ? 'code-err' : '', text);
+      var line = h('div', isErr ? 'code-err' : '', String(text).slice(0, 2000));
       consoleEl.append(line);
+      while (consoleEl.children.length > 200) consoleEl.firstChild.remove(); /* flood cap */
       consoleEl.scrollTop = consoleEl.scrollHeight;
     }
     function onMessage(e) {
       if (e.source !== frame.contentWindow) return; /* origin/source check */
       var d = e.data;
-      if (!d || d.type !== 'sol-console') return;
+      if (!d || d.type !== 'sol-console' || typeof d.text !== 'string') return;
       logLine((d.level === 'error' ? '✖ ' : d.level === 'warn' ? '⚠ ' : '') + d.text, d.level === 'error');
     }
     window.addEventListener('message', onMessage);
     function run() {
+      syncFromEditor();
       consoleEl.textContent = '';
       logLine('— running ' + (nameInput.value || 'preview') + ' —');
       var hook = '<script>(function(){function send(level,args){try{parent.postMessage({type:"sol-console",level:level,text:Array.prototype.map.call(args,function(a){try{return typeof a==="object"?JSON.stringify(a):String(a)}catch(e){return String(a)}}).join(" ")},"*")}catch(e){}}["log","warn","error","info"].forEach(function(l){var orig=console[l];console[l]=function(){send(l,arguments);if(orig)orig.apply(console,arguments)}});window.addEventListener("error",function(ev){send("error",[ev.message+" (line "+ev.lineno+")"])});})();<\/script>';
       var code = area.value;
-      var injected = /<head[^>]*>/i.test(code)
-        ? code.replace(/<head[^>]*>/i, function (m) { return m + hook; })
+      var injected = /<head(\s[^>]*)?>/i.test(code)
+        ? code.replace(/<head(\s[^>]*)?>/i, function (m) { return m + hook; })
         : hook + code;
       frame.srcdoc = injected;
       status.textContent = 'Preview running (sandboxed). Console output below it.';
@@ -1310,7 +1866,10 @@
     runBtn.addEventListener('click', run);
     exampleSel.addEventListener('change', function () {
       var ex = CODE_EXAMPLES[exampleSel.value];
-      if (ex) { area.value = ex.code; nameInput.value = exampleSel.value + '.html'; syncLines(); run(); }
+      if (ex) {
+        openTab(exampleSel.value + '.html', ex.code, false);
+        status.textContent = 'Example “' + ex.label + '” opened in its own tab.';
+      }
     });
     async function refreshOpen() {
       var files = await fsListFiles(ctx, 'Projects');
@@ -1319,10 +1878,24 @@
       files.forEach(function (f) { var o = h('option', '', f.name); o.value = f.name; openSel.append(o); });
     }
     saveBtn.addEventListener('click', async function () {
-      var name = (nameInput.value || '').trim() || 'untitled.html';
+      syncFromEditor();
+      var t = activeTab();
+      var name = (nameInput.value || '').trim().replace(/[\\/]/g, '-') || 'untitled.html';
       if (!/\.[a-z0-9]+$/i.test(name)) name += '.html';
       nameInput.value = name;
+      if (t) t.name = name;
+      /* confirm before overwriting a different existing file */
+      var existing = await fsFindFile(ctx, 'Projects', name);
+      if (existing && (!t || t.savedName !== name) && window.Sol && Sol.UI && Sol.UI.confirm) {
+        var ok = await Sol.UI.confirm({
+          title: 'Overwrite Projects/' + name + '?',
+          body: 'A file with that name already exists in Projects.',
+          danger: true
+        });
+        if (!ok) { status.textContent = 'Save cancelled — Projects/' + name + ' untouched.'; return; }
+      }
       var res = await fsWriteFile(ctx, 'Projects', name, area.value);
+      if (res.ok && t) { t.dirty = false; t.savedName = name; renderTabs(); }
       status.textContent = res.ok ? 'Saved Projects/' + name + '.' : 'Save failed: ' + (res.error || 'unknown error');
       if (res.ok && ctx.notify) ctx.notify('Code saved', 'Projects/' + name);
       refreshOpen();
@@ -1332,22 +1905,26 @@
       if (!name) { status.textContent = 'Nothing to open in Projects yet — save first.'; return; }
       var content = await fsReadFile(ctx, 'Projects', name);
       if (content == null) { status.textContent = 'Could not read Projects/' + name + '.'; return; }
-      area.value = content; nameInput.value = name; syncLines(); run();
-      status.textContent = 'Opened Projects/' + name + '.';
+      openTab(name, content, false);
+      status.textContent = 'Opened Projects/' + name + ' in its own tab.';
     });
-    area.value = CODE_EXAMPLES.hello.code;
-    syncLines(); refreshOpen(); run();
-    if (ctx.args && ctx.args.fileId) {
-      (async function () {
-        var fs = fsOf(ctx);
-        var node = fs && fs.get ? await fs.get(ctx.args.fileId) : null;
-        if (node) {
-          var content = await fsReadNode(ctx, node);
-          if (content != null) { area.value = content; nameInput.value = node.name; syncLines(); run(); }
-        }
-      })();
+    tabs.push({ id: uid('tab'), name: 'hello.html', code: CODE_EXAMPLES.hello.code, dirty: false, savedName: null });
+    activeId = tabs[0].id;
+    showActive(true);
+    refreshOpen();
+    async function openFileId(fileId) {
+      var fs = fsOf(ctx);
+      var node = fs && fs.get ? await fs.get(fileId) : null;
+      if (!node || !alive) return;
+      var content = await fsReadNode(ctx, node);
+      if (content != null && alive) openTab(node.name, content, false);
     }
-    return { el: el, onClose: function () { window.removeEventListener('message', onMessage); frame.srcdoc = ''; } };
+    if (ctx.args && ctx.args.fileId) openFileId(ctx.args.fileId);
+    return {
+      el: el,
+      onClose: function () { alive = false; window.removeEventListener('message', onMessage); frame.srcdoc = ''; },
+      onArgs: function (args) { if (args && args.fileId) openFileId(args.fileId); }
+    };
   }
 
   /* ================= 7) Spreadsheet ================= */
@@ -1406,13 +1983,15 @@
     var wrap = h('div', 'sheet-wrap');
     var table = h('table', 'sheet-table');
     wrap.append(table);
-    var status = h('div', 'ad-muted', 'Formulas: =SUM(A1:A5) =AVG(…) =MIN(…) =MAX(…) cell refs and + − * / ( ). Enter moves down.');
+    var status = h('div', 'ad-muted', 'Formulas: =SUM(A1:A5) =AVG(…) =MIN(…) =MAX(…) =COUNT(…) =ROUND(x,2) cell refs and + − * / ( ). Enter moves down, Tab moves right.');
     status.style.padding = '8px 14px'; status.setAttribute('aria-live', 'polite');
     el.append(bar, formulaBar, wrap, status);
 
     var data = {}; /* ref -> raw string */
     var inputs = {}; /* ref -> input element */
     var selected = 'A1';
+    var dirty = false; /* edits since last save/load/sample */
+    var suppressChange = {}; /* ref -> raw committed via keydown (trailing blur change must not overwrite the formula) */
 
     /* header */
     var thead = h('thead'), hrow = h('tr');
@@ -1436,13 +2015,32 @@
             inp.value = data[ref] || '';
             formulaInput.value = data[ref] || '';
           });
-          inp.addEventListener('change', function () { setCell(ref, inp.value); });
+          inp.addEventListener('change', function () {
+            if (suppressChange[ref] !== undefined) {
+              var committed = suppressChange[ref];
+              delete suppressChange[ref];
+              if (inp.value !== committed) return; /* value was rewritten to the computed result */
+            }
+            setCell(ref, inp.value);
+          });
+          inp.addEventListener('blur', function () {
+            inp.value = displayValue(ref); /* raw formula only while editing */
+          });
           inp.addEventListener('keydown', function (e) {
             var next = null;
-            if (e.key === 'Enter') next = cellRef(col, Math.min(SHEET_ROWS - 1, row + 1));
+            if (e.key === 'Enter') next = cellRef(col, e.shiftKey ? Math.max(0, row - 1) : Math.min(SHEET_ROWS - 1, row + 1));
+            else if (e.key === 'Tab') next = cellRef(e.shiftKey ? Math.max(0, col - 1) : Math.min(SHEET_COLS - 1, col + 1), row);
             else if (e.key === 'ArrowDown' && row < SHEET_ROWS - 1) next = cellRef(col, row + 1);
             else if (e.key === 'ArrowUp' && row > 0) next = cellRef(col, row - 1);
-            if (next) { e.preventDefault(); setCell(ref, inp.value); inputs[next].focus(); inputs[next].select(); }
+            else if (e.key === 'ArrowRight' && col < SHEET_COLS - 1 &&
+                     inp.selectionStart === inp.value.length) next = cellRef(col + 1, row);
+            else if (e.key === 'ArrowLeft' && col > 0 && inp.selectionStart === 0) next = cellRef(col - 1, row);
+            if (next) {
+              e.preventDefault();
+              suppressChange[ref] = inp.value;
+              setCell(ref, inp.value);
+              inputs[next].focus(); inputs[next].select();
+            }
           });
           td.append(inp); tr.append(td);
         })(cc, r);
@@ -1451,11 +2049,16 @@
     }
     table.append(tbody);
 
-    function numericValue(ref, seen) {
+    /* Evaluation is memoized per recalc pass: each formula cell is computed
+       at most once per pass, so layered ranges like An=SUM(A1:A(n-1)) cost
+       O(cells + range sizes), not 2^n. Errors are cached too — a cell that
+       errors through a cycle or a bad dependency errors the same way when
+       reached directly. The cache is rebuilt on every edit (setCell/load). */
+    function numericValue(ref, seen, cache) {
       var raw = data[ref];
       if (raw == null || raw === '') return 0;
       if (raw.charAt(0) === '=') {
-        var v = evaluate(ref, seen);
+        var v = evaluate(ref, seen, cache);
         if (typeof v !== 'number') throw new Error('#VALUE!');
         return v;
       }
@@ -1463,17 +2066,22 @@
       if (isNaN(n)) throw new Error('#VALUE!');
       return n;
     }
-    function evaluate(ref, seen) {
+    function evaluate(ref, seen, cache) {
+      if (cache && Object.prototype.hasOwnProperty.call(cache, ref)) {
+        var hit = cache[ref];
+        if (hit.error) throw new Error(hit.error);
+        return hit.value;
+      }
       seen = seen || {};
       if (seen[ref]) throw new Error('#CIRC!');
       seen[ref] = true;
       var raw = data[ref] || '';
       try {
-        return parseArithmetic(raw.slice(1),
+        var value = parseArithmetic(raw.slice(1),
           function (name) {
             var p = parseRef(name);
             if (!p || p.col < 0 || p.col >= SHEET_COLS || p.row < 0 || p.row >= SHEET_ROWS) throw new Error('#REF!');
-            return numericValue(name, Object.assign({}, seen));
+            return numericValue(name, seen, cache);
           },
           function (a, b) {
             var pa = parseRef(a), pb = parseRef(b);
@@ -1484,37 +2092,56 @@
                 if (cc2 < 0 || cc2 >= SHEET_COLS || rr < 0 || rr >= SHEET_ROWS) throw new Error('#REF!');
                 var cellRaw = data[cellRef(cc2, rr)];
                 if (cellRaw == null || cellRaw === '') continue; /* ranges skip blanks */
-                vals.push(numericValue(cellRef(cc2, rr), Object.assign({}, seen)));
+                if (cellRaw.charAt(0) !== '=' && isNaN(Number(cellRaw))) continue; /* and text, like Excel */
+                vals.push(numericValue(cellRef(cc2, rr), seen, cache));
               }
             return vals;
           });
+        if (cache) cache[ref] = { value: value };
+        return value;
+      } catch (e) {
+        if (cache) cache[ref] = { error: e.message };
+        throw e;
       } finally { delete seen[ref]; }
     }
-    function displayValue(ref) {
+    function displayValue(ref, cache) {
       var raw = data[ref];
       if (raw == null || raw === '') return '';
       if (raw.charAt(0) !== '=') return raw;
-      try { return fmtNum(evaluate(ref, {})); }
+      try { return fmtNum(evaluate(ref, {}, cache || {})); }
       catch (e) { return /^#/.test(e.message) ? e.message : '#VALUE!'; }
     }
     function recalc() {
+      var cache = {}; /* one memo table for the whole pass */
       Object.keys(inputs).forEach(function (ref) {
         if (document.activeElement === inputs[ref]) return;
-        var v = displayValue(ref);
-        inputs[ref].value = v;
+        var raw = data[ref];
+        if (raw == null || raw === '') {
+          if (inputs[ref].value !== '') inputs[ref].value = '';
+          return;
+        }
+        if (raw.charAt(0) !== '=') {
+          if (inputs[ref].value !== raw) inputs[ref].value = raw;
+          inputs[ref].classList.toggle('sheet-num', !isNaN(Number(raw)));
+          return;
+        }
+        var v = displayValue(ref, cache);
+        if (inputs[ref].value !== v) inputs[ref].value = v;
         inputs[ref].classList.toggle('sheet-num', v !== '' && !isNaN(Number(v)));
       });
       if (document.activeElement !== formulaInput) formulaInput.value = data[selected] || '';
+      return cache;
     }
     function setCell(ref, value) {
       value = String(value == null ? '' : value);
+      if ((data[ref] || '') !== value) dirty = true;
       if (value === '') delete data[ref]; else data[ref] = value;
-      recalc();
+      var cache = recalc();
       /* change fires while the cell may still be focused; show the result */
-      if (inputs[ref]) inputs[ref].value = displayValue(ref);
-      var shown = displayValue(ref);
+      var shown = displayValue(ref, cache);
+      if (inputs[ref]) inputs[ref].value = shown;
       status.textContent = ref + (value.charAt(0) === '=' ? ' → ' + shown : value ? ' = ' + value : ' cleared') +
-        '. Formulas: =SUM(A1:A5) =AVG(…) =MIN(…) =MAX(…) refs and arithmetic.';
+        '. Formulas: =SUM(A1:A5) =AVG(…) =MIN(…) =MAX(…) =COUNT(…) refs and arithmetic.';
     }
     formulaInput.addEventListener('change', function () { setCell(selected, formulaInput.value); });
     formulaInput.addEventListener('keydown', function (e) {
@@ -1529,6 +2156,7 @@
           data[k.toUpperCase()] = String(obj[k]);
       });
       recalc();
+      dirty = false;
       status.textContent = note;
     }
     function sample() {
@@ -1541,7 +2169,17 @@
         A6: 'Average line', D6: '=AVG(D2:D4)'
       }, 'Sample data loaded — edit any cell and totals recalculate.');
     }
-    sampleBtn.addEventListener('click', sample);
+    sampleBtn.addEventListener('click', async function () {
+      if (dirty && window.Sol && Sol.UI && Sol.UI.confirm) {
+        var ok = await Sol.UI.confirm({
+          title: 'Replace sheet with sample data?',
+          body: 'Your unsaved edits will be lost.',
+          danger: true
+        });
+        if (!ok) return;
+      }
+      sample();
+    });
     clearBtn.addEventListener('click', async function () {
       if (window.Sol && Sol.UI && Sol.UI.confirm) {
         var ok = await Sol.UI.confirm({ title: 'Clear sheet?', body: 'All cells will be emptied (saved files are untouched).', danger: true });
@@ -1551,16 +2189,21 @@
     });
     async function refreshLoad() {
       var files = await fsListFiles(ctx, 'Documents');
-      var sheets = files.filter(function (f) { return /\.(json|csv)$/i.test(f.name) && !/^(Notes|Tasks|Mail)\.json$/i.test(f.name); });
+      var sheets = files.filter(function (f) { return /\.(json|csv)$/i.test(f.name) && !/^(Notes|Tasks|Mail)(\.backup)?\.json$/i.test(f.name); });
       loadSel.textContent = '';
       if (!sheets.length) { var o = h('option', '', '(no sheets in Documents)'); o.value = ''; loadSel.append(o); return; }
       sheets.forEach(function (f) { var o = h('option', '', f.name); o.value = f.name; loadSel.append(o); });
     }
     saveBtn.addEventListener('click', async function () {
-      var name = (nameInput.value || '').trim() || 'Sheet.json';
+      var name = (nameInput.value || '').trim().replace(/[\\/]/g, '-') || 'Sheet.json';
       if (!/\.json$/i.test(name)) name += '.json';
+      if (/^(Notes|Tasks|Mail)(\.backup)?\.json$/i.test(name)) {
+        status.textContent = name + ' belongs to another app — pick a different sheet name.';
+        return;
+      }
       nameInput.value = name;
       var res = await fsWriteFile(ctx, 'Documents', name, JSON.stringify({ v: 1, cells: data }, null, 2));
+      if (res.ok) dirty = false;
       status.textContent = res.ok ? 'Saved Documents/' + name + '.' : 'Save failed: ' + (res.error || 'unknown error');
       if (res.ok && ctx.notify) ctx.notify('Sheet saved', 'Documents/' + name);
       refreshLoad();
@@ -1591,10 +2234,10 @@
         var p = parseRef(ref);
         if (p) { maxRow = Math.max(maxRow, p.row); maxCol = Math.max(maxCol, p.col); }
       });
-      var lines = [];
+      var lines = [], cache = {};
       for (var r = 0; r <= maxRow; r++) {
         var row = [];
-        for (var c = 0; c <= maxCol; c++) row.push(csvEscape(displayValue(cellRef(c, r))));
+        for (var c = 0; c <= maxCol; c++) row.push(csvEscape(displayValue(cellRef(c, r), cache)));
         lines.push(row.join(','));
       }
       var csv = lines.join('\n');
@@ -1611,26 +2254,36 @@
 
     sample();
     refreshLoad();
-    if (ctx.args && ctx.args.fileId) {
-      (async function () {
-        var fs = fsOf(ctx);
-        var node = fs && fs.get ? await fs.get(ctx.args.fileId) : null;
-        if (!node) return;
-        var content = await fsReadNode(ctx, node);
-        if (content == null) return;
-        if (/\.csv$/i.test(node.name)) { importCSV(content, 'Imported ' + node.name + '.'); nameInput.value = node.name.replace(/\.csv$/i, '.json'); }
-        else {
-          try { var p = JSON.parse(content); loadData(p.cells || p, 'Loaded ' + node.name + '.'); nameInput.value = node.name; }
-          catch (e) { /* keep sample */ }
-        }
-      })();
+    async function openFileId(fileId) {
+      var fs = fsOf(ctx);
+      var node = fs && fs.get ? await fs.get(fileId) : null;
+      if (!node) return;
+      var content = await fsReadNode(ctx, node);
+      if (content == null) return;
+      if (/\.csv$/i.test(node.name)) { importCSV(content, 'Imported ' + node.name + '.'); nameInput.value = node.name.replace(/\.csv$/i, '.json'); }
+      else {
+        try {
+          var p = JSON.parse(content);
+          if (!p || typeof p !== 'object' || !(p.cells && typeof p.cells === 'object')) {
+            status.textContent = node.name + ' is not a sheet file — not loaded.';
+            return;
+          }
+          loadData(p.cells, 'Loaded ' + node.name + '.');
+          nameInput.value = node.name;
+        } catch (e) { status.textContent = node.name + ' is not a valid sheet file.'; }
+      }
     }
-    return { el: el, onClose: function () {} };
+    if (ctx.args && ctx.args.fileId) openFileId(ctx.args.fileId);
+    return {
+      el: el,
+      onClose: function () {},
+      onArgs: function (args) { if (args && args.fileId) openFileId(args.fileId); }
+    };
   }
 
   /* ---------- registration ---------- */
   Sol.registerApp({ id: 'calculator', title: 'Calculator', icon: 'calculator', category: 'Tools',
-    keywords: 'math arithmetic numbers', width: 380, height: 560, create: createCalculator });
+    keywords: 'math arithmetic numbers', width: 380, height: 640, create: createCalculator });
   Sol.registerApp({ id: 'clock', title: 'Clock', icon: 'clock', category: 'Tools',
     keywords: 'world calendar stopwatch timer alarm time', width: 820, height: 560, create: createClock });
   Sol.registerApp({ id: 'weather', title: 'Weather', icon: 'weather', category: 'Explore',

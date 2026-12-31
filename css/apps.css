@@ -1096,3 +1096,534 @@
   .chess-root .chess-moves{min-height:64px}
   .app-toolbar{padding:8px 10px}
 }
+
+/* ==========================================================================
+   POLISH-1 — app interiors (append-only override layer; no class renames)
+   Reality check: most interiors are styled by <style> blocks the app JS
+   injects at runtime (apps-a/b/c/d, daw, games, whiteboard), appended
+   AFTER this sheet — so every rule below is scoped under .win-body to win
+   on specificity, never !important (except vs. injected !important).
+   Design: one sky, glass over it. The window already pays for backdrop
+   blur; interiors add NO new blur except floating map/browser cards.
+   Depth comes from glass-tint scrims + inset top light + warm shadow.
+   Contrast floor: secondary text never below ~78% ink / .78 opacity;
+   semantic colors use os.css --danger/--ok/--warn (ink-mixed, phase-safe);
+   text on accent fills uses --on-accent (white-on-amber was illegible).
+   Targets >=40px (dense grids get expanded hit areas), inputs >=16px.
+   ========================================================================== */
+
+/* ---------- interior surface + rhythm ---------- */
+.win-body .app-root,.win-body .files-root,.win-body .editor-root,.win-body .notes-root,
+.win-body .tasks-root,.win-body .settings-root,.win-body .monitor-root,.win-body .store-root,
+.win-body .help-root,.win-body .browser-root,.win-body .paint-root,.win-body .photos-root,
+.win-body .music-root,.win-body .ad-root,.win-body .chess-root,.win-body .snake-root,
+.win-body .mine-root{
+  background:linear-gradient(180deg,color-mix(in srgb,var(--glass) 20%,transparent),
+    color-mix(in srgb,var(--glass) 8%,transparent) 180px,transparent 420px);
+  box-shadow:inset 0 1px 0 color-mix(in srgb,var(--ink) 10%,transparent)}
+.win-body .app-toolbar,.win-body .toolbar,.win-body .files-toolbar,.win-body .editor-toolbar,
+.win-body .notes-toolbar,.win-body .tasks-toolbar,.win-body .browser-toolbar,
+.win-body .paint-toolbar,.win-body .photos-toolbar,.win-body .music-toolbar{
+  padding:10px 12px;gap:8px;border-bottom:1px solid var(--line);
+  background:color-mix(in srgb,var(--glass) 30%,transparent)}
+.win-body .app-toolbar>*,.win-body .toolbar>*{min-width:0}
+.win-body .app-statusbar,.win-body .files-status,.win-body .editor-status,
+.win-body .notes-status,.win-body .tasks-status,.win-body .browser-status,
+.win-body .paint-status,.win-body .photos-info{
+  padding:7px 12px;font-size:12.5px;opacity:1;color:var(--ink-dim);
+  border-top:1px solid var(--line);background:color-mix(in srgb,var(--glass) 24%,transparent)}
+.win-body .app-sidebar,.win-body .files-sidebar,.win-body .notes-sidebar,.win-body .tasks-sidebar{
+  padding:12px 9px;border-right:1px solid var(--line);
+  background:color-mix(in srgb,var(--glass) 34%,transparent)}
+.win-body .app-sidebar-title,.win-body .files-side-title,.win-body .notes-side-title,
+.win-body .tasks-side-title{opacity:1;color:var(--ink-dim);font-weight:700;padding:8px 10px 5px}
+.win-body .app-title,.win-body .settings-h,.win-body .monitor-h,.win-body .store-h,
+.win-body .help-h{letter-spacing:-.015em}
+.win-body .app-subtitle,.win-body .settings-sub,.win-body .monitor-sub,.win-body .store-sub,
+.win-body .help-sub,.win-body .app-muted{opacity:1;color:var(--ink-dim)}
+.win-body .app-divider{background:var(--line)}
+
+/* ---------- controls: 40px targets, states, focus ---------- */
+.win-body .btn{min-height:40px;border-radius:11px}
+.win-body .btn-icon{width:40px;height:40px;min-height:40px}
+.win-body .btn-small{min-height:40px;padding:7px 13px;border-radius:10px}
+.win-body .btn-small.btn-icon{width:40px;height:40px;min-height:40px}
+.win-body .btn:disabled,.win-body .btn.disabled{opacity:.55;box-shadow:none}
+.win-body button:disabled{cursor:not-allowed}
+.win-body button.chip,.win-body .store-chip,.win-body .maps-chip,.win-body .clock-tab,
+.win-body .sheet-tab,.win-body .browser-bookmark,.win-body .ad-seg button,
+.win-body .settings-seg button,.win-body .chess-seg button,.win-body .chess-diff button{
+  min-height:40px}
+.win-body button.chip{padding:8px 15px}
+.win-body .settings-seg,.win-body .chess-seg,.win-body .chess-diff{border-radius:12px;padding:3px}
+.win-body .settings-seg button,.win-body .chess-seg button,.win-body .chess-diff button{
+  border-radius:9px;padding:8px 15px}
+.win-body .app-nav-item,.win-body .files-place,.win-body .tasks-listbtn,
+.win-body .sidebar-item{min-height:42px;border-radius:11px}
+.win-body .app-nav-item.is-active,.win-body .files-place.is-active,
+.win-body .tasks-listbtn.is-active,.win-body .sidebar-item.active{
+  background:var(--accent-tint);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 42%,transparent)}
+.win-body .app-count,.win-body .tasks-count{opacity:1;color:var(--ink-dim);
+  background:color-mix(in srgb,var(--ink) 13%,transparent);font-weight:650}
+.win-body .app-badge{color:var(--accent-ink)}
+.win-body .app-badge.warn{color:var(--warn)}.win-body .app-badge.danger{color:var(--danger)}
+.win-body .app-badge.ok{color:var(--ok)}
+.win-body .app-avatar{color:var(--on-accent)}
+.win-body :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.win-body .sheet-cell:focus-visible,.win-body .chess-sq:focus-visible,
+.win-body .mine-cell:focus-visible{outline-offset:-2px}
+@media (hover:none){
+  .win-body .store-card:hover,.win-body .notes-card:hover,.win-body .photos-thumb:hover,
+  .win-body .browser-start-card:hover{transform:none}
+}
+
+/* ---------- inputs / selects / sliders: 16px, clean glass, visible focus ---------- */
+.win-body input[type="text"],.win-body input[type="search"],.win-body input[type="email"],
+.win-body input[type="password"],.win-body input[type="number"],.win-body input[type="url"],
+.win-body select,.win-body .files-input,.win-body .editor-input,.win-body .notes-input,
+.win-body .tasks-input,.win-body .files-select,.win-body .editor-select,.win-body .notes-select,
+.win-body .tasks-select,.win-body .ad-input,.win-body .browser-url,.win-body .paint-select,
+.win-body .app-search input,.win-body .store-search input,.win-body .sheet-formula input,
+.win-body .editor-findbar input,.win-body .tasks-add input[type="text"]{
+  font-size:16px;min-height:42px;border-radius:11px;color:var(--ink);
+  background:color-mix(in srgb,var(--glass) 58%,transparent);
+  border:1px solid var(--glass-border);max-width:100%}
+.win-body input::placeholder,.win-body textarea::placeholder{
+  color:color-mix(in srgb,var(--ink) 62%,transparent);opacity:1}
+.win-body input[type="text"]:focus,.win-body input[type="search"]:focus,
+.win-body input[type="email"]:focus,.win-body input[type="number"]:focus,
+.win-body input[type="url"]:focus,.win-body select:focus,.win-body .ad-input:focus,
+.win-body .browser-url:focus,.win-body .app-search input:focus,.win-body .store-search input:focus{
+  border-color:var(--accent);box-shadow:var(--ring);outline:none;
+  background:color-mix(in srgb,var(--glass) 72%,transparent)}
+.win-body select{cursor:pointer}
+.win-body select option{color:#1c1c22;background:#f4f1ea}
+.win-body input[type="range"]{accent-color:var(--accent);min-height:40px;cursor:pointer}
+.win-body .settings-slider,.win-body .monitor-slider{height:40px}
+.win-body input[type="checkbox"],.win-body input[type="radio"]{width:22px;height:22px}
+.win-body .editor-area,.win-body .code-area{font-size:16px;line-height:1.6}
+.win-body .notes-body-input,.win-body .mail-compose-body{font-size:16px;line-height:1.65}
+.win-body .settings-json{font-size:16px;border-radius:12px;
+  background:color-mix(in srgb,var(--glass) 55%,transparent)}
+.win-body .settings-file{font-size:14px;min-height:40px}
+
+/* ---------- scrollbars + empty states ---------- */
+.win-body *{scrollbar-width:thin;
+  scrollbar-color:color-mix(in srgb,var(--ink) 36%,transparent) transparent}
+.win-body *::-webkit-scrollbar{width:10px;height:10px}
+.win-body *::-webkit-scrollbar-thumb{border-radius:99px;border:2.5px solid transparent;
+  background-clip:content-box;background-color:color-mix(in srgb,var(--ink) 34%,transparent)}
+.win-body *::-webkit-scrollbar-thumb:hover{background-color:color-mix(in srgb,var(--ink) 52%,transparent)}
+.win-body *::-webkit-scrollbar-track{background:transparent}
+.win-body .app-empty,.win-body .files-empty,.win-body .notes-empty,.win-body .tasks-empty,
+.win-body .photos-empty,.win-body .store-empty{
+  padding:48px 24px;opacity:1;color:var(--ink-dim);text-align:center}
+.win-body .app-empty-title{color:var(--ink)}
+
+/* ---------- Files / Editor / Notes / Tasks ---------- */
+.win-body .files-crumbs{padding:6px 10px;border-bottom:1px solid var(--line)}
+.win-body .files-crumb{min-height:40px;padding:8px 10px;border-radius:9px;
+  max-width:220px;overflow:hidden;text-overflow:ellipsis}
+.win-body .files-crumb-sep{opacity:.65}
+.win-body .files-grid{gap:10px;padding:16px}
+.win-body .files-card,.win-body .files-tile{border-radius:15px;padding:16px 8px 12px;gap:7px}
+.win-body .files-card:hover,.win-body .files-tile:hover{background:var(--hover)}
+.win-body .files-card.is-selected,.win-body .files-tile.is-selected,.win-body .files-row.is-selected{
+  background:var(--accent-tint);border-color:color-mix(in srgb,var(--accent) 55%,transparent);
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 45%,transparent)}
+.win-body .files-card-icon,.win-body .files-tile-icon{display:grid;place-items:center;
+  width:62px;height:62px;border-radius:17px;color:var(--accent-ink);
+  background:color-mix(in srgb,var(--accent) 16%,transparent);
+  box-shadow:inset 0 1px 0 color-mix(in srgb,var(--ink) 14%,transparent),
+    0 4px 12px color-mix(in srgb,var(--ink) 16%,transparent)}
+.win-body .files-card-icon svg,.win-body .files-tile-icon svg{width:30px;height:30px}
+.win-body .files-card-name,.win-body .files-tile-name{font-size:13px;font-weight:580}
+.win-body .files-card-meta,.win-body .files-tile-meta,.win-body .files-row-meta{opacity:1;color:var(--ink-dim)}
+.win-body .files-row{min-height:46px;border-radius:11px}
+.win-body .files-preview{border-left:1px solid var(--line);padding:18px 16px;
+  background:color-mix(in srgb,var(--glass) 36%,transparent)}
+.win-body .files-preview-icon{display:grid;place-items:center;width:84px;height:84px;margin:4px auto 0;
+  border-radius:22px;color:var(--accent-ink);background:color-mix(in srgb,var(--accent) 15%,transparent)}
+.win-body .files-preview-icon svg{width:42px;height:42px}
+.win-body .files-preview-meta{opacity:1;color:var(--ink-dim)}
+.win-body .files-preview-text{background:color-mix(in srgb,var(--glass) 55%,transparent);
+  border:1px solid var(--line)}
+.win-body .editor-tabs{padding:8px 10px 0}
+.win-body .editor-tab{min-height:40px;border-radius:11px 11px 0 0;
+  border-color:var(--line);background:color-mix(in srgb,var(--ink) 6%,transparent);
+  color:var(--ink-dim);max-width:240px}
+.win-body .editor-tab.is-active{background:color-mix(in srgb,var(--glass) 62%,transparent);color:var(--ink)}
+.win-body .editor-tab-close{position:relative;width:28px;height:28px;border-radius:8px;flex:none}
+.win-body .editor-tab-close::after{content:"";position:absolute;inset:-6px}
+.win-body .editor-wrap,.win-body .code-edit{background:color-mix(in srgb,var(--glass) 40%,transparent)}
+.win-body .editor-gutter,.win-body .code-lines{opacity:1;color:color-mix(in srgb,var(--ink) 68%,transparent);
+  font-size:14px;line-height:1.6;border-right:1px solid var(--line)}
+.win-body .editor-preview{line-height:1.7}
+.win-body .editor-preview-empty{opacity:1;color:var(--ink-dim)}
+.win-body .editor-picker-row{min-height:44px}
+.win-body .editor-picker-path{opacity:1;color:var(--ink-dim)}
+.win-body .notes-list{gap:8px;padding:4px}
+.win-body .notes-item,.win-body .notes-card{border-radius:14px;padding:12px 14px;
+  border-color:var(--line);background:color-mix(in srgb,var(--glass) 46%,transparent);
+  box-shadow:0 4px 14px color-mix(in srgb,var(--ink) 10%,transparent)}
+.win-body .notes-item:hover,.win-body .notes-card:hover{background:color-mix(in srgb,var(--glass) 62%,transparent)}
+.win-body .notes-item.is-active,.win-body .notes-card.is-active{
+  border-color:color-mix(in srgb,var(--accent) 60%,transparent);
+  box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 45%,transparent)}
+.win-body .notes-item-snippet,.win-body .notes-snippet{opacity:1;color:var(--ink-dim);font-size:13px}
+.win-body .notes-item-date,.win-body .notes-meta{opacity:1;color:var(--ink-dim)}
+.win-body .notes-chip,.win-body .notes-swatch{position:relative;width:30px;height:30px}
+.win-body .notes-chip::after,.win-body .notes-swatch::after{content:"";position:absolute;inset:-5px;border-radius:50%}
+.win-body .tasks-row{min-height:54px;border-radius:14px;padding:10px 13px;border-color:var(--line);
+  background:color-mix(in srgb,var(--glass) 44%,transparent)}
+.win-body .tasks-check{width:26px;height:26px}
+.win-body .tasks-title.is-done,.win-body .tasks-row.is-done .tasks-label{opacity:.72}
+.win-body .tasks-badge,.win-body .tasks-due{opacity:1;color:var(--ink-dim);font-weight:650;padding:3px 10px}
+.win-body .tasks-badge.is-overdue,.win-body .tasks-due.overdue{
+  background:color-mix(in srgb,var(--danger) 20%,transparent);color:var(--danger)}
+.win-body .tasks-badge.is-today,.win-body .tasks-due.today{
+  background:color-mix(in srgb,var(--warn) 24%,transparent);color:var(--warn)}
+.win-body .tasks-priority{min-height:40px;border-radius:99px;padding:6px 12px}
+.win-body .tasks-priority.is-high{background:color-mix(in srgb,var(--danger) 26%,transparent);color:var(--danger)}
+
+/* ---------- Terminal (dark room at every phase) ---------- */
+.win-body .term-root{background:linear-gradient(180deg,#141b29,#0d1320);color:#e6eef9}
+.win-body .term-scroll{padding:16px 18px;font-size:13.5px;line-height:1.65}
+.win-body .term-dim{opacity:.82}
+.win-body .term-input{font-size:16px;min-height:28px}
+
+/* ---------- Settings / Monitor / Store / Help ---------- */
+.win-body .settings-scroll{max-width:780px;margin:0 auto;width:100%;padding:22px 22px 30px}
+.win-body .settings-card,.win-body .monitor-card,.win-body .store-card,.win-body .help-card{
+  border-radius:16px;padding:17px;border-color:var(--line);
+  background:color-mix(in srgb,var(--glass) 48%,transparent);
+  box-shadow:inset 0 1px 0 color-mix(in srgb,var(--ink) 9%,transparent),
+    0 6px 18px color-mix(in srgb,var(--ink) 10%,transparent)}
+.win-body .settings-card h3,.win-body .monitor-card h3,.win-body .help-card h3{
+  display:flex;align-items:center;gap:9px}
+.win-body .settings-section{margin-bottom:18px}
+.win-body .settings-row{min-height:52px;padding:10px 0;gap:10px 16px}
+.win-body .settings-hint{opacity:1;color:var(--ink-dim);font-size:12.5px;line-height:1.5}
+.win-body .settings-nav{width:184px;padding:14px 10px;border-right:1px solid var(--line);
+  background:color-mix(in srgb,var(--glass) 32%,transparent)}
+.win-body .settings-nav button{min-height:44px;border-radius:11px}
+.win-body .settings-nav button.active{background:var(--accent-tint);font-weight:650;
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 40%,transparent)}
+.win-body .settings-switch{width:54px;height:34px}
+.win-body .settings-switch::after{width:26px;height:26px}
+.win-body .settings-switch[aria-checked="true"]::after{left:23px}
+.win-body .settings-swatch{width:40px;height:40px}
+.win-body .settings-danger{color:var(--danger)}
+.win-body .settings-status-err{color:var(--danger)}
+.win-body .monitor-scroll,.win-body .store-scroll,.win-body .help-scroll{padding:20px 22px 28px}
+.win-body .monitor-stat .monitor-k,.win-body .monitor-stat .monitor-note,
+.win-body .monitor-proc-meta{opacity:1;color:var(--ink-dim)}
+.win-body .monitor-canvas{border-radius:12px;border:1px solid var(--line)}
+.win-body .monitor-proc{min-height:52px;border-radius:12px;padding:9px 10px}
+.win-body .monitor-proc-icon{width:40px;height:40px;border-radius:11px;color:var(--accent-ink);
+  background:color-mix(in srgb,var(--accent) 16%,transparent)}
+.win-body .monitor-proc-state{color:var(--accent-ink)}
+.win-body .monitor-kill{color:var(--danger)}
+.win-body .store-toolbar{padding:16px 18px 0}
+.win-body .store-chips{padding:12px 18px 0}
+.win-body .store-grid{gap:14px}
+.win-body .store-card{gap:10px;transition:transform .16s ease,box-shadow .16s ease}
+@media (hover:hover){.win-body .store-card:hover{transform:translateY(-2px);
+  box-shadow:0 14px 30px color-mix(in srgb,var(--ink) 18%,transparent)}}
+.win-body .store-icon{width:50px;height:50px;border-radius:14px;color:var(--accent-ink);
+  background:color-mix(in srgb,var(--accent) 18%,transparent)}
+.win-body .store-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.win-body .store-cat,.win-body .store-rating-note{opacity:1;color:var(--ink-dim)}
+.win-body .store-badge{color:var(--accent-ink)}
+.win-body .store-stars{color:var(--accent-ink)}
+.win-body .store-stars .store-star-off{opacity:.45}
+.win-body .store-modal-back{background:rgba(8,12,20,.5)}
+.win-body .store-modal{border-radius:18px;padding:20px;color:var(--ink);
+  background:color-mix(in srgb,var(--glass) 92%,transparent);border-color:var(--glass-border);
+  box-shadow:0 22px 54px rgba(8,12,20,.4)}
+.win-body .store-meta dt{opacity:1;color:var(--ink-dim)}
+.win-body .help-hero{padding:26px 14px 18px}
+.win-body .help-version{opacity:1;color:var(--ink-dim)}
+.win-body .help-table td{padding:9px 6px;border-bottom-color:var(--line)}
+.win-body .help-kbd,.win-body .app-kbd{background:color-mix(in srgb,var(--ink) 9%,transparent);
+  border-color:var(--glass-border)}
+.win-body .help-app{min-height:46px;border-radius:11px}
+.win-body .help-app .help-app-cat{opacity:1;color:var(--ink-dim)}
+.win-body .help-tips li{margin:7px 0;line-height:1.55}
+
+/* ---------- Browser / Paint / Photos / Music ---------- */
+.win-body .browser-tabbar{padding:9px 10px 0}
+.win-body .browser-tab-open{min-height:40px}
+.win-body .browser-url{height:44px;border-radius:99px;padding:8px 16px}
+.win-body .browser-quick{padding:2px 12px 9px}
+.win-body .browser-bookmarks{padding:6px 12px 12px}
+.win-body .browser-bookmark-row .btn{min-height:40px}
+.win-body .browser-banner{color:var(--ink);border-radius:16px;padding:18px;
+  background:color-mix(in srgb,var(--glass) 94%,transparent);border-color:var(--glass-border)}
+.win-body .browser-start-card{border-radius:16px;padding:18px;min-height:92px;
+  transition:transform .15s ease,background .15s ease}
+.win-body .browser-start-card:hover{background:rgba(255,255,255,.24)}
+@media (hover:hover){.win-body .browser-start-card:hover{transform:translateY(-2px)}}
+.win-body .browser-start-search input{min-height:48px;border-radius:13px}
+.win-body .paint-tool{width:44px;height:44px;border-radius:12px}
+.win-body .paint-swatch{position:relative;width:30px;height:30px;min-width:30px;border-radius:9px}
+.win-body .paint-swatch::after{content:"";position:absolute;inset:-5px}
+.win-body .paint-colorinput{width:46px;height:40px;border-radius:10px}
+.win-body .paint-canvaswrap{padding:18px;
+  background:conic-gradient(color-mix(in srgb,var(--ink) 8%,transparent) 25%,transparent 0 50%,
+    color-mix(in srgb,var(--ink) 8%,transparent) 0 75%,transparent 0) 0 0/22px 22px}
+.win-body .paint-canvas{border-radius:8px}
+.win-body .photos-grid{gap:12px;padding:16px}
+.win-body .photos-card{border-radius:15px;padding:9px;border:1px solid var(--line);
+  background:color-mix(in srgb,var(--glass) 42%,transparent)}
+.win-body .photos-card img{border-radius:10px}
+.win-body .photos-card-meta{opacity:1;color:var(--ink-dim)}
+.win-body .photos-fav-badge{color:var(--accent-ink)}
+.win-body .photos-viewer{background:rgba(10,15,24,.9);border-radius:0}
+.win-body .music-viz{border-radius:14px;border:1px solid var(--line)}
+.win-body .music-track{min-height:58px;border-radius:13px;padding:8px 11px}
+.win-body .music-track:hover{background:var(--hover)}
+.win-body .music-track-sub{opacity:1;color:var(--ink-dim)}
+.win-body .music-track[aria-current="true"] .music-track-sub{color:inherit;opacity:.85}
+.win-body .music-queue-chip{min-height:38px;padding:3px 5px 3px 13px}
+.win-body .music-now-mood{opacity:1;color:var(--ink-dim)}
+
+/* ---------- Calculator / Clock / Weather ---------- */
+.win-body .calc-display{border-radius:16px;padding:18px 16px 14px;border-color:var(--line);
+  background:color-mix(in srgb,var(--glass) 55%,transparent);
+  box-shadow:inset 0 1px 0 color-mix(in srgb,var(--ink) 10%,transparent)}
+.win-body .calc-expr{opacity:1;color:var(--ink-dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.win-body .calc-val{font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.win-body .calc-val.calc-err{color:var(--danger)}
+.win-body .calc-keys{gap:9px}
+.win-body .calc-key{min-height:58px;border-radius:15px;border-color:var(--line);
+  background:color-mix(in srgb,var(--glass) 52%,transparent);
+  box-shadow:inset 0 1px 0 color-mix(in srgb,var(--ink) 10%,transparent)}
+.win-body .calc-key:hover{background:var(--hover)}
+.win-body .calc-op{color:var(--accent-ink);background:color-mix(in srgb,var(--accent) 16%,transparent)}
+.win-body .calc-eq{color:var(--on-accent);background:var(--accent);
+  box-shadow:0 8px 20px color-mix(in srgb,var(--accent) 42%,transparent)}
+.win-body .calc-tape div{min-height:42px;align-items:center;border-bottom-color:var(--line)}
+.win-body .clock-big{letter-spacing:-.03em}
+.win-body .clock-cal{gap:5px}
+.win-body .clock-cal div,.win-body .clock-cal button{min-height:44px;border-radius:11px;
+  display:flex;align-items:center;justify-content:center}
+.win-body .clock-cal .clock-today{color:var(--on-accent)}
+.win-body .clock-cal .clock-dim{opacity:.55}
+.win-body .clock-dow{opacity:1;color:var(--ink-dim)}
+.win-body .ad-card{border-radius:15px;padding:15px;border-color:var(--line);
+  background:color-mix(in srgb,var(--glass) 46%,transparent);
+  box-shadow:inset 0 1px 0 color-mix(in srgb,var(--ink) 9%,transparent)}
+.win-body .ad-muted{opacity:1;color:var(--ink-dim);font-size:12.5px;line-height:1.5}
+.win-body .wx-hero{padding:6px 2px}
+.win-body .wx-temp{letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.win-body .wx-strip{padding:6px 2px 10px;scrollbar-width:none}
+.win-body .wx-strip::-webkit-scrollbar{display:none}
+.win-body .wx-hour{min-width:78px;padding:13px 6px}
+.win-body .weather-hero{color:#fff;
+  background:linear-gradient(180deg,rgba(10,18,32,.34),rgba(10,18,32,.12) 55%,rgba(10,18,32,.3)),
+    linear-gradient(160deg,var(--sky-top),var(--sky-mid) 58%,var(--sky-horizon));
+  text-shadow:0 1px 10px rgba(8,14,24,.45)}
+.win-body .weather-hour-pop{color:var(--accent-ink)}
+.win-body .store-hero{color:#fff;text-shadow:0 1px 10px rgba(8,14,24,.4)}
+
+/* ---------- Mail / Maps / Code / Sheet ---------- */
+.win-body .mail-folders{width:184px;padding:14px 10px;border-right:1px solid var(--line);
+  background:color-mix(in srgb,var(--glass) 32%,transparent)}
+.win-body .mail-folder{min-height:44px;border-radius:11px;padding:10px 12px}
+.win-body .mail-folder[aria-pressed="true"]{background:var(--accent-tint);
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 40%,transparent)}
+.win-body .mail-badge{color:var(--on-accent);min-width:24px;text-align:center}
+.win-body .mail-list{border-right:1px solid var(--line)}
+.win-body .mail-item{border-bottom:1px solid var(--line);padding:13px 14px;min-height:64px}
+.win-body .mail-item:hover{background:var(--hover)}
+.win-body .mail-item[aria-pressed="true"]{background:var(--accent-tint);
+  box-shadow:inset 3px 0 0 var(--accent)}
+.win-body .mail-snip{opacity:1;color:var(--ink-dim);font-size:12.5px}
+.win-body .mail-pane{padding:22px 24px}
+.win-body .mail-body{max-width:68ch;line-height:1.7;font-size:15px}
+.win-body .mail-field{margin-bottom:11px}
+.win-body .maps-zoom{gap:0;border-radius:13px;overflow:hidden;
+  background:color-mix(in srgb,var(--glass) 88%,transparent);
+  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
+  border:1px solid var(--glass-border);box-shadow:0 10px 28px rgba(10,20,36,.24)}
+.win-body .maps-zoom button{width:44px;height:44px;background:transparent;color:var(--ink);
+  border:0;border-radius:0}
+.win-body .maps-zoom button+button{border-top:1px solid var(--line)}
+.win-body .maps-zoom button:hover{background:var(--accent-tint)}
+.win-body .maps-card{color:var(--ink);border-radius:16px;padding:16px;
+  background:color-mix(in srgb,var(--glass) 90%,transparent);
+  -webkit-backdrop-filter:blur(16px) saturate(1.25);backdrop-filter:blur(16px) saturate(1.25);
+  border:1px solid var(--glass-border);box-shadow:0 16px 40px rgba(10,20,36,.26)}
+.win-body .maps-search{height:46px}
+.win-body .code-tabs{padding:9px 12px 0}
+.win-body .code-tab{border-radius:10px 10px 0 0;border-color:var(--line);
+  background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.win-body .code-tab[aria-selected="true"]{background:var(--accent-tint)}
+.win-body .code-tab button{min-height:40px;padding:8px 10px}
+.win-body .code-area{background:color-mix(in srgb,var(--glass) 38%,transparent)}
+.win-body .code-console{height:140px;padding:11px 14px;background:#101623;color:#d7e3f4;
+  border-top:1px solid var(--line)}
+.win-body .code-console .code-err{color:#ff9a8a}
+.win-body .sheet-table{font-size:14px}
+.win-body .sheet-table th,.win-body .sheet-table td{border-color:var(--line)}
+.win-body .sheet-table th{background:color-mix(in srgb,var(--ink) 9%,var(--glass));
+  color:var(--ink-dim);padding:8px 6px;box-shadow:0 1px 0 var(--line)}
+.win-body .sheet-cell{padding:9px 10px;min-height:40px}
+.win-body .sheet-cell:focus{background:var(--accent-tint);
+  box-shadow:inset 0 0 0 2px var(--accent)}
+.win-body .sheet-ref{color:var(--accent-ink)}
+
+/* ---------- Studio / DAW: stop flex-shrink clipping the grids ---------- */
+.win-body .daw-root{gap:12px;padding:14px}
+.win-body .daw-root>*{flex:none}
+.win-body .daw-scroll{overflow-x:auto;overflow-y:hidden;padding-bottom:8px}
+.win-body .daw-toolbar,.win-body .daw-group{border-radius:13px}
+.win-body .daw-section{opacity:1;color:var(--ink-dim);margin-top:6px}
+.win-body .daw-status{opacity:1;color:var(--ink-dim);font-size:12.5px}
+.win-body .daw-label{opacity:1;color:var(--ink-dim);font-weight:600}
+.win-body .daw-step{height:40px}
+.win-body .daw-cell{height:26px}
+.win-body .daw-playlist-cell{height:40px}
+.win-body .daw-keys{padding:0 0 4px}
+.win-body .daw-key{height:76px}
+.win-body .daw-mute,.win-body .daw-solo{border-radius:9px}
+.win-body .daw-help{opacity:1;color:var(--ink-dim)}
+
+/* ---------- Games ---------- */
+.win-body .chess-side{gap:11px;padding:15px;border-radius:16px;border:1px solid var(--line);
+  background:color-mix(in srgb,var(--glass) 42%,transparent)}
+.win-body .chess-sub{opacity:1;color:var(--ink-dim)}
+.win-body .chess-caplabel,.win-body .chess-diff-label{opacity:1;color:var(--ink-dim);font-weight:700}
+.win-body .chess-moves{border-radius:13px;border-color:var(--line);
+  background:color-mix(in srgb,var(--glass) 44%,transparent)}
+.win-body .chess-moves td:first-child{opacity:1;color:var(--ink-dim)}
+.win-body .snake-hint{opacity:1;color:var(--ink-dim)}
+.win-body .snake-root select,.win-body .mine-root select{min-height:42px;border-radius:11px;
+  background:color-mix(in srgb,var(--glass) 55%,transparent);border-color:var(--glass-border)}
+.win-body .mine-cell{border-radius:6px}
+.win-body .mine-best{opacity:1;color:var(--ink-dim)}
+.win-body .mine-chordhint{color:var(--warn)}
+
+/* ---------- dialogs / menus (app-owned overlays) ---------- */
+.win-body .files-dialog,.win-body .editor-dialog,.win-body .notes-dialog,.win-body .tasks-dialog{
+  border-radius:17px;padding:20px;color:var(--ink);
+  background:color-mix(in srgb,var(--glass) 94%,transparent);
+  border:1px solid var(--glass-border);box-shadow:0 22px 54px rgba(8,12,20,.42)}
+.win-body .files-menu,.win-body .editor-menu,.win-body .notes-menu,.win-body .tasks-menu{
+  border-radius:13px;padding:6px;color:var(--ink);
+  background:color-mix(in srgb,var(--glass) 94%,transparent);
+  border:1px solid var(--glass-border);box-shadow:0 16px 40px rgba(8,12,20,.36)}
+.win-body .files-menu-item,.win-body .editor-menu-item,.win-body .notes-menu-item,
+.win-body .tasks-menu-item{min-height:42px;border-radius:9px}
+
+/* ---------- mobile sheet interiors (<=640px) ---------- */
+@media (max-width:640px){
+  .win-body .app-pad,.win-body .ad-scroll{padding:13px}
+  .win-body .settings-scroll,.win-body .monitor-scroll,.win-body .store-scroll,
+  .win-body .help-scroll{padding:16px 14px 24px}
+  .win-body .settings-nav{width:60px;padding:10px 7px}
+  .win-body .settings-row{gap:8px 12px}
+  .win-body .settings-seg{flex-wrap:wrap}
+  .win-body .files-sidebar{width:106px}
+  .win-body .notes-sidebar{width:136px}
+  .win-body .tasks-sidebar{width:114px}
+  .win-body .files-body{position:relative}
+  .win-body .files-preview.has-selection{position:absolute;top:0;right:0;bottom:0;z-index:5;
+    width:min(264px,84%);box-shadow:-18px 0 44px rgba(8,12,20,.34);
+    background:color-mix(in srgb,var(--glass) 94%,transparent)}
+  .win-body .files-grid{grid-template-columns:repeat(auto-fill,minmax(88px,1fr));padding:12px;gap:8px}
+  .win-body .files-search{width:128px}
+  .win-body .mail-pane{padding:18px 16px}
+  .win-body .mail-item{min-height:68px}
+  .win-body .store-grid{grid-template-columns:minmax(0,1fr)}
+  .win-body .store-toolbar{padding:14px 14px 0}
+  .win-body .store-chips{padding:11px 14px 0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .win-body .store-chips::-webkit-scrollbar{display:none}
+  .win-body .store-chip{flex:none}
+  .win-body .monitor-grid{grid-template-columns:repeat(auto-fill,minmax(146px,1fr))}
+  .win-body .photos-grid{grid-template-columns:repeat(3,1fr);gap:8px;padding:10px}
+  .win-body .photos-card{padding:6px}
+  .win-body .photos-card img{height:84px}
+  .win-body .calc-key{min-height:62px}
+  .win-body .clock-big{font-size:54px}
+  .win-body .wx-temp{font-size:52px}
+  .win-body .wx-days{grid-template-columns:repeat(auto-fit,minmax(104px,1fr))}
+  .win-body .browser-start{padding:28px 16px}
+  .win-body .browser-start h2{font-size:31px}
+  .win-body .browser-start-grid{grid-template-columns:repeat(auto-fit,minmax(132px,1fr))}
+  .win-body .paint-canvaswrap{padding:12px}
+  .win-body .term-scroll{padding:13px 14px}
+  .win-body .daw-root{padding:10px;gap:10px}
+  .win-body .daw-step{height:42px}
+  .win-body .daw-cell{height:30px}
+  .win-body .chess-root,.win-body .snake-root,.win-body .mine-root{padding:11px}
+  .win-body .chess-side{max-width:none}
+  .win-body .sheet-cell{padding:10px}
+  .win-body .maps-card{left:10px;bottom:10px;max-width:calc(100% - 20px)}
+  .win-body .maps-legend{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  .win-body .store-card,.win-body .browser-start-card,.win-body .notes-card{transition:none}
+}
+
+/* POLISH-1 fixups from screenshot pass: borderless fields stay borderless
+   (generic input chrome above boxed the Notes title + Terminal prompt). */
+.win-body .notes-title,.win-body .notes-title-input,.win-body .term-input,
+.win-body .mail-compose-row input,.win-body .maps-search input,.win-body .browser-url input,
+.win-body .sheet-cell input,.win-body .editor-findbar .editor-input{
+  background:transparent;border:0;box-shadow:none;border-radius:0;min-height:0}
+.win-body .notes-title:focus,.win-body .term-input:focus,.win-body .mail-compose-row input:focus,
+.win-body .maps-search input:focus,.win-body .browser-url input:focus{box-shadow:none;border:0}
+.win-body .mail-compose-row:focus-within{background:color-mix(in srgb,var(--accent) 7%,transparent)}
+.win-body .ad-scroll h2,.win-body .ad-scroll h3{margin:20px 2px 10px}
+.win-body .ad-scroll>h2:first-child,.win-body .ad-scroll>h3:first-child{margin-top:4px}
+
+/* POLISH-1 mobile fixups from screenshot pass (390px night):
+   sidebar labels truncated to "Des…", task title squeezed to one letter
+   per line, Files toolbar wrapped to four rows of mostly-disabled btns. */
+@media (max-width:640px){
+  .win-body .files-sidebar,.win-body .tasks-sidebar{width:68px;padding:10px 8px;align-items:stretch}
+  .win-body .files-side-title,.win-body .tasks-side-title{display:none}
+  .win-body .files-place,.win-body .tasks-listbtn{justify-content:center;padding:8px 4px;position:relative}
+  .win-body .files-place-name,.win-body .tasks-listbtn-name{display:none}
+  .win-body .tasks-count{position:absolute;top:2px;right:2px;padding:0 6px;font-size:10.5px}
+  .win-body .notes-sidebar{width:132px}
+  .win-body .files-toolbar .btn:disabled,.win-body .editor-toolbar .btn:disabled,
+  .win-body .notes-toolbar .btn:disabled,.win-body .tasks-toolbar .btn:disabled{display:none}
+  .win-body .tasks-add>*{flex:1 1 42%;min-width:0}
+  .win-body .tasks-add-title{flex:1 1 100%}
+  .win-body .tasks-row{flex-wrap:wrap;row-gap:7px}
+  .win-body .tasks-title{flex:1 1 150px}
+  .win-body .chess-evallabel{gap:10px}
+  .win-body .calc-eq{background:var(--accent);color:var(--on-accent)}
+}
+.win-body .chess-evallabel{gap:10px}
+
+/* POLISH-1 fixups 2: editor/code gutters render line numbers joined by
+   '\n' but had no white-space:pre — numbers ran horizontally in one row. */
+.win-body .editor-gutter,.win-body .code-lines{white-space:pre-line}
+.win-body .maps-card{background:color-mix(in srgb,var(--glass) 95%,transparent)}
+.win-body .wb-tool{min-height:48px}
+.win-body .wb-preset,.win-body .wb-toggle{min-width:40px;min-height:40px}
+.win-body .wb-swatch{min-width:34px;min-height:34px}
+
+/* POLISH-1 fixups 3: mobile Tasks add-form title collapsed; priority pill
+   overlapped Edit. */
+@media (max-width:640px){
+  .win-body .tasks-add input:not([type="date"]){flex:1 1 100%}
+  .win-body .tasks-row>*{flex:none}
+  .win-body .tasks-row .tasks-title{flex:1 1 150px}
+  .win-body .tasks-priority{max-width:44vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .win-body .tasks-sidebar button{white-space:normal;text-align:center}
+}
+
+/* POLISH-1 fixups 4: pressed/accent fills must survive :hover (generic
+   hover washes turned the calc = key ink-10% with dark text). */
+.win-body .calc-key.calc-eq:hover{background:color-mix(in srgb,var(--accent) 88%,var(--ink))}
+.win-body .calc-key.calc-op:hover{background:color-mix(in srgb,var(--accent) 26%,transparent)}
+.win-body .music-track[aria-current="true"]:hover{filter:brightness(1.07)}
+.win-body .settings-seg button[aria-pressed="true"]:hover,
+.win-body .ad-seg button[aria-pressed="true"]:hover,
+.win-body .store-chip[aria-pressed="true"]:hover,
+.win-body .chess-seg button.on:hover,.win-body .chess-diff button.on:hover{filter:brightness(1.08)}
