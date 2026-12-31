@@ -61,6 +61,20 @@
                hat: pat('x..x..x.x..x..x.'), clap: pat('................') },
       bass: notes([41, 0, 0, 0, 0, 0, 43, 0, 39, 0, 0, 0, 0, 0, 36, 0]),
       lead: notes([69, 0, 0, 0, 67, 0, 65, 0, 0, 0, 63, 0, 65, 0, 0, 0])
+    },
+    Funk: { // C minor 7 pocket: kick answers the snare, bass walks 1-b3-4-5
+      bpm: 98, swing: 0.12,
+      drums: { kick: pat('x......x..x.....'), snare: pat('....x.......x..x'),
+               hat: pat('x.xxx.x.x.xxx.x.'), clap: pat('................') },
+      bass: notes([36, 0, 0, 36, 0, 0, 39, 0, 41, 0, 0, 43, 0, 39, 0, 0]),
+      lead: notes([0, 0, 67, 0, 63, 0, 0, 65, 0, 0, 63, 0, 60, 0, 0, 0])
+    },
+    DnB: { // two-step at 174: kick 1 + the 'and' of 3, snare 2 + 4
+      bpm: 174, swing: 0,
+      drums: { kick: pat('x.........x.....'), snare: pat('....x.......x...'),
+               hat: pat('x.x.x.x.x.x.x.x.'), clap: pat('................') },
+      bass: notes([36, 0, 0, 0, 0, 0, 0, 0, 36, 0, 0, 39, 0, 0, 41, 0]),
+      lead: notes([72, 0, 0, 0, 0, 0, 70, 0, 0, 0, 67, 0, 0, 0, 63, 0])
     }
   };
 
@@ -69,41 +83,52 @@
      cover the sequencer grids so the app is playable standalone). */
   var DAW_CSS = [
     '.daw-root{display:flex;flex-direction:column;gap:10px;padding:12px;overflow:auto;height:100%;box-sizing:border-box;outline:none}',
+    '.daw-root .btn{min-height:40px}.daw-root input[type=text],.daw-root select{min-height:40px}',
     '.daw-toolbar{flex-wrap:wrap;gap:8px;align-items:center}',
-    '.daw-group{display:flex;align-items:center;gap:6px}',
-    '.daw-label{font-size:12px;opacity:.85;white-space:nowrap}',
+    '.daw-group{display:flex;align-items:center;gap:6px;flex-wrap:wrap}',
+    '.daw-label{font-size:12px;opacity:.85}',
     '.daw-bpm{font-variant-numeric:tabular-nums;min-width:64px;font-size:13px}',
-    '.daw-status{font-size:12px;opacity:.85;min-height:16px}',
+    '.daw-status{font-size:12px;opacity:.9;min-height:16px}',
     '.daw-section{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;opacity:.75;margin-top:2px}',
-    '.daw-row{display:grid;grid-template-columns:118px repeat(16,1fr);gap:3px;align-items:center}',
-    '.daw-trackhead{display:flex;align-items:center;gap:4px;min-width:0}',
-    '.daw-trackname{font-size:12px;font-weight:600;width:38px;flex:none}',
-    '.daw-mute{padding:2px 6px;font-size:11px;flex:none}',
+    '.daw-scroll{overflow-x:auto;overflow-y:hidden;padding-bottom:6px;-webkit-overflow-scrolling:touch}',
+    '.daw-grid{min-width:820px;display:flex;flex-direction:column;gap:3px}',
+    '.daw-row{display:grid;grid-template-columns:168px repeat(16,1fr);gap:3px;align-items:center}',
+    '.daw-trackhead{display:flex;flex-wrap:wrap;align-items:center;gap:3px 4px;min-width:0}',
+    '.daw-trackname{font-size:12px;font-weight:600;flex:none}',
+    '.daw-mute,.daw-solo{padding:2px 7px;font-size:11px;flex:none;min-height:40px;min-width:40px}',
     '.daw-mute[aria-pressed="true"]{background:#c0392b;color:#fff}',
-    '.daw-vol{width:44px;min-width:0}',
-    '.daw-step{height:34px;border-radius:6px;border:1px solid var(--glass-border,rgba(128,128,128,.4));background:rgba(128,128,128,.14);cursor:pointer;padding:0;font-size:9px;color:inherit}',
+    '.daw-solo[aria-pressed="true"]{background:#d4a017;color:#1a1206}',
+    '.daw-meter{flex:1 1 18px;height:8px;border-radius:4px;background:rgba(128,128,128,.25);overflow:hidden;min-width:16px}',
+    '.daw-meter-fill{display:block;height:100%;width:0;background:linear-gradient(90deg,#37c978,#e8c33d,#e05252);transition:width .28s ease-out}',
+    '.daw-sliderwrap{display:flex;align-items:center;gap:2px;font-size:10px;opacity:.9}',
+    '.daw-vol,.daw-pan{width:52px;min-width:0;height:40px}',
+    '.daw-step{height:42px;border-radius:6px;border:1px solid var(--glass-border,rgba(128,128,128,.4));background:rgba(128,128,128,.14);cursor:pointer;padding:0;font-size:9px;color:inherit;touch-action:pan-y;user-select:none;-webkit-user-select:none}',
     '.daw-step.daw-beat{background:rgba(128,128,128,.28)}',
     '.daw-step[aria-pressed="true"]{background:var(--accent,#e8a33d);color:#1a1206;border-color:transparent}',
-    '.daw-step.daw-now{box-shadow:inset 0 0 0 2px var(--ink,#fff)}',
-    '.daw-roll{display:grid;grid-template-columns:118px repeat(16,1fr);gap:2px}',
+    '.daw-step.daw-now,.daw-cell.daw-now{box-shadow:inset 0 0 0 2px var(--ink,#fff)}',
+    '.daw-roll{display:grid;grid-template-columns:44px repeat(16,1fr);gap:2px;min-width:760px}',
     '.daw-rolllabel{font-size:10px;display:flex;align-items:center;justify-content:flex-end;padding-right:6px;opacity:.8}',
-    '.daw-cell{height:20px;border-radius:4px;border:1px solid var(--glass-border,rgba(128,128,128,.35));background:rgba(128,128,128,.10);cursor:pointer;padding:0}',
+    '.daw-cell{height:30px;border-radius:4px;border:1px solid var(--glass-border,rgba(128,128,128,.35));background:rgba(128,128,128,.10);cursor:pointer;padding:0;touch-action:pan-y;user-select:none;-webkit-user-select:none}',
     '.daw-cell.daw-black{background:rgba(0,0,0,.28)}',
     '.daw-cell.daw-beat{border-left-width:2px}',
     '.daw-cell[aria-pressed="true"]{background:var(--accent,#e8a33d);border-color:transparent}',
-    '.daw-cell.daw-now{box-shadow:inset 0 0 0 2px var(--ink,#fff)}',
-    '.daw-keys{display:flex;gap:2px}',
-    '.daw-key{flex:1;height:56px;border-radius:0 0 6px 6px;border:1px solid var(--glass-border,rgba(128,128,128,.4));background:rgba(255,255,255,.82);color:#222;cursor:pointer;font-size:10px;padding:0;display:flex;align-items:flex-end;justify-content:center;padding-bottom:4px}',
-    '.daw-key.daw-blackkey{background:#222;color:#eee;height:56px}',
+    '.daw-cell.daw-sustain{background:color-mix(in srgb,var(--accent,#e8a33d) 45%,transparent);border-color:transparent}',
+    '.daw-keys{display:flex;gap:2px;min-width:560px}',
+    '.daw-key{flex:1;height:64px;border-radius:0 0 6px 6px;border:1px solid var(--glass-border,rgba(128,128,128,.4));background:rgba(255,255,255,.82);color:#222;cursor:pointer;font-size:10px;padding:0;display:flex;align-items:flex-end;justify-content:center;padding-bottom:4px;touch-action:manipulation}',
+    '.daw-key.daw-blackkey{background:#222;color:#eee}',
     '.daw-key:active{background:var(--accent,#e8a33d)}',
-    '.daw-name{min-width:130px}',
-    '.daw-select{max-width:170px}',
-    '.daw-pan{width:52px}.daw-pattern-on{background:var(--accent,#2f7fd0);color:#fff}',
-    '.daw-playlist{display:flex;flex-direction:column;gap:4px;margin:4px 0 10px}',
-    '.daw-playlist-row{display:grid;grid-template-columns:86px repeat(8,1fr);gap:4px;align-items:center}',
-    '.daw-playlist-cell{height:30px;border-radius:6px;border:1px solid var(--glass-border,rgba(255,255,255,.25));background:rgba(127,127,127,.12);color:inherit;font-weight:700;cursor:pointer}',
+    '.daw-name{min-width:130px;flex:1 1 130px}',
+    '.daw-select{max-width:190px;flex:1 1 140px}',
+    '.daw-pattern-on{background:var(--accent,#2f7fd0);color:#fff}',
+    '.daw-playlist{display:flex;flex-direction:column;gap:4px;margin:4px 0 10px;min-width:640px}',
+    '.daw-playlist-row{display:grid;grid-template-columns:52px repeat(8,1fr);gap:4px;align-items:center}',
+    '.daw-playlist-cell{height:42px;border-radius:6px;border:1px solid var(--glass-border,rgba(255,255,255,.25));background:rgba(127,127,127,.12);color:inherit;font-weight:700;cursor:pointer;touch-action:manipulation}',
+    '.daw-playlist-cell.daw-now{box-shadow:inset 0 0 0 2px var(--ink,#fff)}',
     '.daw-playlist-on{background:var(--accent,#2f7fd0);color:#fff}',
-    '@media (max-width:720px){.daw-row,.daw-roll{grid-template-columns:86px repeat(16,1fr)}.daw-trackname{width:30px}.daw-vol{display:none}.daw-step{height:40px}.daw-cell{height:24px}}'
+    '.daw-progress{height:6px;border-radius:3px;background:rgba(128,128,128,.25);overflow:hidden}',
+    '.daw-progress-fill{display:block;height:100%;width:0;background:var(--accent,#e8a33d)}',
+    '.daw-help{font-size:12px;line-height:1.7;opacity:.92}.daw-help summary{cursor:pointer;min-height:40px;display:flex;align-items:center;font-weight:600}',
+    '@media (max-width:720px){.daw-root{padding:8px}.daw-grid{min-width:780px}.daw-roll{min-width:720px}.daw-row{grid-template-columns:150px repeat(16,1fr)}.daw-cell{height:34px}.daw-sliderwrap{font-size:0;gap:0}.daw-vol,.daw-pan{width:64px}}'
   ].join('\n');
 
   function create(ctx) {
@@ -112,7 +137,8 @@
 
     /* ---- state ---- */
     function emptyPattern() {
-      var p = { drums: {}, bass: notes([]), lead: notes([]) };
+      var p = { drums: {}, bass: notes([]), lead: notes([]), leadLen: [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+                leadLen: [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1] };
       DRUM_TRACKS.forEach(function (t) { p.drums[t.id] = pat('................'); });
       return p;
     }
@@ -121,26 +147,29 @@
       patterns: [emptyPattern(), emptyPattern(), emptyPattern(), emptyPattern()],
       patternIndex: 0, playlist: [0, 0, 1, 0, 2, 0, 1, 3], songMode: false,
       drums: {}, bass: notes([]), lead: notes([]),
-      mute: {}, vol: { bass: 0.8, lead: 0.8 }, pan: { bass: 0, lead: 0 },
+      mute: {}, solo: { bass: false, lead: false }, noteLen: 2,
+      vol: { bass: 0.8, lead: 0.8 }, pan: { bass: 0, lead: 0 },
       name: 'Untitled beat'
     };
     DRUM_TRACKS.forEach(function (t) {
-      state.mute[t.id] = false; state.vol[t.id] = t.vol; state.pan[t.id] = 0;
+      state.mute[t.id] = false; state.solo[t.id] = false; state.vol[t.id] = t.vol; state.pan[t.id] = 0;
     });
     state.mute.bass = false; state.mute.lead = false;
     function bindPattern(i) {
       state.patternIndex = i;
       var p = state.patterns[i];
-      state.drums = p.drums; state.bass = p.bass; state.lead = p.lead;
+      if (!Array.isArray(p.leadLen)) p.leadLen = [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1];
+      state.drums = p.drums; state.bass = p.bass; state.lead = p.lead; state.leadLen = p.leadLen;
     }
     bindPattern(0);
     function syncPattern() {
       var p = state.patterns[state.patternIndex];
-      p.drums = state.drums; p.bass = state.bass; p.lead = state.lead;
+      p.drums = state.drums; p.bass = state.bass; p.lead = state.lead; p.leadLen = state.leadLen;
     }
 
     var schedTimer = null, nextStep = 0, nextTime = 0, currentStep = -1, nextBar = 0;
-    var drawTimers = [], tapTimes = [], octaveShift = 0, cursorStep = 0;
+    var drawQueue = [], rafId = null, lastStepTime = 0, lastBar = 0,
+      tapTimes = [], octaveShift = 0, cursorStep = 0;
     var closed = false;
 
     /* ---- DOM helpers ---- */
@@ -154,7 +183,10 @@
       var b = h('button', cls, label);
       b.type = 'button';
       b.setAttribute('aria-label', aria || label);
-      b.addEventListener('click', onClick);
+      b.addEventListener('click', function (ev) {
+        if (b._dawSuppress) { b._dawSuppress = false; return; }
+        onClick(ev);
+      });
       return b;
     }
 
@@ -168,6 +200,86 @@
     function say(msg) { status.textContent = msg; }
     function notify(title, body) {
       if (ctx && typeof ctx.notify === 'function') ctx.notify(title, body);
+    }
+    function confirmDialog(title, body) {
+      if (Sol.UI && typeof Sol.UI.confirm === 'function') {
+        return Promise.resolve(Sol.UI.confirm({ title: title, body: body, danger: true }))
+          .then(function (v) { return v === true; }, function () { return false; });
+      }
+      return Promise.resolve(true);
+    }
+    /* Undo snapshots for destructive edits (clear / randomize / preset / copy). */
+    var undoStack = [];
+    function snapshot() {
+      syncPattern();
+      return JSON.stringify({ patterns: state.patterns, patternIndex: state.patternIndex,
+        playlist: state.playlist, bpm: state.bpm, swing: state.swing, songMode: state.songMode });
+    }
+    function pushUndo(label) {
+      undoStack.push({ label: label, data: snapshot() });
+      if (undoStack.length > 20) undoStack.shift();
+    }
+    function doUndo() {
+      var item = undoStack.pop();
+      if (!item) { say('Nothing to undo.'); return; }
+      var d = JSON.parse(item.data);
+      state.patterns = d.patterns; state.playlist = d.playlist;
+      state.bpm = d.bpm; state.swing = d.swing; state.songMode = d.songMode;
+      bindPattern(clamp(d.patternIndex, 0, 3));
+      modeBtn.textContent = state.songMode ? 'Mode: Song (playlist)' : 'Mode: Pattern';
+      refresh(); refreshPlaylist(); updateExportLabel();
+      say('Undid: ' + item.label + '.');
+    }
+    function patternHasNotes(patData) {
+      var any = false;
+      DRUM_TRACKS.forEach(function (t) { if (patData.drums[t.id].some(Boolean)) any = true; });
+      return any || patData.bass.some(function (v) { return v != null; }) ||
+        patData.lead.some(function (v) { return v != null; });
+    }
+    /* Drag-paint: pointerdown applies + arms a paint value; entering
+       sibling cells with the button held paints the same value. */
+    var paint = null;
+    var suppressedEls = [];
+    function suppressClick(el) {
+      el._dawSuppress = true;
+      if (suppressedEls.indexOf(el) < 0) suppressedEls.push(el);
+    }
+    window.addEventListener('pointerup', function () {
+      paint = null;
+      // The click that ends this gesture fires right after pointerup and
+      // consumes its flag; clear any leftovers (release outside a cell)
+      // shortly after so the next genuine click is never eaten.
+      var els = suppressedEls; suppressedEls = [];
+      setTimeout(function () {
+        els.forEach(function (el) { el._dawSuppress = false; });
+      }, 400);
+    });
+    /* Touch drags get implicit pointer capture, so pointerenter never
+       fires on sibling cells — resolve the cell under the finger instead. */
+    window.addEventListener('pointermove', function (ev) {
+      if (!paint || !(ev.buttons & 1)) return;
+      var el = document.elementFromPoint(ev.clientX, ev.clientY);
+      var cell = el && el.closest ? el.closest('.daw-step,.daw-cell') : null;
+      if (cell && cell._dawPaint && cell._dawPaint.kind === paint.kind) {
+        suppressClick(cell);
+        cell._dawPaint.apply(paint.value);
+      }
+    });
+    window.addEventListener('pointercancel', function () { paint = null; });
+    function paintable(el, kind, applyFirst, applyPaint) {
+      el.addEventListener('pointerdown', function (ev) {
+        if (ev.button != null && ev.button !== 0) return;
+        suppressClick(el);
+        var value = applyFirst(ev);
+        if (value !== undefined) paint = { kind: kind, value: value };
+      });
+      el._dawPaint = { kind: kind, apply: applyPaint };
+      el.addEventListener('pointerenter', function (ev) {
+        if (paint && paint.kind === kind && (ev.buttons & 1)) {
+          suppressClick(el);
+          applyPaint(paint.value);
+        }
+      });
     }
 
     /* ---- transport toolbar ---- */
@@ -213,20 +325,36 @@
     recBtn.setAttribute('aria-pressed', 'false');
     toolbar.appendChild(recBtn);
     root.appendChild(toolbar);
+    var progress = h('div', 'daw-progress');
+    progress.setAttribute('aria-hidden', 'true');
+    var progressFill = h('span', 'daw-progress-fill');
+    progress.appendChild(progressFill);
+    root.appendChild(progress);
 
     /* ---- presets / edit toolbar ---- */
     var bar2 = h('div', 'toolbar daw-toolbar');
     bar2.appendChild(h('span', 'daw-label', 'Presets'));
     Object.keys(PRESETS).forEach(function (name) {
       bar2.appendChild(btn('btn chip', name, 'Load ' + name + ' preset', function () {
+        pushUndo(name + ' preset');
         loadPreset(name);
       }));
     });
-    bar2.appendChild(btn('btn chip', 'Clear', 'Clear all steps', function () {
-      DRUM_TRACKS.forEach(function (t) { state.drums[t.id] = pat('................'); });
-      state.bass = notes([]); state.lead = notes([]); syncPattern();
-      refresh(); say('Cleared pattern ' + (state.patternIndex + 1) + '.');
+    bar2.appendChild(btn('btn chip', 'Clear', 'Clear all steps in this pattern', function () {
+      if (!patternHasNotes(state.patterns[state.patternIndex])) { say('Pattern ' + (state.patternIndex + 1) + ' is already empty.'); return; }
+      confirmDialog('Clear pattern ' + (state.patternIndex + 1) + '?',
+        'All drum, bass and lead steps in this pattern will be emptied. Undo can bring them back.')
+        .then(function (ok) {
+          if (!ok) return;
+          pushUndo('clear pattern');
+          DRUM_TRACKS.forEach(function (t) { state.drums[t.id] = pat('................'); });
+          state.bass = notes([]); state.lead = notes([]);
+          state.leadLen = [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1];
+          syncPattern();
+          refresh(); say('Cleared pattern ' + (state.patternIndex + 1) + '.');
+        });
     }));
+    bar2.appendChild(btn('btn chip', 'Undo', 'Undo the last clear, preset, randomize or copy', doUndo));
     bar2.appendChild(btn('btn chip', 'Randomize', 'Randomize a musical pattern', randomize));
     root.appendChild(bar2);
 
@@ -241,7 +369,11 @@
     loadSelect.setAttribute('aria-label', 'Saved projects in the Projects folder');
     bar3.appendChild(loadSelect);
     bar3.appendChild(btn('btn', 'Load', 'Load the selected project', loadProject));
-    bar3.appendChild(btn('btn', 'Export WAV', 'Export two bars as a WAV file', exportWav));
+    var exportBtn = btn('btn', 'Export WAV (2 bars)', 'Export the pattern (2 bars) or song playlist (8 bars) as a WAV file', exportWav);
+    bar3.appendChild(exportBtn);
+    function updateExportLabel() {
+      exportBtn.textContent = state.songMode ? 'Export WAV (8-bar song)' : 'Export WAV (2 bars)';
+    }
     root.appendChild(bar3);
     root.appendChild(status);
 
@@ -259,16 +391,27 @@
       })(pi);
     }
     patBar.appendChild(btn('btn chip', 'Copy pattern → next', 'Copy current pattern to the next pattern slot', function () {
-      var src = state.patterns[state.patternIndex];
-      var dst = state.patterns[(state.patternIndex + 1) % 4];
-      DRUM_TRACKS.forEach(function (t) { dst.drums[t.id] = src.drums[t.id].slice(); });
-      dst.bass = src.bass.slice(); dst.lead = src.lead.slice();
-      say('Pattern ' + (state.patternIndex + 1) + ' copied to pattern ' + (((state.patternIndex + 1) % 4) + 1) + '.');
+      var dstIdx = (state.patternIndex + 1) % 4;
+      var doCopy = function () {
+        pushUndo('copy pattern');
+        var src = state.patterns[state.patternIndex];
+        var dst = state.patterns[dstIdx];
+        DRUM_TRACKS.forEach(function (t) { dst.drums[t.id] = src.drums[t.id].slice(); });
+        dst.bass = src.bass.slice(); dst.lead = src.lead.slice();
+        dst.leadLen = (src.leadLen || []).slice();
+        say('Pattern ' + (state.patternIndex + 1) + ' copied to pattern ' + (dstIdx + 1) + '.');
+      };
+      if (patternHasNotes(state.patterns[dstIdx])) {
+        confirmDialog('Overwrite pattern ' + (dstIdx + 1) + '?',
+          'Pattern ' + (dstIdx + 1) + ' already has notes. Copying replaces them (Undo can restore).')
+          .then(function (ok) { if (ok) doCopy(); });
+      } else doCopy();
     }));
     var modeBtn = btn('btn chip daw-mode', 'Mode: Pattern', 'Toggle pattern loop or song playlist playback', function () {
       state.songMode = !state.songMode;
       modeBtn.textContent = state.songMode ? 'Mode: Song (playlist)' : 'Mode: Pattern';
       modeBtn.setAttribute('aria-pressed', String(state.songMode));
+      updateExportLabel();
       say(state.songMode ? 'Song mode: playlist plays 8 bars, then loops.' : 'Pattern mode: current pattern loops.');
     });
     modeBtn.setAttribute('aria-pressed', 'false');
@@ -295,7 +438,9 @@
       }
       playlistEl.appendChild(prow);
     }
-    root.appendChild(playlistEl);
+    var playlistScroll = h('div', 'daw-scroll');
+    playlistScroll.appendChild(playlistEl);
+    root.appendChild(playlistScroll);
     function refreshPlaylist() {
       patBtns.forEach(function (b, i) {
         b.setAttribute('aria-pressed', String(i === state.patternIndex));
@@ -315,6 +460,7 @@
     var columnCells = []; // [step] -> [elements] for playhead highlight
     for (var s = 0; s < STEPS; s++) columnCells.push([]);
 
+    var meterFills = {};
     function trackHead(id, label) {
       var head = h('div', 'daw-trackhead');
       head.appendChild(h('span', 'daw-trackname', label));
@@ -326,22 +472,45 @@
       mute.setAttribute('aria-pressed', 'false');
       mute.dataset.track = id;
       head.appendChild(mute);
+      var solo = btn('btn chip daw-solo', 'S', 'Solo ' + label, function () {
+        state.solo[id] = !state.solo[id];
+        solo.setAttribute('aria-pressed', String(state.solo[id]));
+        say(label + (state.solo[id] ? ' soloed — other tracks are silent.' : ' solo off.'));
+      });
+      solo.setAttribute('aria-pressed', 'false');
+      solo.dataset.track = id;
+      head.appendChild(solo);
+      var meter = h('span', 'daw-meter');
+      meter.setAttribute('aria-hidden', 'true');
+      var fill = h('span', 'daw-meter-fill');
+      meter.appendChild(fill);
+      meterFills[id] = fill;
+      head.appendChild(meter);
       var vol = h('input', 'slider daw-vol');
       vol.type = 'range'; vol.min = '0'; vol.max = '100'; vol.value = String(Math.round(state.vol[id] * 100));
       vol.setAttribute('aria-label', label + ' volume');
       vol.addEventListener('input', function () { state.vol[id] = Number(vol.value) / 100; });
-      head.appendChild(vol);
+      vol.dataset.track = id;
+      var volWrap = h('label', 'daw-sliderwrap', 'Vol');
+      volWrap.appendChild(vol);
+      head.appendChild(volWrap);
       var pan = h('input', 'slider daw-pan');
       pan.type = 'range'; pan.min = '-50'; pan.max = '50'; pan.value = '0';
       pan.setAttribute('aria-label', label + ' pan');
       pan.title = label + ' pan (mixer)';
       pan.addEventListener('input', function () { state.pan[id] = Number(pan.value) / 50; });
       pan.dataset.track = id;
-      head.appendChild(pan);
+      var panWrap = h('label', 'daw-sliderwrap', 'Pan');
+      panWrap.appendChild(pan);
+      head.appendChild(panWrap);
       return head;
     }
 
-    root.appendChild(h('div', 'daw-section', 'Drums & bass'));
+    root.appendChild(h('div', 'daw-section', 'Drums & bass — click or drag to paint steps'));
+    var rackScroll = h('div', 'daw-scroll');
+    var rackGrid = h('div', 'daw-grid');
+    rackScroll.appendChild(rackGrid);
+    root.appendChild(rackScroll);
     var drumBtns = {};
     DRUM_TRACKS.forEach(function (track) {
       var row = h('div', 'daw-row');
@@ -356,12 +525,23 @@
               if (state.drums[track.id][step]) previewDrum(track.id);
             });
           b.setAttribute('aria-pressed', 'false');
+          paintable(b, 'drum-' + track.id, function () {
+            state.drums[track.id][step] = !state.drums[track.id][step];
+            refreshStep(track.id, step);
+            if (state.drums[track.id][step]) previewDrum(track.id);
+            return state.drums[track.id][step];
+          }, function (value) {
+            if (state.drums[track.id][step] === value) return;
+            state.drums[track.id][step] = value;
+            refreshStep(track.id, step);
+            if (value) previewDrum(track.id);
+          });
           row.appendChild(b);
           drumBtns[track.id].push(b);
           columnCells[step].push(b);
         })(i);
       }
-      root.appendChild(row);
+      rackGrid.appendChild(row);
     });
 
     // Bass row: click adds C2, further clicks cycle the scale, then off.
@@ -383,20 +563,60 @@
             if (state.bass[step] != null) previewNote(state.bass[step], 'square', 700, 0.3);
           });
         b.setAttribute('aria-pressed', 'false');
+        paintable(b, 'bass', function () {
+          var cur = state.bass[step];
+          if (cur == null) state.bass[step] = BASS_SCALE[0];
+          else {
+            var idx2 = BASS_SCALE.indexOf(cur);
+            state.bass[step] = (idx2 >= 0 && idx2 < BASS_SCALE.length - 1)
+              ? BASS_SCALE[idx2 + 1] : null;
+          }
+          refreshBass(step);
+          if (state.bass[step] != null) previewNote(state.bass[step], 'square', 700, 0.3);
+          return state.bass[step];
+        }, function (value) {
+          if (state.bass[step] === value) return;
+          state.bass[step] = value;
+          refreshBass(step);
+          if (value != null) previewNote(value, 'square', 700, 0.3);
+        });
         bassRow.appendChild(b);
         bassBtns.push(b);
         columnCells[step].push(b);
       })(bi);
     }
-    root.appendChild(bassRow);
+    rackGrid.appendChild(bassRow);
     root.appendChild(h('div', 'daw-label',
-      'Bass: click a step to add a note, keep clicking to cycle C2→Eb2→F2→G2→Bb2→C3, then off.'));
+      'Bass: click cycles C2→Eb2→F2→G2→Bb2→C3→off; drag paints that pitch across steps. Mixer: M mute, S solo, Vol/Pan per track.'));
 
     /* ---- lead piano roll ---- */
     var leadHead = h('div', 'daw-row');
     leadHead.appendChild(trackHead('lead', 'Lead'));
-    root.appendChild(h('div', 'daw-section', 'Lead piano roll (C4–C5)'));
-    root.appendChild(leadHead);
+    root.appendChild(h('div', 'daw-section', 'Lead piano roll (C4–C5) — drag to paint, Shift-click a note to change its length'));
+    var lenBar = h('div', 'toolbar daw-toolbar');
+    lenBar.appendChild(h('span', 'daw-label', 'Note length'));
+    var lenBtns = [];
+    [1, 2, 4].forEach(function (len) {
+      var lb = btn('btn chip daw-len', len + (len === 1 ? ' step' : ' steps'),
+        'New lead notes last ' + len + ' steps', function () {
+          state.noteLen = len;
+          lenBtns.forEach(function (x) {
+            x.setAttribute('aria-pressed', String(Number(x.dataset.len) === len));
+            x.classList.toggle('daw-pattern-on', Number(x.dataset.len) === len);
+          });
+          say('New lead notes will last ' + len + ' step' + (len === 1 ? '' : 's') + '.');
+        });
+      lb.dataset.len = String(len);
+      lb.setAttribute('aria-pressed', String(len === state.noteLen));
+      if (len === state.noteLen) lb.classList.add('daw-pattern-on');
+      lenBtns.push(lb); lenBar.appendChild(lb);
+    });
+    root.appendChild(lenBar);
+    var leadScroll = h('div', 'daw-scroll');
+    var leadGrid = h('div', 'daw-grid');
+    leadGrid.appendChild(leadHead);
+    leadScroll.appendChild(leadGrid);
+    root.appendChild(leadScroll);
     var roll = h('div', 'daw-roll');
     var leadCells = {}; // midi -> [btn x16]
     for (var midi = LEAD_TOP; midi >= LEAD_BOTTOM; midi--) {
@@ -406,12 +626,26 @@
         for (var i = 0; i < STEPS; i++) {
           (function (step) {
             var cls = 'daw-cell' + (isBlack(m) ? ' daw-black' : '') + (step % 4 === 0 ? ' daw-beat' : '');
-            var b = btn(cls, '', 'Lead ' + noteName(m) + ' at step ' + (step + 1), function () {
-              state.lead[step] = (state.lead[step] === m) ? null : m;
-              refreshLeadColumn(step);
-              if (state.lead[step] != null) previewNote(m, 'sawtooth', 3200, 0.22);
+            var setLead = function (value) {
+              state.lead[step] = value;
+              state.leadLen[step] = value == null ? 1 : state.noteLen;
+              for (var c = step; c < STEPS; c++) refreshLeadColumn(c);
+              if (value != null) previewNote(value, 'sawtooth', 3200, 0.22);
+            };
+            var b = btn(cls, '', 'Lead ' + noteName(m) + ' at step ' + (step + 1), function (ev) {
+              if (ev && ev.shiftKey && state.lead[step] === m) { cycleLeadLen(step); return; }
+              setLead(state.lead[step] === m ? null : m);
             });
             b.setAttribute('aria-pressed', 'false');
+            paintable(b, 'lead', function (ev) {
+              if (ev.shiftKey && state.lead[step] === m) { cycleLeadLen(step); return undefined; }
+              var value = state.lead[step] === m ? null : m;
+              setLead(value);
+              return value;
+            }, function (value) {
+              if (state.lead[step] === value) return;
+              setLead(value);
+            });
             roll.appendChild(b);
             leadCells[m].push(b);
             columnCells[step].push(b);
@@ -419,7 +653,7 @@
         }
       })(midi);
     }
-    root.appendChild(roll);
+    leadGrid.appendChild(roll);
 
     /* ---- on-screen piano (live play + record) ---- */
     root.appendChild(h('div', 'daw-section', 'Play live — keys A W S E D F T G Y H U J K · Z/X octave'));
@@ -431,7 +665,20 @@
         keys.appendChild(b);
       })(k);
     }
-    root.appendChild(keys);
+    var keysScroll = h('div', 'daw-scroll');
+    keysScroll.appendChild(keys);
+    root.appendChild(keysScroll);
+    var help = h('details', 'daw-help');
+    var helpSummary = h('summary', '', 'Keyboard shortcuts & tips');
+    help.appendChild(helpSummary);
+    help.appendChild(h('div', '',
+      'Space play/stop · A W S E D F T G Y H U J K play lead (Z/X octave) · ' +
+      '1–4 switch pattern · R record arm · Ctrl/⌘+Z undo. ' +
+      'Drag across drum, bass or piano-roll steps to paint them. ' +
+      'Shift-click a lead note to cycle its length 1→2→4 steps. ' +
+      'Song mode plays the 8-bar playlist; Pattern mode loops the current pattern. ' +
+      'WAV export renders 2 bars in Pattern mode, the full 8 bars in Song mode.'));
+    root.appendChild(help);
 
     /* ---- refresh helpers ---- */
     function refreshStep(trackId, step) {
@@ -442,9 +689,26 @@
       bassBtns[step].setAttribute('aria-pressed', String(v != null));
       bassBtns[step].textContent = v != null ? noteName(v) : '';
     }
+    function cycleLeadLen(step) {
+      var cur = state.leadLen[step] || 1;
+      state.leadLen[step] = cur >= 4 ? 1 : cur * 2;
+      for (var c = step; c < STEPS; c++) refreshLeadColumn(c);
+      say(noteName(state.lead[step]) + ' at step ' + (step + 1) +
+        ' now lasts ' + state.leadLen[step] + ' step' + (state.leadLen[step] === 1 ? '' : 's') + '.');
+      previewNote(state.lead[step], 'sawtooth', 3200, 0.22);
+    }
     function refreshLeadColumn(step) {
+      var sustainMidi = null;
+      for (var back = step - 1; back >= 0; back--) {
+        if (state.lead[back] != null && back + (state.leadLen[back] || 1) > step) {
+          sustainMidi = state.lead[back]; break;
+        }
+        if (state.lead[back] != null) break;
+      }
       for (var m = LEAD_BOTTOM; m <= LEAD_TOP; m++) {
         leadCells[m][step].setAttribute('aria-pressed', String(state.lead[step] === m));
+        leadCells[m][step].classList.toggle('daw-sustain',
+          state.lead[step] == null && sustainMidi === m);
       }
     }
     function refresh() {
@@ -458,6 +722,15 @@
       swingVal.textContent = Math.round(state.swing * 100) + '%';
       root.querySelectorAll('.daw-mute').forEach(function (m) {
         m.setAttribute('aria-pressed', String(!!state.mute[m.dataset.track]));
+      });
+      root.querySelectorAll('.daw-solo').forEach(function (m) {
+        m.setAttribute('aria-pressed', String(!!state.solo[m.dataset.track]));
+      });
+      root.querySelectorAll('.daw-vol').forEach(function (el) {
+        el.value = String(Math.round((state.vol[el.dataset.track] || 0) * 100));
+      });
+      root.querySelectorAll('.daw-pan').forEach(function (el) {
+        el.value = String(Math.round((state.pan[el.dataset.track] || 0) * 50));
       });
       if (typeof refreshPlaylist === 'function') refreshPlaylist();
     }
@@ -499,73 +772,167 @@
       p.connect(dest || Audio.master || ac.destination);
       return p;
     }
+    function audible(id) {
+      if (state.mute[id]) return false;
+      var anySolo = Object.keys(state.solo).some(function (k) { return state.solo[k]; });
+      return !anySolo || !!state.solo[id];
+    }
     function scheduleStep(step, time, audioCtx, dest, patData) {
       var data = patData || state;
       var stepDur = 60 / state.bpm / 4;
+      var hits = {};
       DRUM_TRACKS.forEach(function (t) {
-        if (data.drums[t.id][step] && !state.mute[t.id]) {
+        if (data.drums[t.id][step] && audible(t.id)) {
           Audio.drum(t.id, time, state.vol[t.id], audioCtx, trackDest(t.id, audioCtx, dest));
+          hits[t.id] = state.vol[t.id];
         }
       });
-      if (data.bass[step] != null && !state.mute.bass) {
+      if (data.bass[step] != null && audible('bass')) {
         Audio.note({ midi: data.bass[step], time: time, dur: stepDur * 0.95,
           type: 'square', cutoff: 750, gain: 0.30 * state.vol.bass, ctx: audioCtx, dest: trackDest('bass', audioCtx, dest) });
+        hits.bass = state.vol.bass;
       }
-      if (data.lead[step] != null && !state.mute.lead) {
-        Audio.note({ midi: data.lead[step], time: time, dur: stepDur * 1.9,
+      if (data.lead[step] != null && audible('lead')) {
+        var len = clamp(Math.round((data.leadLen && data.leadLen[step]) || 1), 1, STEPS - step);
+        Audio.note({ midi: data.lead[step], time: time,
+          dur: len === 1 ? stepDur * 1.9 : stepDur * len * 0.95,
           type: 'sawtooth', cutoff: 3200, gain: 0.20 * state.vol.lead, ctx: audioCtx, dest: trackDest('lead', audioCtx, dest) });
+        hits.lead = state.vol.lead;
       }
+      return hits;
     }
 
     /* Lookahead scheduler: a 25 ms timer schedules steps up to 0.12 s
-       ahead on the audio clock; swing delays odd 16ths. */
+       ahead on the audio clock; swing delays odd 16ths.
+       Background-tab resync: timers are throttled to ~1/min in hidden
+       tabs while the audio clock keeps running, so on the next tick
+       nextTime can be far in the past. The old loop then burst-scheduled
+       every missed step at past times (all firing at once / steps lost).
+       Instead, when we are more than a beat behind, skip the missed
+       steps in O(1) — advancing step/bar by the missed count so musical
+       phase is preserved — and resume scheduling just ahead of now.
+       The playhead is driven by rAF off the audio clock (not per-step
+       setTimeouts), so highlight + meters + progress stay in sync and
+       stale draw work is dropped, never queued up. */
+    var LOOKAHEAD = 0.12;
+    function advanceSteps(count) {
+      var total = nextStep + count;
+      nextBar = (nextBar + Math.floor(total / STEPS)) % 8;
+      nextStep = total % STEPS;
+    }
     function schedulerTick() {
-      if (!Audio) return;
+      if (!Audio || !state.playing) return;
       var stepDur = 60 / state.bpm / 4;
-      while (nextTime < Audio.now() + 0.12) {
+      var now = Audio.now();
+      if (nextTime < now - Math.max(0.25, stepDur * 2)) {
+        var missed = Math.ceil((now + 0.06 - nextTime) / stepDur);
+        advanceSteps(missed);
+        nextTime += missed * stepDur;
+        drawQueue = drawQueue.filter(function (q) { return q.time >= now; });
+      }
+      var guard = 0;
+      while (nextTime < now + LOOKAHEAD && guard++ < 64) {
         var when = nextTime + (nextStep % 2 === 1 ? state.swing * stepDur : 0);
+        if (when < now) when = now + 0.001; // small jitter: never schedule in the past
         var patData = state;
+        var barNow = nextBar;
         if (state.songMode) {
           var pIdx = state.playlist[nextBar % 8];
           patData = pIdx >= 0 ? state.patterns[pIdx] : null;
         }
-        if (patData) scheduleStep(nextStep, when, undefined, undefined, patData);
-        (function (step, at) {
-          var delay = Math.max(0, (at - Audio.now()) * 1000);
-          drawTimers.push(setTimeout(function () { highlight(step); }, delay));
-        })(nextStep, when);
+        var hits = patData ? scheduleStep(nextStep, when, undefined, undefined, patData) : {};
+        drawQueue.push({ step: nextStep, bar: barNow, time: when, hits: hits });
         nextTime += stepDur;
-        nextStep = (nextStep + 1) % STEPS;
-        if (nextStep === 0) nextBar = (nextBar + 1) % 8;
+        advanceSteps(1);
       }
     }
-    function highlight(step) {
+    function highlight(step, bar) {
       if (currentStep >= 0) {
         columnCells[currentStep].forEach(function (el) { el.classList.remove('daw-now'); });
       }
       currentStep = step;
       columnCells[step].forEach(function (el) { el.classList.add('daw-now'); });
+      playlistBtns.forEach(function (row, rowIdx) {
+        row.forEach(function (cell, barIdx) {
+          cell.classList.toggle('daw-now',
+            state.songMode && barIdx === bar && state.playlist[barIdx] === rowIdx);
+        });
+      });
     }
+    function flashMeters(hits) {
+      Object.keys(meterFills).forEach(function (id) {
+        var fill = meterFills[id];
+        if (!fill) return;
+        if (hits && hits[id] != null) {
+          fill.style.transition = 'none';
+          fill.style.width = Math.round(clamp(hits[id], 0, 1) * 100) + '%';
+          void fill.offsetWidth; // restart the decay transition
+          fill.style.transition = '';
+          fill.style.width = '0%';
+        }
+      });
+    }
+    function drawLoop() {
+      if (!state.playing || closed) { rafId = null; return; }
+      var now = Audio ? Audio.now() : 0;
+      var stepDur = 60 / state.bpm / 4;
+      var latest = null;
+      while (drawQueue.length && drawQueue[0].time <= now) latest = drawQueue.shift();
+      if (latest) {
+        highlight(latest.step, latest.bar);
+        flashMeters(latest.hits);
+        lastStepTime = latest.time;
+        lastBar = latest.bar;
+      }
+      if (currentStep >= 0) {
+        var frac = clamp((now - lastStepTime) / stepDur, 0, 1);
+        var totalSteps = state.songMode ? STEPS * 8 : STEPS;
+        var pos = state.songMode
+          ? (lastBar * STEPS + currentStep + frac) / totalSteps
+          : (currentStep + frac) / totalSteps;
+        progressFill.style.width = (clamp(pos, 0, 1) * 100).toFixed(1) + '%';
+      }
+      rafId = requestAnimationFrame(drawLoop);
+    }
+    function onVisibility() {
+      // Returning to the tab: resync immediately instead of waiting for
+      // the throttled interval to fire.
+      if (!document.hidden && state.playing) schedulerTick();
+    }
+    document.addEventListener('visibilitychange', onVisibility);
     function play() {
       if (!Audio || !Audio.ensure()) { say('Audio is not available in this browser.'); return; }
       state.playing = true;
       playBtn.textContent = '■ Stop';
-      nextStep = 0; nextBar = 0;
+      nextStep = 0; nextBar = 0; drawQueue = [];
       nextTime = Audio.now() + 0.06;
       schedulerTick();
+      if (schedTimer) clearInterval(schedTimer);
       schedTimer = setInterval(schedulerTick, 25);
-      say('Playing at ' + state.bpm + ' BPM.');
+      if (rafId == null) rafId = requestAnimationFrame(drawLoop);
+      say(state.songMode
+        ? 'Playing song (8-bar playlist) at ' + state.bpm + ' BPM.'
+        : 'Playing pattern ' + (state.patternIndex + 1) + ' at ' + state.bpm + ' BPM.');
       root.focus();
     }
     function stop() {
+      var wasPlaying = state.playing;
       state.playing = false;
       playBtn.textContent = '▶ Play';
       if (schedTimer) { clearInterval(schedTimer); schedTimer = null; }
-      drawTimers.forEach(clearTimeout); drawTimers = [];
+      if (rafId != null) { cancelAnimationFrame(rafId); rafId = null; }
+      drawQueue = [];
+      progressFill.style.width = '0%';
+      flashMeters({});
+      Object.keys(meterFills).forEach(function (id) { meterFills[id].style.width = '0%'; });
       if (currentStep >= 0) {
         columnCells[currentStep].forEach(function (el) { el.classList.remove('daw-now'); });
         currentStep = -1;
       }
+      playlistBtns.forEach(function (row) {
+        row.forEach(function (cell) { cell.classList.remove('daw-now'); });
+      });
+      if (wasPlaying && Audio && typeof Audio.stopAll === 'function') Audio.stopAll();
       say('Stopped.');
     }
 
@@ -580,18 +947,31 @@
       while (folded < LEAD_BOTTOM) folded += 12;
       var step = state.playing && currentStep >= 0 ? currentStep : cursorStep;
       state.lead[step] = folded;
-      refreshLeadColumn(step);
+      state.leadLen[step] = state.noteLen;
+      for (var rc = step; rc < STEPS; rc++) refreshLeadColumn(rc);
       say('Recorded ' + noteName(folded) + ' at step ' + (step + 1) + '.');
       if (!state.playing) cursorStep = (cursorStep + 1) % STEPS;
     }
     function onKeyDown(ev) {
-      if (closed || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+      if (closed) return;
+      var tag0 = ev.target && ev.target.tagName;
+      if ((ev.metaKey || ev.ctrlKey) && String(ev.key || '').toLowerCase() === 'z' &&
+          tag0 !== 'INPUT' && tag0 !== 'TEXTAREA' &&
+          root.isConnected && root.contains(document.activeElement)) {
+        ev.preventDefault(); doUndo(); return;
+      }
+      if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
       var target = ev.target;
       var tag = target && target.tagName;
       if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
       if (!root.isConnected || !root.contains(document.activeElement)) return;
       var key = String(ev.key || '').toLowerCase();
       if (key === ' ') { ev.preventDefault(); state.playing ? stop() : play(); return; }
+      if (key >= '1' && key <= '4') {
+        bindPattern(Number(key) - 1); refresh(); refreshPlaylist();
+        say('Editing pattern ' + key + '.'); return;
+      }
+      if (key === 'r' && !ev.repeat) { recBtn.click(); return; }
       if (key === 'z') { octaveShift = clamp(octaveShift - 12, -12, 12); say('Keyboard octave ' + (octaveShift / 12) + '.'); return; }
       if (key === 'x') { octaveShift = clamp(octaveShift + 12, -12, 12); say('Keyboard octave +' + (octaveShift / 12) + '.'); return; }
       if (ev.repeat) return;
@@ -609,24 +989,38 @@
       if (!p) return;
       state.bpm = p.bpm; state.swing = p.swing;
       DRUM_TRACKS.forEach(function (t) { state.drums[t.id] = p.drums[t.id].slice(); });
-      state.bass = p.bass.slice(); state.lead = p.lead.slice(); syncPattern();
+      state.bass = p.bass.slice(); state.lead = p.lead.slice();
+      state.leadLen = p.lead.map(function (v, i) {
+        if (v == null) return 1;
+        var next = p.lead.slice(i + 1).findIndex(function (x) { return x != null; });
+        var gap = next < 0 ? STEPS - i : next + 1;
+        return gap >= 4 ? 4 : (gap >= 2 ? 2 : 1);
+      });
+      syncPattern();
       // Fill other pattern slots with variations so the playlist has material.
       for (var vi = 0; vi < 4; vi++) {
         if (vi === state.patternIndex) continue;
         var vp = state.patterns[vi];
         DRUM_TRACKS.forEach(function (t) {
           vp.drums[t.id] = p.drums[t.id].map(function (on, i) {
-            return vi === 1 ? on && i % 8 !== 4 : (vi === 2 ? on || i % 4 === 2 : on && i % 2 === 0);
+            if (vi === 1) return t.id === 'clap' ? false : on; // verse: no clap
+            if (vi === 2) { // fill bar: extra hat/clap pickups at the end
+              return on || ((t.id === 'hat' || t.id === 'clap') && i >= 14);
+            }
+            // breakdown: kick + sparse hat only
+            return (t.id === 'kick' && on) || (t.id === 'hat' && on && i % 4 === 2);
           });
         });
-        vp.bass = p.bass.slice();
+        vp.bass = vi === 3 ? p.bass.map(function (v, i) { return i % 8 === 0 ? v : null; }) : p.bass.slice();
         vp.lead = vi === 3 ? notes([]) : p.lead.slice();
+        vp.leadLen = state.leadLen.slice();
       }
       refresh();
       say(name + ' preset loaded — ' + p.bpm + ' BPM. Press Play.');
     }
     function randomize() {
-      var scale = [60, 63, 65, 67, 70, 72];
+      pushUndo('randomize');
+      var scale = [60, 63, 65, 67, 70, 72]; // C minor pentatonic + octave
       for (var i = 0; i < STEPS; i++) {
         state.drums.kick[i] = i % 4 === 0 || Math.random() < 0.12;
         state.drums.snare[i] = i === 4 || i === 12;
@@ -636,7 +1030,9 @@
           ? BASS_SCALE[Math.floor(Math.random() * 4)] : null;
         state.lead[i] = Math.random() < 0.32
           ? scale[Math.floor(Math.random() * scale.length)] : null;
+        state.leadLen[i] = state.lead[i] != null && i % 4 === 0 ? 2 : 1;
       }
+      syncPattern();
       refresh();
       say('Random pattern generated. Press Play, or randomize again.');
     }
@@ -684,102 +1080,156 @@
       });
     }
     function serialize() {
+      syncPattern();
       return JSON.stringify({
-        app: 'solstice-studio', version: 1, name: nameInput.value || 'Untitled beat',
+        app: 'solstice-studio', version: 2, name: nameInput.value || 'Untitled beat',
         bpm: state.bpm, swing: state.swing,
-        drums: state.drums, bass: state.bass, lead: state.lead,
+        drums: state.drums, bass: state.bass, lead: state.lead, leadLen: state.leadLen,
         patterns: state.patterns, patternIndex: state.patternIndex,
         playlist: state.playlist, songMode: state.songMode,
-        mute: state.mute, vol: state.vol, pan: state.pan
+        mute: state.mute, solo: state.solo, vol: state.vol, pan: state.pan
       }, null, 2);
     }
     function saveProject() {
-      var folder = projectsFolder();
+      var folder;
+      try { folder = projectsFolder(); } catch (e) { folder = null; }
       if (!folder) { say('Projects folder is not available.'); return; }
-      var base = (nameInput.value || 'Untitled beat').trim().replace(/[\\/:*?"<>|]/g, '-') || 'Untitled beat';
+      var base = (nameInput.value || 'Untitled beat').trim()
+        .replace(/[\\/:*?"<>|]/g, '-').slice(0, 80) || 'Untitled beat';
       var fileName = base + '.json';
       var existing = null;
-      projectFiles().forEach(function (f) { if (f.name === fileName) existing = f; });
-      var result;
-      if (existing && typeof fs.write === 'function') result = fs.write(existing.id, serialize());
-      else result = fs.createFile(folder.id, fileName, serialize());
-      if (result && result.ok === false) {
-        say('Save failed: ' + (result.error || 'storage error'));
-        return;
-      }
-      state.name = base;
-      refreshLoadList();
-      say('Saved “' + base + '” to Projects/' + fileName + '.');
-      notify('Studio', 'Project saved to Projects/' + fileName);
+      try {
+        projectFiles().forEach(function (f) { if (f.name === fileName) existing = f; });
+      } catch (e) { existing = null; }
+      var doSave = function () {
+        var result;
+        try {
+          if (existing && typeof fs.write === 'function') result = fs.write(existing.id, serialize());
+          else result = fs.createFile(folder.id, fileName, serialize());
+        } catch (e) {
+          say('Save failed: storage error.'); return;
+        }
+        if (result && result.ok === false) {
+          say('Save failed: ' + (result.error || 'storage error'));
+          return;
+        }
+        state.name = base;
+        refreshLoadList();
+        say('Saved \u201c' + base + '\u201d to Projects/' + fileName + '.');
+        notify('Studio', 'Project saved to Projects/' + fileName);
+      };
+      if (existing) {
+        confirmDialog('Overwrite ' + fileName + '?',
+          'A project with this name already exists in Projects/. Saving replaces it.')
+          .then(function (ok) { if (ok) doSave(); else say('Save cancelled.'); });
+      } else doSave();
     }
     function sanitizeNotes(arr, lo, hi) {
       var out = [];
       for (var i = 0; i < STEPS; i++) {
-        var v = arr && arr[i];
-        out.push(typeof v === 'number' && v >= lo && v <= hi ? Math.round(v) : null);
+        var v = Array.isArray(arr) ? arr[i] : null;
+        out.push(typeof v === 'number' && isFinite(v) && v >= lo && v <= hi
+          ? Math.round(v) : null);
       }
       return out;
+    }
+    function sanitizeLengths(arr) {
+      var out = [];
+      for (var i = 0; i < STEPS; i++) {
+        var v = Array.isArray(arr) ? arr[i] : null;
+        out.push(typeof v === 'number' && isFinite(v) ? clamp(Math.round(v), 1, 8) : 1);
+      }
+      return out;
+    }
+    function sanitizePattern(raw) {
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+      var out = emptyPattern();
+      DRUM_TRACKS.forEach(function (t) {
+        var arr = raw.drums && typeof raw.drums === 'object' ? raw.drums[t.id] : null;
+        out.drums[t.id] = [];
+        for (var i = 0; i < STEPS; i++) {
+          out.drums[t.id].push(!!(Array.isArray(arr) && arr[i] === true));
+        }
+      });
+      out.bass = sanitizeNotes(raw.bass, 24, 60);
+      out.lead = sanitizeNotes(raw.lead, LEAD_BOTTOM, LEAD_TOP);
+      out.leadLen = sanitizeLengths(raw.leadLen);
+      return out;
+    }
+    function finiteOr(v, fallback) {
+      return typeof v === 'number' && isFinite(v) ? v : fallback;
     }
     function loadProject() {
       var id = loadSelect.value;
       if (!id) { say('No saved project selected.'); return; }
-      var node = (typeof fs.get === 'function') ? fs.get(id) : null;
-      var content = node && node.content != null ? node.content
-        : (typeof fs.read === 'function' ? fs.read(id) : null);
-      if (content && typeof content === 'object') content = content.content;
-      if (typeof content !== 'string') { say('Could not read that project file.'); return; }
+      var content = null;
+      try {
+        var node = (typeof fs.get === 'function') ? fs.get(id) : null;
+        content = node && node.content != null ? node.content
+          : (typeof fs.read === 'function' ? fs.read(id) : null);
+        if (content && typeof content === 'object') content = content.content;
+      } catch (e) { content = null; }
+      if (typeof content !== 'string' || !content.trim()) {
+        say('Could not read that project file.'); return;
+      }
       var data;
-      try { data = JSON.parse(content); } catch (e) { say('That file is not a valid Studio project.'); return; }
-      state.bpm = clamp(Math.round(data.bpm) || 120, 50, 200);
-      state.swing = clamp(Number(data.swing) || 0, 0, 0.5);
-      DRUM_TRACKS.forEach(function (t) {
-        var arr = data.drums && data.drums[t.id];
-        state.drums[t.id] = [];
-        for (var i = 0; i < STEPS; i++) state.drums[t.id].push(!!(arr && arr[i]));
-        if (data.mute) state.mute[t.id] = !!data.mute[t.id];
-        if (data.vol && typeof data.vol[t.id] === 'number') state.vol[t.id] = clamp(data.vol[t.id], 0, 1);
-      });
-      state.bass = sanitizeNotes(data.bass, 24, 60);
-      state.lead = sanitizeNotes(data.lead, LEAD_BOTTOM, LEAD_TOP);
+      try { data = JSON.parse(content); } catch (e) {
+        say('That file is not a valid Studio project (bad JSON).'); return;
+      }
+      /* Validate the whole shape BEFORE touching live state, so a
+         malformed file can never half-load over the current beat. */
+      if (!data || typeof data !== 'object' || Array.isArray(data) ||
+          (data.app != null && data.app !== 'solstice-studio') ||
+          (!Array.isArray(data.patterns) && !data.drums && !data.bass && !data.lead)) {
+        say('That file is not a Studio project.'); return;
+      }
+      var newPatterns = [emptyPattern(), emptyPattern(), emptyPattern(), emptyPattern()];
       if (Array.isArray(data.patterns)) {
         for (var li = 0; li < 4; li++) {
-          var lp = data.patterns[li]; if (!lp) continue;
-          var tp = state.patterns[li];
-          DRUM_TRACKS.forEach(function (t) {
-            var arr = lp.drums && lp.drums[t.id];
-            tp.drums[t.id] = [];
-            for (var lj = 0; lj < STEPS; lj++) tp.drums[t.id].push(!!(arr && arr[lj]));
-          });
-          tp.bass = sanitizeNotes(lp.bass, 24, 60);
-          tp.lead = sanitizeNotes(lp.lead, LEAD_BOTTOM, LEAD_TOP);
+          var sp = sanitizePattern(data.patterns[li]);
+          if (sp) newPatterns[li] = sp;
         }
-        bindPattern(clamp(Math.round(data.patternIndex) || 0, 0, 3));
       } else {
-        // old single-pattern project: it is already in current pattern refs
-        state.patterns[state.patternIndex].drums = state.drums;
-        state.patterns[state.patternIndex].bass = state.bass;
-        state.patterns[state.patternIndex].lead = state.lead;
+        var single = sanitizePattern(data); // legacy v1 single-pattern file
+        if (!single) { say('That file is not a Studio project.'); return; }
+        newPatterns[0] = single;
       }
+      var trackIds = DRUM_TRACKS.map(function (t) { return t.id; }).concat(['bass', 'lead']);
+      var newMute = {}, newSolo = {}, newVol = {}, newPan = {};
+      trackIds.forEach(function (tid) {
+        newMute[tid] = !!(data.mute && typeof data.mute === 'object' && data.mute[tid] === true);
+        newSolo[tid] = !!(data.solo && typeof data.solo === 'object' && data.solo[tid] === true);
+        newVol[tid] = clamp(finiteOr(data.vol && data.vol[tid], state.vol[tid]), 0, 1);
+        newPan[tid] = clamp(finiteOr(data.pan && data.pan[tid], 0), -1, 1);
+      });
+      var newPlaylist = [0, 0, 1, 0, 2, 0, 1, 3];
       if (Array.isArray(data.playlist)) {
-        state.playlist = data.playlist.slice(0, 8).map(function (v) {
-          return typeof v === 'number' && v >= 0 && v < 4 ? Math.round(v) : -1;
-        });
-        while (state.playlist.length < 8) state.playlist.push(-1);
+        newPlaylist = [];
+        for (var pi2 = 0; pi2 < 8; pi2++) {
+          var pv = data.playlist[pi2];
+          newPlaylist.push(typeof pv === 'number' && isFinite(pv) && pv >= 0 && pv < 4
+            ? Math.round(pv) : -1);
+        }
       }
-      state.songMode = !!data.songMode;
-      if (data.pan) Object.keys(state.pan).forEach(function (k) {
-        if (typeof data.pan[k] === 'number') state.pan[k] = clamp(data.pan[k], -1, 1);
-      });
-      root.querySelectorAll('.daw-pan').forEach(function (el) {
-        el.value = String(Math.round((state.pan[el.dataset.track] || 0) * 50));
-      });
-      if (data.mute) { state.mute.bass = !!data.mute.bass; state.mute.lead = !!data.mute.lead; }
-      if (typeof data.name === 'string' && data.name) nameInput.value = data.name;
-      refresh();
-      say('Loaded “' + (nameInput.value || 'project') + '” — ' + state.bpm + ' BPM.');
+      pushUndo('load project');
+      state.patterns = newPatterns;
+      state.bpm = clamp(Math.round(finiteOr(data.bpm, 120)), 50, 200);
+      state.swing = clamp(finiteOr(data.swing, 0), 0, 0.5);
+      state.playlist = newPlaylist;
+      state.songMode = data.songMode === true;
+      state.mute = newMute; state.solo = newSolo; state.vol = newVol; state.pan = newPan;
+      bindPattern(clamp(Math.round(finiteOr(data.patternIndex, 0)), 0, 3));
+      modeBtn.textContent = state.songMode ? 'Mode: Song (playlist)' : 'Mode: Pattern';
+      modeBtn.setAttribute('aria-pressed', String(state.songMode));
+      updateExportLabel();
+      if (typeof data.name === 'string' && data.name.trim()) {
+        nameInput.value = data.name.trim().slice(0, 80);
+      }
+      refresh(); refreshPlaylist();
+      say('Loaded \u201c' + (nameInput.value || 'project') + '\u201d \u2014 ' + state.bpm + ' BPM.');
     }
 
-    /* ---- WAV export (OfflineAudioContext, 2 bars) ---- */
+    /* ---- WAV export: 2 bars in Pattern mode, 8-bar playlist in Song mode ---- */
     function encodeWav(buffer) {
       var channels = Math.min(2, buffer.numberOfChannels);
       var rate = buffer.sampleRate;
@@ -809,9 +1259,13 @@
       }
       return new Blob([ab], { type: 'audio/wav' });
     }
+    var exporting = false;
     function exportWav() {
+      if (exporting) { say('A WAV export is already rendering\u2026'); return; }
       var Offline = window.OfflineAudioContext || window.webkitOfflineAudioContext;
       if (!Offline || !Audio) { say('WAV export is not supported in this browser.'); return; }
+      exporting = true;
+      exportBtn.disabled = true;
       var bars = state.songMode ? 8 : 2;
       var stepDur = 60 / state.bpm / 4;
       var duration = stepDur * STEPS * bars + 0.6; // tail for release/open hat
@@ -830,7 +1284,7 @@
           if (expPat) scheduleStep(step, t, offline, masterGain, expPat);
         }
       }
-      say('Rendering WAV…');
+      say('Rendering WAV (' + bars + ' bars, ' + duration.toFixed(1) + 's)\u2026');
       offline.startRendering().then(function (buffer) {
         var name = ((nameInput.value || 'studio-beat').trim()
           .replace(/[\\/:*?"<>|]/g, '-') || 'studio-beat') + '.wav';
@@ -843,15 +1297,24 @@
           document.body.appendChild(a); a.click(); a.remove();
           setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
         }
-        say('Exported ' + name + ' (' + bars + ' bars at ' + state.bpm + ' BPM).');
+        var size = blob.size >= 1048576
+          ? (blob.size / 1048576).toFixed(2) + ' MB'
+          : Math.round(blob.size / 1024) + ' KB';
+        say('Exported ' + name + ' \u2014 ' + bars + ' bars at ' + state.bpm +
+          ' BPM, ' + buffer.duration.toFixed(1) + 's, ' + size + '.');
         notify('Studio', 'Exported ' + name);
       }).catch(function () {
         say('WAV export failed in this browser.');
+      }).then(function () {
+        exporting = false;
+        exportBtn.disabled = false;
       });
     }
 
     /* ---- init ---- */
+    loadSelect.addEventListener('focus', refreshLoadList);
     loadPreset('House');
+    updateExportLabel();
     refreshLoadList();
     say('House preset loaded. Press Play, click steps to edit, or pick another preset.');
 
@@ -865,6 +1328,7 @@
         closed = true;
         stop();
         document.removeEventListener('keydown', onKeyDown);
+        document.removeEventListener('visibilitychange', onVisibility);
       }
     };
   }
