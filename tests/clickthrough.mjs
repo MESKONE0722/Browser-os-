@@ -3,10 +3,13 @@
  *
  * Ship gate per PLAN.md §6 + §8: boot -> create account -> login -> desktop ->
  * open EVERY registered app (window.Sol.apps) via launcher search / dock /
- * desktop icon (single click), click every visible enabled button inside each
- * window (destructive + session-ending buttons excluded from the generic pass,
+ * desktop icon (single click), click every enabled button inside each window
+ * (identity-based worklist: re-enumerate after each click, scroll within app
+ * scroll containers to a hit-tested point, recover views that switch away;
+ * destructive + session-ending buttons excluded from the generic pass,
  * .dialog-card confirms handled), type in inputs, assert EFFECTS (window
- * count/title, app state changes, specific per-app outcomes), zero
+ * count/title, app state changes, specific per-app outcomes incl. chess
+ * e2-e4 + AI reply and the DAW song-mode save/export-WAV flow), zero
  * pageerror/console.error (network failures allowlisted ONLY for external
  * Browser/Weather fetches), logout, guest login, reload persistence
  * (session + a file created through the FS API).
@@ -33,7 +36,7 @@ const CHROME = '/opt/meta-chromium/chrome';
 const ORIGIN = 'http://os.test';
 const USER = 'tester' + String(Date.now() % 1000000); // <=24 chars, unique per run
 const PASS = 'testpass123';
-const BUTTON_CAP = 420; // DAW steps+piano-roll alone are ~360 // per app generic pass (chess squares / DAW steps are many)
+const BUTTON_CAP = 640; // per app generic pass; DAW steps+piano-roll+playlist alone are ~360
 
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
@@ -178,13 +181,15 @@ async function openViaLauncher(page, app) {
     btn = page.locator(`#launcher [data-app="${app.id}"]`).first();
   }
   if (!(await btn.isVisible().catch(() => false))) return false;
-  await btn.click({ timeout: 3000 });
+  // click may report a navigation-wait timeout even though the app opened
+  // (pending download/auto-reply); caller verifies the window appeared
+  await btn.click({ timeout: 6000 }).catch(() => {});
   return true;
 }
 async function openViaDock(page, app) {
   const btn = page.locator(`#dock [data-app="${app.id}"]`).first();
   if (!(await btn.isVisible().catch(() => false))) return false;
-  await btn.click({ timeout: 3000 });
+  await btn.click({ timeout: 6000 }).catch(() => {});
   return true;
 }
 async function closeWindow(page, appId) {
@@ -222,88 +227,283 @@ async function closeAllWindows(page) {
   await handleDialogs(page, 'confirm');
 }
 
-/* ---------------- generic button pass ---------------- */
-const UNSAFE = /log ?out|sign ?out|\block\b|delete|reset|erase|wipe|remove account/i;
+/* ---------------- generic button pass ----------------
+ * Identity-based worklist, NOT index-based: clicking a button often rebuilds
+ * the DOM or switches the view (Store pin/filter re-renders the grid, a
+ * Photos card swaps grid<->viewer, Clock/Mail/Files tabs swap panes), so a
+ * pre-enumerated index list clicks the wrong buttons and then force-click
+ * timeouts on the rest (the old Store 20/83, Photos 3/16 caveat).
+ *
+ * Instead: re-enumerate after every click, give each button a stable key
+ * (normalized label + data attrs + card/row context + ancestor classes, with
+ * toggle-state label variants folded together: Pin/Unpin, chess square
+ * piece names, minesweeper cell state, Play/Pause slideshow, ...), remember
+ * every key ever seen in any view, and click each key once. Candidates are
+ * ordered in-place first, view-switchers (chips/tabs/sidebar filters) next,
+ * navigate-away cards last, state-wiping buttons (New game/Clear/presets)
+ * very last — so a view is exhausted before it is left. If seen-but-unclicked
+ * buttons are absent from the current view, recovery re-clicks navigation
+ * controls (All / Back / sidebar places / Open… picker) until they reappear;
+ * anything still unreachable is reported as a problem, not silently dropped.
+ *
+ * Clicks are real mouse clicks at a hit-tested point: the button is first
+ * scrolled into view inside every scrollable ancestor (the app scroll
+ * containers — .store-scroll, .photos-grid, .daw-root, .help-scroll, ...)
+ * and elementFromPoint must land on the button itself. DOM el.click() is
+ * only a counted fallback (`forced`) when no point is hittable. */
+const UNSAFE = /log ?out|sign ?out|\block\b|delete|\breset\b|\berase\b|wipe|remove account/i;
+
 async function genericButtons(page, app) {
-  const enumerate = () => page.evaluate(`(() => {
-    const root = document.querySelector(${JSON.stringify(winSel(app.id))});
+  const enumerate = () => page.evaluate(({ appId }) => {
+    const root = document.querySelector(`[data-harness-win="${appId}"]`);
     if (!root) return [];
-    const vis = (el) => { const r = el.getBoundingClientRect(), s = getComputedStyle(el);
-      return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none'; };
+    const vis = (el) => { if (el.hidden) return false;
+      const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+    const cleanCls = (el) => [...el.classList]
+      .filter((c) => !/^(is-|on$|active|selected|current|open$|hidden|boom|light$|dark$|daw-now|daw-beat|daw-black|daw-pattern-on|daw-playlist-on|mail-unread|mine-n\d|btn-primary|btn-ghost|btn-icon|btn$|card$|chip$)/.test(c))
+      .map((c) => c.replace(/^(files)-(card|row)$/, '$1-item'))
+      .join('.');
+    const norm = (raw, el) => {
+      let s = String(raw || '').replace(/\s+/g, ' ').trim().toLowerCase()
+        .replace(/^[▶■●✎＋+·•\s]+/, '').replace(/\s*\(\d+\)$/, '').replace(/…$/, '').trim();
+      if (el.classList.contains('chess-sq')) s = s.split(' ')[0]; // "e2 white pawn" -> "e2"
+      s = s.replace(/^(row \d+ column \d+)\b.*$/, '$1') // minesweeper cell state
+        .replace(/\bunpin\b/g, 'pin').replace(/\bpin to\b/g, 'pin').replace(/\b(remove|pin) from\b/g, 'pin')
+        .replace(/^mark (not done|done):/, 'mark done:')
+        .replace(/^mark (unread|read)$/, 'mark read-toggle')
+        .replace(/^(favorite this photo|remove from favorites)$/, 'favorite-toggle')
+        .replace(/^(play|pause) slideshow$/, 'slideshow-toggle')
+        .replace(/^(shuffle|repeat) (off|on|all|one)$/, '$1-toggle')
+        .replace(/^(start|pause|resume)( timer)?$/, 'start-pause$2')
+        .replace(/^(play|stop)$/, 'play-stop');
+      return s;
+    };
     const all = [...root.querySelectorAll('button, [role="button"], input[type="button"], input[type="submit"]')];
-    return all.map((el, i) => ({ i,
-      label: (el.getAttribute('aria-label') || el.innerText || el.value || '').trim().slice(0, 48),
-      visible: vis(el), disabled: !!el.disabled || el.getAttribute('aria-disabled') === 'true',
-      destructive: el.dataset.destructive === '1' || el.hasAttribute('data-destructive'),
-      inDialog: !!el.closest('.dialog-card'),
-    })).filter((b) => b.visible && !b.disabled && !b.inDialog);
-  })()`).catch(() => []);
+    const seenBase = new Map();
+    const cache = window.__harnessBtnCache || (window.__harnessBtnCache = new WeakMap());
+    return all.map((el, i) => {
+      const hit = cache.get(el);
+      if (hit) {
+        let key = hit.key;
+        const dup = seenBase.get(key) || 0; seenBase.set(key, dup + 1);
+        if (dup) key += `#${dup}`;
+        return { i, key, label: hit.label, score: hit.score,
+          visible: vis(el), disabled: !!el.disabled || el.getAttribute('aria-disabled') === 'true',
+          destructive: el.dataset.destructive === '1' || el.hasAttribute('data-destructive'),
+          inDialog: !!el.closest('.dialog-card'),
+          winControl: hit.winControl };
+      }
+      let label = el.getAttribute('aria-label') || '';
+      if (!label && el.getAttribute('aria-labelledby'))
+        label = el.getAttribute('aria-labelledby').split(/\s+/)
+          .map((id) => document.getElementById(id)?.textContent || '').join(' ');
+      label = (label || el.innerText || el.value || '').trim().slice(0, 64);
+      const data = ['act', 'app', 'helpApp', 'helpOpen', 'section', 'action', 'sq']
+        .filter((k) => el.dataset[k] != null).map((k) => `${k}=${el.dataset[k]}`).join(',');
+      const ctxEl = el.closest('article, .store-card, li, tr, .settings-row, .tasks-row, .editor-tab, [data-section]');
+      let context = '';
+      if (ctxEl && ctxEl !== el) {
+        const t = ctxEl.querySelector('.store-title, .tasks-title, h3, h4, label, [class*="-title"], [class*="-name"]');
+        context = (t?.textContent || ctxEl.dataset.section || '').replace(/\s+/g, ' ').trim().slice(0, 48);
+        if (context.toLowerCase() === label.toLowerCase()) context = '';
+      }
+      const anc = [el.parentElement, el.parentElement?.parentElement]
+        .filter(Boolean).map(cleanCls).filter(Boolean).join('/');
+      let key = [data, norm(label, el), context.toLowerCase(), cleanCls(el), anc].filter(Boolean).join('|');
+      const dup = seenBase.get(key) || 0; seenBase.set(key, dup + 1);
+      if (dup) key += `#${dup}`; // truly identical twins in one view
+      const cls = el.className || '';
+      let score = 0;
+      if (/^(new game|new tab|clear|clear history|clear completed|clear sheet|clear route|clear queue|clear canvas|randomize|sample data|discard|close .+|play|stop|start|start timer|pause|resume|play slideshow|pause slideshow)$/i.test(label)
+          || /play or stop/i.test(label)
+          || /^load .+ preset$/i.test(label) || /editor-tab-close|browser-tab|close tab/i.test(cls + ' ' + label)) score = 4;
+      else if (/photos-card|files-card|files-row/.test(cls) || /^back\b/i.test(label) || /^view /i.test(label) || /^details\b/i.test(label)) score = 3;
+      else if (/store-chip|chip|seg|sidebar|settings-nav|files-place|files-crumb|mail-folder|tasks-listbtn|editor-tab/.test(cls)
+          || el.getAttribute('role') === 'tab' || /^(grid|list)$/i.test(label)
+          || /show favorites only|show all/i.test(label)) score = 2;
+      else if (/^open\b/i.test(label) || el.dataset.helpApp || el.dataset.helpOpen
+          || /mail-item|notes-item|help-app/.test(cls)) score = 1;
+      const winControl = !!el.closest('.win-titlebar') || /(^|\s)win-btn(\s|$)/.test(cls);
+      cache.set(el, { key: key.replace(/#\d+$/, ''), label, score, winControl });
+      return { i, key, label, score,
+        visible: vis(el), disabled: !!el.disabled || el.getAttribute('aria-disabled') === 'true',
+        destructive: el.dataset.destructive === '1' || el.hasAttribute('data-destructive'),
+        inDialog: !!el.closest('.dialog-card'),
+        winControl,
+      };
+    }).filter((b) => b.visible && !b.disabled && !b.inDialog);
+  }, { appId: app.id }).catch(() => []);
+
+  /* Scroll el into view inside each scrollable ancestor, then find a point
+     that actually hit-tests to el (not clipped by the window, not covered
+     by a toast/menu/resize handle). */
+  const prepare = (i) => page.evaluate(({ appId, i }) => {
+    const root = document.querySelector(`[data-harness-win="${appId}"]`);
+    const all = root ? [...root.querySelectorAll('button, [role="button"], input[type="button"], input[type="submit"]')] : [];
+    const el = all[i];
+    if (!el) return null;
+    const hitTest = () => {
+      const r = el.getBoundingClientRect(), wr = root.getBoundingClientRect();
+      const ix0 = Math.max(r.left, wr.left, 0), ix1 = Math.min(r.right, wr.right, innerWidth);
+      const iy0 = Math.max(r.top, wr.top, 0), iy1 = Math.min(r.bottom, wr.bottom, innerHeight);
+      if (ix1 - ix0 < 2 || iy1 - iy0 < 2)
+        return { hittable: false, why: `clipped rect=${Math.round(r.x)},${Math.round(r.y)} ${Math.round(r.width)}x${Math.round(r.height)} win=${Math.round(wr.x)},${Math.round(wr.y)} ${Math.round(wr.width)}x${Math.round(wr.height)}` };
+      for (const [fx, fy] of [[0.5, 0.5], [0.5, 0.25], [0.5, 0.75], [0.25, 0.5], [0.75, 0.5]]) {
+        const x = ix0 + (ix1 - ix0) * fx, y = iy0 + (iy1 - iy0) * fy;
+        const hit = document.elementFromPoint(x, y);
+        if (hit && (hit === el || el.contains(hit))) return { hittable: true, x, y };
+      }
+      const hit = document.elementFromPoint((ix0 + ix1) / 2, (iy0 + iy1) / 2);
+      return { hittable: false, why: 'covered by ' + (hit ? hit.tagName + '.' + (hit.className || '') : 'nothing') };
+    };
+    let res = hitTest();
+    if (res.hittable) return res;
+    for (let pass = 0; pass < 2; pass++) {
+      for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
+        const st = getComputedStyle(a);
+        const r = el.getBoundingClientRect(), ar = a.getBoundingClientRect();
+        if (/(auto|scroll|overlay)/.test(st.overflowY) && a.scrollHeight > a.clientHeight + 1)
+          a.scrollTop += (r.top + r.height / 2) - (ar.top + ar.height / 2);
+        if (/(auto|scroll|overlay)/.test(st.overflowX) && a.scrollWidth > a.clientWidth + 1)
+          a.scrollLeft += (r.left + r.width / 2) - (ar.left + ar.width / 2);
+        if (a === root) break;
+      }
+      res = hitTest();
+      if (res.hittable) return res;
+    }
+    return res;
+  }, { appId: app.id, i }).catch(() => null);
+
   const state = () => page.evaluate(`(() => { ${WIN_FN}
     const el = document.querySelector(${JSON.stringify(winSel(app.id))});
     let hash = 'gone';
-    if (el) { let h = 0; const str = el.innerHTML;
-      for (let i = 0; i < str.length; i += 7) h = (h * 31 + str.charCodeAt(i)) | 0;
-      hash = str.length + ':' + h; }
+    if (el) { let h = 0; const str = el.textContent || '';
+      for (let i = 0; i < str.length; i += 13) h = (h * 31 + str.charCodeAt(i)) | 0;
+      hash = str.length + ':' + h + ':'
+        + el.querySelectorAll('[aria-pressed="true"],[aria-selected="true"],[aria-checked="true"],.sel,.is-active').length
+        + ':' + el.querySelectorAll('button').length; }
     const d = document.querySelector('#desktop');
     return { hash, wins: winEls().length,
       dialog: !!document.querySelector('.dialog-card'),
       menu: (() => { const m = document.querySelector('#context-menu'); return !!m && !m.hidden; })(),
       desktop: !!d && !d.hidden && d.getBoundingClientRect().width > 0 };
   })()`).catch(() => ({ hash: 'gone', wins: 0, dialog: false, menu: false, desktop: false }));
-  let clicked = 0, forced = 0, changed = 0, skipped = 0, total = 0; const problems = [];
-  const sel = `${winSel(app.id)} button, ${winSel(app.id)} [role="button"], ${winSel(app.id)} input[type="button"], ${winSel(app.id)} input[type="submit"]`;
-  const seenLabels = new Set();
+
+  const seen = new Map();       // key -> label (every button ever enumerated)
+  const clickedKeys = new Set();
+  const resolvedKeys = new Set(); // skipped (unsafe/win-control) or click-failed
+  const attempts = new Map();
+  const recoveryTried = new Set();
+  const problems = [];
+  let clicked = 0, forced = 0, changed = 0, skipped = 0, recovered = 0;
+  const skippedLabels = []; const forcedLabels = [];
   let prevHash = (await state()).hash;
-  // Round 0: every visible button. Rounds 1-2: buttons revealed by tab/section
-  // switches (DAW patterns/playlist/mixer, Help open-app rows, Settings panes).
-  for (let round = 0; round < 3; round++) {
-    const list = await enumerate();
-    if (round === 0) total = list.length;
-    const todo = round === 0 ? list : list.filter((b) => b.label && !seenLabels.has(b.label));
-    if (!todo.length) break;
-    if (round > 0) total += todo.length;
-    for (const b of todo.slice(0, BUTTON_CAP)) {
-      seenLabels.add(b.label);
-      if (b.destructive || UNSAFE.test(b.label) || /^(close|minimize|maximize|restore)\b/i.test(b.label)) { skipped++; continue; }
-      if (prevHash === 'gone') { problems.push(`window vanished before "${b.label}"`); break; }
-      const loc = page.locator(sel).nth(b.i);
-      // Scroll below-fold buttons into the window viewport first (Help/Store lists),
-      // then real mouse click at centre (actionability waits time out on animating glass).
-      await loc.scrollIntoViewIfNeeded({ timeout: 600 }).catch(() => {});
-      let box = await loc.boundingBox().catch(() => null);
-      if (box && (box.y < 0 || box.y + box.height > 900 || box.x < 0 || box.x + box.width > 1400)) {
-        await loc.evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => {});
-        await sleep(80);
-        box = await loc.boundingBox().catch(() => null);
-      }
-      if (box && box.width > 0 && box.height > 0 && box.y >= -4 && box.y < 900) {
-        await page.mouse.click(box.x + box.width / 2, Math.min(box.y + box.height / 2, 895)).catch(() => {});
-        clicked++;
-      } else {
-        try { await loc.click({ timeout: 500, force: true }); clicked++; forced++; }
-        catch { skipped++; prevHash = (await state()).hash; continue; }
-      }
-      await sleep(15);
-      let st = await state();
-      if (st.dialog) { await handleDialogs(page, 'cancel'); st = await state(); }
-      if (st.menu) { await dismissMenus(page); st = await state(); }
-      if (!page.url().startsWith(ORIGIN)) { problems.push(`"${b.label}" navigated away to ${page.url()}`); await page.goBack().catch(() => {}); await sleep(400); st = await state(); }
-      if (st.hash === 'gone') { problems.push(`"${b.label}" closed the window`); break; }
-      if (st.hash !== prevHash) changed++;
-      prevHash = st.hash;
-      if (st.wins > 1) { changed++; // button opened another app window (Help/Store): close extras, keep ours
-        const extras = await page.evaluate(`(() => { ${WIN_FN}
-          return winEls().filter((w) => w.dataset.harnessWin !== ${JSON.stringify(app.id)})
-            .map((w, k) => { if (!w.dataset.harnessWin) w.dataset.harnessWin = 'extra' + k + Date.now(); return w.dataset.harnessWin; }); })()`).catch(() => []);
-        for (const ex of extras) await closeWindow(page, ex);
-        prevHash = (await state()).hash;
-        if (prevHash === 'gone') { problems.push(`window lost after closing extra from "${b.label}"`); break; }
-      }
-      if (!st.desktop) { problems.push(`"${b.label}" left the desktop (logout/lock?)`); break; }
+
+  /* Click one enumerated button; returns 'clicked' | 'forced' | 'failed' | 'gone'.
+     Handles dialogs/menus/extra windows/navigation after the click. */
+  async function clickOne(b, countIt) {
+    let prep = null;
+    for (let t = 0; t < 5; t++) {
+      prep = await prepare(b.i);
+      if (prep?.hittable) break;
+      const st = await state();
+      if (st.dialog) await handleDialogs(page, 'cancel');
+      if (st.menu) await dismissMenus(page);
+      await sleep(160); // toast / open animation clearing
     }
-    if (prevHash === 'gone') break;
+    let how = 'failed';
+    if (prep?.hittable) {
+      await page.mouse.click(prep.x, prep.y).catch(() => {});
+      how = 'clicked';
+    } else {
+      const ok = await page.evaluate(({ appId, i }) => {
+        const root = document.querySelector(`[data-harness-win="${appId}"]`);
+        const el = root && [...root.querySelectorAll('button, [role="button"], input[type="button"], input[type="submit"]')][i];
+        if (!el) return false;
+        el.scrollIntoView({ block: 'center', inline: 'nearest' });
+        el.click();
+        return true;
+      }, { appId: app.id, i: b.i }).catch(() => false);
+      if (ok) { how = 'forced'; if (countIt) { forced++; forcedLabels.push(b.label); } }
+    }
+    if (how === 'failed') return how;
+    if (countIt) { clicked++; clickedKeys.add(b.key); }
+    await sleep(12);
+    let st = await state();
+    if (st.dialog) { await handleDialogs(page, 'cancel'); st = await state(); }
+    if (st.menu) { await dismissMenus(page); st = await state(); }
+    if (!page.url().startsWith(ORIGIN)) {
+      problems.push(`"${b.label}" navigated away to ${page.url()}`);
+      await page.goBack().catch(() => {}); await sleep(400); st = await state();
+    }
+    if (st.hash === 'gone') { problems.push(`"${b.label}" closed the window`); return 'gone'; }
+    if (countIt && st.hash !== prevHash) changed++;
+    prevHash = st.hash;
+    if (st.wins > 1) { // button opened another app window (Store/Help/Photos->Paint): close extras, keep ours
+      if (countIt) changed++;
+      const extras = await page.evaluate(`(() => { ${WIN_FN}
+        return winEls().filter((w) => w.dataset.harnessWin !== ${JSON.stringify(app.id)})
+          .map((w, k) => { if (!w.dataset.harnessWin) w.dataset.harnessWin = 'extra' + k + Date.now(); return w.dataset.harnessWin; }); })()`).catch(() => []);
+      for (const ex of extras) await closeWindow(page, ex);
+      prevHash = (await state()).hash;
+      if (prevHash === 'gone') { problems.push(`window lost after closing extra from "${b.label}"`); return 'gone'; }
+    }
+    if (!st.desktop) { problems.push(`"${b.label}" left the desktop (logout/lock?)`); return 'gone'; }
+    return how;
   }
-  return { total, clicked, changed, skipped, forced, problems };
+
+  const isUnsafe = (b) => b.destructive || b.winControl || UNSAFE.test(b.label);
+  for (let iter = 0; iter < 1200 && clicked < BUTTON_CAP; iter++) {
+    const list = await enumerate();
+    if (!list.length) {
+      if ((await state()).hash === 'gone') break;
+      await sleep(150);
+      if (!(await enumerate()).length) break;
+      continue;
+    }
+    for (const b of list) if (!seen.has(b.key)) seen.set(b.key, b.label);
+    for (const b of list) {
+      if (!clickedKeys.has(b.key) && !resolvedKeys.has(b.key) && isUnsafe(b)) {
+        resolvedKeys.add(b.key); skipped++; skippedLabels.push(b.label || '(unlabeled)');
+      }
+    }
+    const candidates = list
+      .filter((b) => !clickedKeys.has(b.key) && !resolvedKeys.has(b.key))
+      .sort((a, b2) => a.score - b2.score || a.i - b2.i);
+    if (!candidates.length) {
+      const missing = [...seen.keys()].filter((k) => !clickedKeys.has(k) && !resolvedKeys.has(k));
+      if (!missing.length) break;
+      // Recovery: re-click a navigation control to reveal the missing view.
+      const recRank = (b) => /^(all|back|home|up|show all|clear search)\b/i.test(b.label) ? 0
+        : /^(compose|reply|edit|open|new|add)\b/i.test(b.label.replace(/^[^a-z]+/i, '')) ? 1
+        : b.score === 2 ? 2 : b.score === 3 ? 3 : 4;
+      const rec = list
+        .filter((b) => !isUnsafe(b) && !recoveryTried.has(b.key + '@' + prevHash))
+        .sort((a, b2) => recRank(a) - recRank(b2) || a.i - b2.i);
+      if (!rec.length || recovered >= 40) break;
+      recoveryTried.add(rec[0].key + '@' + prevHash); recovered++;
+      if ((await clickOne(rec[0], false)) === 'gone') break;
+      continue;
+    }
+    const b = candidates[0];
+    const how = await clickOne(b, true);
+    if (how === 'gone') break;
+    if (how === 'failed') {
+      const n = (attempts.get(b.key) || 0) + 1; attempts.set(b.key, n);
+      if (n >= 2) {
+        resolvedKeys.add(b.key); skipped++;
+        problems.push(`"${b.label}" could not be clicked (not hittable, DOM click failed)`);
+      } else await sleep(200);
+    } else recoveryTried.clear(); // progress: recovery controls may be needed again
+  }
+  const unreached = [...seen.entries()]
+    .filter(([k]) => !clickedKeys.has(k) && !resolvedKeys.has(k));
+  if (unreached.length)
+    problems.push(`${unreached.length} button(s) seen but unreachable after view changes: `
+      + unreached.slice(0, 8).map(([, l]) => `"${l}"`).join(', ')
+      + (unreached.length > 8 ? ', …' : ''));
+  return { total: seen.size, clicked, changed, skipped, skippedLabels, forced, forcedLabels, recovered,
+           unreached: unreached.length, problems };
 }
 
 async function genericInputs(page, app) {
@@ -383,37 +583,168 @@ async function specificEffect(page, app) {
       return { ok: outLines >= 1, why: `echo output line "${marker}" x${outLines} (command echo alone does not count)` };
     }
     if (id === 'chess') {
-      // click a white pawn then its two-square destination (data-square / aria-label heuristics)
-      const sq = async (name) => root.locator(`[data-square="${name}"], button[aria-label*="${name}" i], [role="button"][aria-label*="${name}" i]`).first();
-      let moved = false;
-      for (const [from, to] of [['e2', 'e4'], ['d2', 'd4'], ['e7', 'e5']]) {
-        const a = await sq(from), b = await sq(to);
-        if (await a.isVisible().catch(() => false)) {
-          const before = await winHash(page, id);
-          await a.click({ timeout: 2000 }).catch(() => {}); await sleep(150);
-          if (await b.isVisible().catch(() => false)) await b.click({ timeout: 2000 }).catch(() => {});
-          await sleep(600); // AI reply
-          moved = (await winHash(page, id)) !== before && /e4|d4|e5|1\./.test(await text());
-          if (moved) break;
-        }
+      // Deterministic e2-e4 vs AI, then wait for the AI reply. The old check
+      // clicked e4 150 ms after e2 and raced the board's 350 ms drag-select
+      // suppressClick guard (pointerdown on e2 selects + swallows the next
+      // click), so the move silently never happened and a 64-squares
+      // fallback passed anyway. No fallback now: move list must show
+      // 1. e4 <AI reply> and status must return to White to move.
+      const sq = (name) => root.locator(`button.chess-sq[aria-label^="${name} "]`).first();
+      const sqLabel = async (name) => (await sq(name).getAttribute('aria-label').catch(() => '')) || '';
+      await clickByLabel(page, id, /^new game$/i);
+      await sleep(250);
+      const aiOn = await root.evaluate((el) =>
+        [...el.querySelectorAll('.chess-seg button')].some((b) => b.classList.contains('on') && /vs ai/i.test(b.textContent))).catch(() => false);
+      if (!aiOn) { await clickByLabel(page, id, /^vs ai$/i); await sleep(200); }
+      if (!/white pawn/.test(await sqLabel('e2'))) { // flipped board: restore White orientation
+        await clickByLabel(page, id, /^flip board$/i); await sleep(200);
       }
-      if (!moved) { // fallback: board of 64 squares present + a move changed state
-        const squares = await root.locator('button, [role="button"]').count();
-        return { ok: squares >= 64, why: `pawn move not confirmed; ${squares} square-buttons` };
-      }
-      return { ok: true, why: 'pawn moved, move list updated' };
+      if (!/white pawn/.test(await sqLabel('e2')) || !/empty/.test(await sqLabel('e4')))
+        return { ok: false, why: `fresh board expected e2 white pawn / e4 empty, got "${await sqLabel('e2')}" / "${await sqLabel('e4')}"` };
+      await sq('e2').scrollIntoViewIfNeeded({ timeout: 2000 }).catch(() => {});
+      await sq('e2').click({ timeout: 3000 });
+      const selected = await page.waitForFunction((appId) => {
+        const el = document.querySelector(`[data-harness-win="${appId}"]`);
+        const e2 = el?.querySelector('button.chess-sq[aria-label^="e2 "]');
+        const e4 = el?.querySelector('button.chess-sq[aria-label^="e4 "]');
+        return !!e2?.classList.contains('sel') && !!e4?.querySelector('.chess-dot');
+      }, id, { timeout: 3000 }).then(() => true).catch(() => false);
+      if (!selected) return { ok: false, why: 'clicking e2 did not select the pawn / show e4 as a legal target' };
+      await sleep(450); // outlive the 350 ms suppressClick drag guard
+      await sq('e4').click({ timeout: 3000 });
+      const replied = await page.waitForFunction((appId) => {
+        const el = document.querySelector(`[data-harness-win="${appId}"]`);
+        if (!el) return false;
+        const cells = [...el.querySelectorAll('.chess-moves td')].map((td) => td.textContent.trim());
+        const status = el.querySelector('.chess-status')?.textContent || '';
+        const e4 = el.querySelector('button.chess-sq[aria-label^="e4 "]')?.getAttribute('aria-label') || '';
+        return cells[0] === '1.' && cells[1] === 'e4' && !!cells[2]
+          && /white to move/i.test(status) && /white pawn/.test(e4);
+      }, id, { timeout: 10000 }).then(() => true).catch(() => false);
+      const moves = await root.locator('.chess-moves').innerText().catch(() => '');
+      const status = await root.locator('.chess-status').innerText().catch(() => '');
+      return { ok: replied,
+        why: `e2-e4 + AI reply: moves="${moves.replace(/\s+/g, ' ').trim()}" status="${status.trim()}"` };
     }
     if (id === 'daw' || /studio/i.test(app.title)) {
-      const before = await winHash(page, id);
-      const step = root.locator('button[aria-pressed], [role="button"][aria-pressed]').first();
-      if (await step.isVisible().catch(() => false)) { await step.click().catch(() => {}); await sleep(120); }
-      const play = await clickByLabel(page, id, /play|▶/i);
-      if (!play) return { ok: false, why: 'no Play control' };
-      await sleep(700);
-      const playing = (await winHash(page, id)) !== before;
-      await clickByLabel(page, id, /stop|pause|■|❚❚/i);
-      await sleep(150);
-      return { ok: playing, why: 'step toggle + play changed state' };
+      // Song-mode flow end to end: switch pattern -> place playlist cell ->
+      // song mode -> play (playhead advances) -> stop -> save project
+      // (verified in the FS) -> export WAV (download event + blob capture).
+      const checks = [];
+      const check = (name, ok, detail = '') => { checks.push(`${name}=${ok ? 'ok' : 'FAIL'}${detail ? ` (${detail})` : ''}`); return ok; };
+      const byAria = (label) => root.locator(`button[aria-label="${label}"]`).first();
+      const statusText = async () => ((await root.locator('.daw-status').innerText().catch(() => '')) || '').trim();
+      const clickAria = async (label) => {
+        const b = byAria(label);
+        await b.scrollIntoViewIfNeeded({ timeout: 2000 }).catch(() => {});
+        await b.click({ timeout: 3000 });
+        await sleep(150);
+        return b;
+      };
+      // 1) switch pattern 1 -> 2
+      const pat2 = await clickAria('Edit pattern 2');
+      check('pattern-switch', (await pat2.getAttribute('aria-pressed')) === 'true'
+        && /editing pattern 2/i.test(await statusText()), await statusText());
+      // 2) place pattern 2 in playlist bar 1 (toggle to ON deterministically)
+      const cell = byAria('Bar 1 pattern 2');
+      if ((await cell.getAttribute('aria-pressed')) === 'true') await clickAria('Bar 1 pattern 2');
+      await clickAria('Bar 1 pattern 2');
+      check('playlist-cell', (await cell.getAttribute('aria-pressed')) === 'true'
+        && ((await cell.innerText().catch(() => '')) || '').trim() === 'P2'
+        && /bar 1: pattern 2/i.test(await statusText()), await statusText());
+      // 3) song mode on
+      const mode = byAria('Toggle pattern loop or song playlist playback');
+      if ((await mode.getAttribute('aria-pressed')) !== 'true') await clickAria('Toggle pattern loop or song playlist playback');
+      check('song-mode', (await mode.getAttribute('aria-pressed')) === 'true'
+        && /mode: song/i.test((await mode.innerText().catch(() => '')) || '')
+        && /song mode/i.test(await statusText()), await statusText());
+      // 4) play in song mode: playhead (.daw-now) appears and advances, then stop
+      const play = byAria('Play or stop the sequencer');
+      const playhead = () => root.evaluate((el) => {
+        const now = el.querySelector('.daw-now');
+        const m = now?.getAttribute('aria-label')?.match(/step (\d+)/i);
+        return { count: el.querySelectorAll('.daw-now').length, step: m ? Number(m[1]) : -1 };
+      }).catch(() => ({ count: 0, step: -1 }));
+      if (/stop/i.test((await play.innerText().catch(() => '')) || '')) await clickAria('Play or stop the sequencer');
+      await clickAria('Play or stop the sequencer');
+      const playing = await page.waitForFunction((appId) => {
+        const el = document.querySelector(`[data-harness-win="${appId}"]`);
+        return !!el?.querySelector('.daw-now')
+          && /stop/i.test(el.querySelector('button[aria-label="Play or stop the sequencer"]')?.textContent || '');
+      }, id, { timeout: 4000 }).then(() => true).catch(() => false);
+      const head1 = await playhead();
+      await sleep(750); // ~6 steps at 124 BPM
+      const head2 = await playhead();
+      check('song-play', playing && head1.count > 0 && head2.count > 0 && head1.step !== head2.step,
+        `playhead step ${head1.step}->${head2.step}, ${head2.count} cells lit`);
+      await clickAria('Play or stop the sequencer');
+      check('song-stop', /play/i.test((await play.innerText().catch(() => '')) || '')
+        && (await playhead()).count === 0, await statusText());
+      // 5) save project, verify the JSON in the FS carries the song state
+      const projName = 'harness-song-' + (Date.now() % 1000000);
+      const nameInput = root.locator('input[aria-label="Project name"]').first();
+      await nameInput.scrollIntoViewIfNeeded({ timeout: 2000 }).catch(() => {});
+      await nameInput.fill(projName);
+      await clickAria('Save project JSON to the Projects folder');
+      await sleep(300);
+      const saved = await page.evaluate(async (fileName) => {
+        const hits = await Promise.resolve(window.Sol.FS.search(fileName)).catch(() => []);
+        const node = (hits || []).find((h) => h.name === fileName);
+        if (!node) return { found: false };
+        const content = await Promise.resolve(window.Sol.FS.read(node.id)).catch(() => null);
+        const text = typeof content === 'string' ? content : content?.content;
+        try { return { found: true, data: JSON.parse(text) }; }
+        catch { return { found: true, data: null }; }
+      }, projName + '.json').catch(() => ({ found: false }));
+      check('save-project', /saved/i.test(await statusText()) && saved.found
+        && saved.data?.songMode === true && saved.data?.playlist?.[0] === 1
+        && saved.data?.patternIndex === 1 && saved.data?.patterns?.length === 4,
+        `${projName}.json playlist=${JSON.stringify(saved.data?.playlist)} songMode=${saved.data?.songMode}`);
+      // 6) export WAV in song mode (8 bars): download event and/or blob check
+      await page.evaluate(() => {
+        window.__harnessWav = null;
+        if (!window.__harnessOrigCreateObjectURL) {
+          window.__harnessOrigCreateObjectURL = URL.createObjectURL.bind(URL);
+          URL.createObjectURL = (blob) => {
+            window.__harnessWav = { size: blob.size, type: blob.type };
+            window.__harnessWavBlob = blob;
+            return window.__harnessOrigCreateObjectURL(blob);
+          };
+        }
+      }).catch(() => {});
+      const downloadPromise = page.waitForEvent('download', { timeout: 30000 }).catch(() => null);
+      await clickAria('Export two bars as a WAV file');
+      const download = await downloadPromise;
+      let dlInfo = 'no download event';
+      let dlOk = false;
+      if (download) {
+        const file = path.join(SHOTS, 'harness-export.wav');
+        const saved = await download.saveAs(file).then(() => true).catch(() => false);
+        let size = 0, riff = '';
+        if (saved) {
+          try { size = fs.statSync(file).size; riff = fs.readFileSync(file).subarray(0, 4).toString('ascii'); } catch {}
+        }
+        dlOk = /\.wav$/i.test(download.suggestedFilename()) && size > 10000 && riff === 'RIFF';
+        const failure = saved ? '' : await download.failure().catch(() => 'unknown');
+        dlInfo = `${download.suggestedFilename()} ${size}B header=${riff || '?'}${failure ? ' download-failure=' + failure : ''}`;
+      }
+      const blob = await page.evaluate(async () => {
+        const b = window.__harnessWavBlob;
+        if (!b) return window.__harnessWav;
+        const head = new Uint8Array(await b.slice(0, 12).arrayBuffer());
+        return { size: b.size, type: b.type,
+          riff: String.fromCharCode(...head.slice(0, 4)),
+          wave: String.fromCharCode(...head.slice(8, 12)) };
+      }).catch(() => null);
+      const blobOk = !!blob && blob.type === 'audio/wav' && blob.size > 10000
+        && blob.riff === 'RIFF' && blob.wave === 'WAVE';
+      const exportStatus = await statusText();
+      check('export-wav', (dlOk || blobOk) && /exported .+\.wav \(8 bars/i.test(exportStatus),
+        `${dlInfo}; blob=${blob ? `${blob.type} ${blob.size}B ${blob.riff || '?'}/${blob.wave || '?'}` : 'none'}; status="${exportStatus}"`);
+      // leave the DAW in pattern mode for the generic pass
+      if ((await mode.getAttribute('aria-pressed').catch(() => '')) === 'true')
+        await clickAria('Toggle pattern loop or song playlist playback');
+      return { ok: checks.every((c) => c.includes('=ok')), why: 'song-mode flow: ' + checks.join('; ') };
     }
     if (id === 'editor' || id === 'notes' || id === 'code') {
       const ed = root.locator('textarea, [contenteditable="true"]').first();
@@ -508,7 +839,7 @@ async function main() {
   async function launch() {
     browser = await pw.chromium.launch(
       audit.buildLaunchOptions(CHROME, null, null, null, [ROOT, SHOTS]));
-    context = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+    context = await browser.newContext({ viewport: { width: 1400, height: 900 }, acceptDownloads: true });
     page = await context.newPage();
     page.setDefaultTimeout(6000);
     await wire(page, context);
@@ -555,7 +886,7 @@ async function main() {
   context.on('page', async (p) => { if (p !== page) { note(`popup opened: ${p.url()}`); await p.close().catch(() => {}); } });
 
   // External first (LIFO: os.test route registered last wins for its origin).
-  await page.route(/^(?!http:\/\/os\.test\/).*/, (route) => route.abort('blockedbyclient').catch(() => {}));
+  await page.route(/^(?!http:\/\/os\.test\/|blob:|data:).*/, (route) => route.abort('blockedbyclient').catch(() => {}));
   await page.route('http://os.test/**', async (route) => {
     try {
       const url = new URL(route.request().url());
@@ -743,7 +1074,7 @@ async function main() {
     }
     problems.push(...errorDelta(snap));
     record(`app ${app.id} (${app.title}) via ${via || 'none'}`, problems.length === 0,
-      `buttons ${generic.clicked}/${generic.total} clicked, ${generic.changed} changed state, ${generic.skipped} skipped, ${generic.forced || 0} force-clicked, inputs ${typed}; ${specific.why}` +
+      `buttons ${generic.clicked}/${generic.total} clicked, ${generic.changed} changed state, ${generic.skipped} skipped${generic.skippedLabels?.length ? ' [' + generic.skippedLabels.slice(0, 12).join(', ') + (generic.skippedLabels.length > 12 ? ', …' : '') + ']' : ''}, ${generic.forced || 0} force-clicked${generic.forcedLabels?.length ? ' [' + generic.forcedLabels.slice(0, 8).join(', ') + ']' : ''}, ${generic.recovered || 0} recovery clicks, ${generic.unreached || 0} unreached, inputs ${typed}; ${specific.why}` +
       (problems.length ? `; PROBLEMS: ${problems.join(' | ')}` : ''));
   }
 
