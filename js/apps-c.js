@@ -190,15 +190,15 @@
       '.browser-bookmark-row{display:flex;align-items:center;gap:8px}',
       '.browser-bookmark-open{flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
       '.paint-tools{display:flex;gap:6px;flex-wrap:wrap;align-items:center}',
-      '.paint-tool[aria-pressed="true"],.music-track-active{background:var(--accent,#ffb454)!important;color:#1c1305!important}',
+      '.paint-tool[aria-pressed="true"],.music-track[aria-current="true"]{background:var(--accent,#ffb454)!important;color:#1c1305!important}',
       '.paint-palette{display:flex;gap:5px;flex-wrap:wrap;align-items:center}',
       '.paint-swatch{width:26px;height:26px;min-width:26px;border-radius:8px;border:2px solid rgba(127,140,160,.45);padding:0;cursor:pointer}',
       '.paint-swatch[aria-pressed="true"]{border-color:var(--accent,#ffb454);transform:scale(1.12)}',
       '.paint-colorinput{width:38px;height:30px;padding:0;border:1px solid var(--glass-border,rgba(255,255,255,.3));border-radius:8px;background:transparent;cursor:pointer}',
       '.paint-sizewrap{display:flex;align-items:center;gap:6px;font-size:13px}',
-      '.paint-canvaswrap{flex:1;min-height:0;overflow:auto;display:flex;align-items:center;justify-content:center;padding:12px}',
-      '.paint-canvas{max-width:100%;height:auto;background:#fff;border-radius:10px;box-shadow:0 10px 34px rgba(0,0,0,.3);touch-action:none;cursor:crosshair}',
-      '.paint-picker{max-height:34%;overflow:auto;padding:4px 10px 10px;display:flex;gap:10px;flex-wrap:wrap}',
+      '.paint-canvaswrap{flex:1;min-height:220px;overflow:auto;display:flex;align-items:center;justify-content:center;padding:12px}',
+      '.paint-canvas{max-width:100%;max-height:100%;width:auto;height:auto;background:#fff;border-radius:10px;box-shadow:0 10px 34px rgba(0,0,0,.3);touch-action:none;cursor:crosshair}',
+      '.paint-picker{max-height:24%;overflow:auto;padding:4px 10px 10px;display:flex;gap:10px;flex-wrap:wrap}',
       '.paint-picker-item{display:flex;flex-direction:column;gap:4px;align-items:center;max-width:120px;font-size:12px}',
       '.paint-picker-item img{width:104px;height:72px;object-fit:cover;border-radius:8px}',
       '.paint-status,.photos-info,.music-now{font-size:13px;padding:6px 12px;opacity:.95}',
@@ -213,17 +213,38 @@
       '.photos-zoomwrap{display:flex;align-items:center;gap:6px;font-size:13px}',
       '.music-body{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column}',
       '.music-vizwrap{padding:6px 14px 0}',
-      '.music-viz{width:100%;height:110px;display:block;border-radius:12px;background:rgba(10,16,28,.35)}',
+      '.music-viz{width:100%;height:64px;display:block;border-radius:12px;background:rgba(10,16,28,.35)}',
       '.music-now-title{font-size:20px;font-weight:650}',
       '.music-now-mood{font-size:13px;opacity:.85}',
       '.music-progresswrap{display:flex;align-items:center;gap:10px;padding:8px 14px;font-size:12px}',
       '.music-progress{flex:1;accent-color:var(--accent,#ffb454)}',
-      '.music-controls{display:flex;align-items:center;justify-content:center;gap:10px;padding:6px 10px 12px;flex-wrap:wrap}',
+      '.music-controls{display:flex;align-items:center;justify-content:center;gap:6px;padding:4px 10px 8px;flex-wrap:wrap}',
+      '.music-volwrap input{width:84px}',
       '.music-volwrap{display:flex;align-items:center;gap:6px;font-size:13px}',
       '.music-list{display:flex;flex-direction:column;gap:4px;padding:0 10px 14px}',
       '.music-track{display:flex;align-items:center;gap:10px;text-align:left;width:100%}',
       '.music-track-main{flex:1;min-width:0}.music-track-title{font-weight:600}',
       '.music-track-sub{font-size:12px;opacity:.8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '.browser-start{flex:1;overflow:auto;padding:40px 20px;background:linear-gradient(180deg,#1b2a4a,#3a5a86 55%,#e8a56b);color:#fff;border-radius:0 0 12px 12px}',
+      '.browser-start-inner{max-width:720px;margin:0 auto}',
+      '.browser-start h2{font-family:Georgia,serif;font-weight:500;font-size:38px;margin:0 0 6px}',
+      '.browser-start-search{display:flex;gap:8px;margin:20px 0}',
+      '.browser-start-search input{flex:1;min-width:0;font-size:16px;padding:12px 14px;border-radius:12px;border:0}',
+      '.browser-start-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}',
+      '.browser-start-card{display:flex;flex-direction:column;gap:4px;padding:16px;border-radius:14px;background:rgba(255,255,255,.16);color:#fff;text-align:left;border:0;cursor:pointer;font:inherit}',
+      '.browser-start-card span{opacity:.78;font-size:13px}',
+      '.browser-start-note{font-size:13px;opacity:.8;margin-top:20px;line-height:1.5}',
+      '.browser-tabbar{display:flex;gap:6px;align-items:center;padding:8px 10px 0;overflow-x:auto}',
+      '.browser-tab{display:flex;align-items:center;gap:2px;max-width:150px;flex:none}',
+      '.browser-tab-open{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:104px}',
+      '.browser-tab[aria-selected="true"] .browser-tab-open{background:var(--accent,#ffb454)!important;color:#1c1305!important}',
+      '.paint-recent{display:flex;gap:5px;align-items:center;font-size:12px}',
+      '.paint-select{padding:7px;border-radius:9px;background:rgba(127,140,160,.18);color:inherit;border:1px solid var(--glass-border,rgba(255,255,255,.25))}',
+      '.photos-fav-badge{font-size:11px;color:var(--accent,#ffb454);font-weight:700}',
+      '.music-queue{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:2px 10px 10px;font-size:13px}',
+      '.music-queue-chip{display:inline-flex;align-items:center;gap:2px;padding:2px 4px 2px 10px;border-radius:999px;background:rgba(127,140,160,.2)}',
+      '.music-track-play{padding:6px 10px}',
+      '.music-track-play{flex:1;display:flex;align-items:center;gap:10px;text-align:left;min-width:0}',
       '.browser-root input[type="range"],.paint-root input[type="range"],.photos-root input[type="range"],.music-root input[type="range"]{accent-color:var(--accent,#ffb454)}'
     ].join('\n');
     var st = h('style');
@@ -256,39 +277,12 @@
   function hostOf(url) {
     try { return new URL(url).hostname || url; } catch (e) { return url; }
   }
-  function startPageHtml() {
-    var cards = QUICK_LINKS.map(function (l) {
-      return '<a class="card" href="' + esc(l.url) + '"><strong>' + esc(l.title) +
-        '</strong><span>' + esc(hostOf(l.url)) + '</span></a>';
-    }).join('');
-    return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">' +
-      '<meta name="viewport" content="width=device-width,initial-scale=1">' +
-      '<title>Solstice Start</title><style>' +
-      'body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;' +
-      'background:linear-gradient(180deg,#1b2a4a,#3a5a86 55%,#e8a56b);color:#fff;min-height:100vh}' +
-      'main{max-width:760px;margin:0 auto;padding:48px 20px}' +
-      'h1{font-family:Georgia,serif;font-weight:500;font-size:40px;margin:0 0 6px}' +
-      'p{opacity:.88;line-height:1.5}form{display:flex;gap:8px;margin:22px 0}' +
-      'input{flex:1;font-size:16px;padding:12px 14px;border-radius:12px;border:0}' +
-      'button{font-size:16px;padding:12px 18px;border-radius:12px;border:0;background:#ffb454;color:#1c1305;cursor:pointer}' +
-      '.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}' +
-      '.card{display:flex;flex-direction:column;gap:4px;padding:16px;border-radius:14px;' +
-      'background:rgba(255,255,255,.14);color:#fff;text-decoration:none}' +
-      '.card span{opacity:.75;font-size:13px}.note{font-size:13px;opacity:.75;margin-top:22px}' +
-      '</style></head><body><main><h1>Solstice Start</h1>' +
-      '<p>One sky, open web. Type an address or search above, or start here:</p>' +
-      '<form action="https://html.duckduckgo.com/html/" method="get">' +
-      '<input name="q" type="search" placeholder="Search DuckDuckGo" aria-label="Search DuckDuckGo">' +
-      '<button type="submit">Search</button></form>' +
-      '<div class="grid">' + cards + '</div>' +
-      '<p class="note">Some sites refuse to be framed and will stay blank here — ' +
-      'use “Open externally” in the browser bar for those.</p>' +
-      '</main></body></html>';
-  }
-
   function createBrowser(ctx) {
     ensureStyle();
     var root = h('div', 'browser-root');
+    var tabBar = h('div', 'browser-tabbar');
+    tabBar.setAttribute('role', 'tablist');
+    tabBar.setAttribute('aria-label', 'Browser tabs');
 
     var toolbar = h('div', 'toolbar browser-toolbar');
     var backBtn = btn('btn btn-icon', 'Back', 'arrow-left');
@@ -328,10 +322,14 @@
     marksPanel.hidden = true;
 
     var frameWrap = h('div', 'browser-framewrap');
+    /* Tabs each keep their own history stack/status and share ONE iframe:
+       switching tabs reloads that tab's page. (One live frame per tab
+       proved churny — rapid frame create/remove destabilized the browser
+       under the clickthrough gate — so frames are not kept alive.)
+       No allow-same-origin: framed pages get an opaque origin and cannot
+       reach SolsticeOS storage/DOM. Some sites break or refuse framing. */
     var iframe = h('iframe', 'browser-frame');
     iframe.title = 'Web page';
-    /* No allow-same-origin: framed pages get an opaque origin and cannot
-       reach SolsticeOS storage/DOM. Some sites break or refuse framing. */
     iframe.setAttribute('sandbox', 'allow-scripts allow-forms');
     iframe.setAttribute('referrerpolicy', 'no-referrer');
     var banner = h('div', 'browser-banner');
@@ -350,7 +348,43 @@
     bannerActions.appendChild(bannerDismiss);
     banner.appendChild(bannerTitle); banner.appendChild(bannerBody);
     banner.appendChild(bannerActions);
+    /* Start page is plain DOM, not an iframe srcdoc: switching between
+       home and web pages then never detaches/reattaches a frame. */
+    var startPage = h('div', 'browser-start');
+    var startInner = h('div', 'browser-start-inner');
+    startInner.appendChild(h('h2', null, 'Solstice Start'));
+    startInner.appendChild(h('p', null,
+      'One sky, open web. Type an address or search above, or start here:'));
+    var startForm = h('form', 'browser-start-search');
+    var startInput = h('input');
+    startInput.type = 'search';
+    startInput.placeholder = 'Search DuckDuckGo';
+    startInput.setAttribute('aria-label', 'Search DuckDuckGo');
+    var startGo = btn('btn btn-primary', 'Search', 'search', 'Search');
+    startGo.type = 'submit';
+    startForm.appendChild(startInput);
+    startForm.appendChild(startGo);
+    startForm.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      navigate(startInput.value);
+    });
+    startInner.appendChild(startForm);
+    var startGrid = h('div', 'browser-start-grid');
+    QUICK_LINKS.forEach(function (l) {
+      var card = btn('browser-start-card', 'Open ' + l.title);
+      card.textContent = '';
+      card.appendChild(h('strong', null, l.title));
+      card.appendChild(h('span', null, hostOf(l.url)));
+      card.addEventListener('click', function () { navigate(l.url); });
+      startGrid.appendChild(card);
+    });
+    startInner.appendChild(startGrid);
+    startInner.appendChild(h('p', 'browser-start-note',
+      'Some sites refuse to be framed and will stay blank here — ' +
+      'use “Open externally” in the browser bar for those.'));
+    startPage.appendChild(startInner);
     frameWrap.appendChild(iframe);
+    frameWrap.appendChild(startPage);
     frameWrap.appendChild(banner);
 
     var statusBar = h('div', 'browser-status');
@@ -358,17 +392,100 @@
     statusText.setAttribute('aria-live', 'polite');
     statusBar.appendChild(statusText);
 
+    root.appendChild(tabBar);
     root.appendChild(toolbar);
     root.appendChild(quick);
     root.appendChild(marksPanel);
     root.appendChild(frameWrap);
     root.appendChild(statusBar);
 
+    var MAX_TABS = 6;
+    var tabs = [];
+    var activeTab = null;
+    var displayedUrl = null; /* what the shared iframe currently shows */
+    /* Mirrors of the active tab, kept in sync by syncTab()/activateTab()
+       so navigation code below works on whichever tab is showing. */
     var stack = ['sol://home'];
     var idx = 0;
     var current = 'sol://home';
-    var loadTimer = null;
     var closed = false;
+
+    function tabTitle(t) {
+      return t.current === 'sol://home' ? 'Start page' : hostOf(t.current);
+    }
+    function syncTab() {
+      if (!activeTab) return;
+      activeTab.stack = stack; activeTab.idx = idx; activeTab.current = current;
+      activeTab.status = statusText.textContent;
+      activeTab.banner = !banner.hidden;
+    }
+    function renderTabs() {
+      tabBar.innerHTML = '';
+      tabs.forEach(function (t) {
+        var wrap = h('div', 'browser-tab');
+        wrap.setAttribute('role', 'tab');
+        wrap.setAttribute('aria-selected', String(t === activeTab));
+        var open = btn('btn browser-tab-open', 'Tab: ' + tabTitle(t), null, tabTitle(t));
+        open.addEventListener('click', function () { activateTab(t); });
+        wrap.appendChild(open);
+        var close = btn('btn btn-icon', 'Close tab ' + tabTitle(t), 'x');
+        close.addEventListener('click', function () { closeTab(t); });
+        wrap.appendChild(close);
+        tabBar.appendChild(wrap);
+      });
+      var add = btn('btn btn-icon', 'New tab', 'plus');
+      add.disabled = tabs.length >= MAX_TABS;
+      add.title = tabs.length >= MAX_TABS ? 'Tab limit reached' : 'New tab';
+      add.addEventListener('click', function () {
+        var t = makeTab();
+        if (t) { activateTab(t); show('sol://home'); }
+      });
+      tabBar.appendChild(add);
+    }
+    function makeTab() {
+      if (tabs.length >= MAX_TABS) { notify(ctx, 'Browser', 'Tab limit (' + MAX_TABS + ') reached.'); return null; }
+      var t = { stack: ['sol://home'], idx: 0, current: 'sol://home',
+        timer: null, status: 'Solstice start page', banner: false };
+      tabs.push(t);
+      return t;
+    }
+    function activateTab(t) {
+      if (!t || t === activeTab) { renderTabs(); return; }
+      if (activeTab && activeTab.timer) {
+        clearTimeout(activeTab.timer); activeTab.timer = null;
+      }
+      syncTab();
+      activeTab = t;
+      stack = t.stack; idx = t.idx; current = t.current;
+      if (displayedUrl !== current) {
+        show(current); /* reloads this tab's page into the shared frame */
+      } else {
+        urlInput.value = current === 'sol://home' ? '' : current;
+        statusText.textContent = t.status;
+        banner.hidden = !t.banner;
+        updateNav();
+        renderTabs();
+      }
+    }
+    function closeTab(t) {
+      if (tabs.length <= 1) {
+        /* Closing the last tab resets it to a fresh start page. */
+        if (t.timer) clearTimeout(t.timer);
+        t.stack = ['sol://home']; t.idx = 0; t.current = 'sol://home';
+        t.banner = false; t.status = 'Solstice start page';
+        stack = t.stack; idx = 0;
+        show('sol://home');
+        return;
+      }
+      var wasActive = t === activeTab;
+      var pos = tabs.indexOf(t);
+      if (t.timer) clearTimeout(t.timer);
+      tabs.splice(pos, 1);
+      if (wasActive) {
+        activeTab = null; /* activateTab would sync into the closed tab */
+        activateTab(tabs[Math.min(pos, tabs.length - 1)]);
+      } else renderTabs();
+    }
 
     function bookmarks() {
       var list = settingGet(ctx, 'browser.bookmarks', []);
@@ -413,30 +530,43 @@
       starBtn.disabled = current === 'sol://home';
     }
     function clearLoadTimer() {
-      if (loadTimer) { clearTimeout(loadTimer); loadTimer = null; }
+      if (activeTab && activeTab.timer) {
+        clearTimeout(activeTab.timer); activeTab.timer = null;
+      }
     }
     function show(url) {
       current = url;
+      displayedUrl = url;
+      var tab = activeTab;
       banner.hidden = true;
       clearLoadTimer();
       if (url === 'sol://home') {
         urlInput.value = '';
-        iframe.removeAttribute('src');
-        iframe.srcdoc = startPageHtml();
+        startPage.hidden = false;
+        iframe.hidden = true;
+        if (iframe.getAttribute('src')) iframe.src = 'about:blank';
         statusText.textContent = 'Solstice start page';
       } else {
         urlInput.value = url;
-        iframe.removeAttribute('srcdoc');
+        startPage.hidden = true;
+        iframe.hidden = false;
         iframe.src = url;
         statusText.textContent = 'Loading ' + hostOf(url) + ' …';
-        loadTimer = setTimeout(function () {
-          if (closed || current !== url) return;
-          banner.hidden = false;
-          statusText.textContent = hostOf(url) +
+        tab.timer = setTimeout(function () {
+          tab.timer = null;
+          if (closed || tab.current !== url || tabs.indexOf(tab) < 0) return;
+          tab.banner = true;
+          tab.status = hostOf(url) +
             ' has not loaded — it may block embedding. Try Open externally.';
+          if (tab === activeTab) {
+            banner.hidden = false;
+            statusText.textContent = tab.status;
+          }
         }, 9000);
       }
       updateNav();
+      syncTab();
+      renderTabs();
     }
     function navigate(rawUrl) {
       var url = normalizeUrl(rawUrl);
@@ -460,6 +590,7 @@
            cross-origin rules hide which happened — say so honestly. */
         statusText.textContent = hostOf(current) +
           ' — if the page stays blank, the site blocks embedding; use Open externally.';
+        syncTab();
       }
     });
     form.addEventListener('submit', function (ev) {
@@ -477,7 +608,7 @@
     extBtn.addEventListener('click', openExternal);
     bannerExt.addEventListener('click', openExternal);
     bannerRetry.addEventListener('click', function () { show(current); });
-    bannerDismiss.addEventListener('click', function () { banner.hidden = true; });
+    bannerDismiss.addEventListener('click', function () { banner.hidden = true; syncTab(); });
     starBtn.addEventListener('click', function () {
       if (current === 'sol://home') return;
       var list = bookmarks();
@@ -497,16 +628,17 @@
     });
 
     renderBookmarks();
+    activateTab(makeTab()); /* shows the start page */
     if (ctx.args && ctx.args.url) navigate(ctx.args.url);
-    else show('sol://home');
 
     return {
       el: root,
       onArgs: function (args) { if (args && args.url) navigate(args.url); },
       onClose: function () {
         closed = true;
-        clearLoadTimer();
-        try { iframe.removeAttribute('src'); iframe.removeAttribute('srcdoc'); } catch (e) {}
+        tabs.forEach(function (t) { if (t.timer) clearTimeout(t.timer); });
+        tabs = []; activeTab = null;
+        try { iframe.removeAttribute('src'); } catch (e) {}
       }
     };
   }
@@ -522,7 +654,7 @@
     { id: 'brush', label: 'Brush' }, { id: 'pencil', label: 'Pencil' },
     { id: 'eraser', label: 'Eraser' }, { id: 'line', label: 'Line' },
     { id: 'rect', label: 'Rectangle' }, { id: 'ellipse', label: 'Ellipse' },
-    { id: 'fill', label: 'Fill' }
+    { id: 'fill', label: 'Fill' }, { id: 'text', label: 'Text' }
   ];
 
   function hexToRgba(hex) {
@@ -542,6 +674,14 @@
     var currentName = 'Untitled painting';
     var undoStack = [], redoStack = [];
     var drawing = false, startPt = null, lastPt = null, shapeBase = null;
+    var paintW = PAINT_W, paintH = PAINT_H;
+    var fillShapes = false;
+    var recentColors = (function () {
+      var saved = settingGet(ctx, 'paint.recentColors', []);
+      return Array.isArray(saved) ? saved.filter(function (c) {
+        return /^#[0-9a-f]{6}$/i.test(String(c));
+      }).slice(0, 8) : [];
+    })();
 
     var toolbar = h('div', 'toolbar paint-toolbar');
     var toolsWrap = h('div', 'paint-tools');
@@ -577,6 +717,31 @@
     colorInput.addEventListener('input', function () { setColor(colorInput.value); });
     palette.appendChild(colorInput);
     toolbar.appendChild(palette);
+    var recentWrap = h('div', 'paint-recent');
+    recentWrap.setAttribute('role', 'group');
+    recentWrap.setAttribute('aria-label', 'Recent colors');
+    toolbar.appendChild(recentWrap);
+    function renderRecent() {
+      recentWrap.innerHTML = '';
+      if (!recentColors.length) return;
+      recentWrap.appendChild(h('span', null, 'Recent'));
+      recentColors.forEach(function (c) {
+        var s2 = btn('paint-swatch', 'Recent color ' + c);
+        s2.textContent = '';
+        s2.style.background = c;
+        s2.setAttribute('aria-pressed', String(c === color));
+        s2.addEventListener('click', function () { setColor(c); });
+        recentWrap.appendChild(s2);
+      });
+    }
+    function rememberColor(c) {
+      c = String(c || '').toLowerCase();
+      if (!/^#[0-9a-f]{6}$/.test(c) || recentColors[0] === c) return;
+      recentColors = [c].concat(recentColors.filter(function (x) { return x !== c; })).slice(0, 8);
+      settingSet(ctx, 'paint.recentColors', recentColors);
+      renderRecent();
+    }
+    colorInput.addEventListener('change', function () { rememberColor(colorInput.value); });
 
     var sizeWrap = h('label', 'paint-sizewrap');
     sizeWrap.appendChild(h('span', null, 'Size'));
@@ -594,6 +759,30 @@
     sizeWrap.appendChild(sizeVal);
     toolbar.appendChild(sizeWrap);
 
+    var fillBtn = btn('btn paint-tool', 'Fill shapes', null, 'Fill shapes');
+    fillBtn.setAttribute('aria-pressed', 'false');
+    fillBtn.addEventListener('click', function () {
+      fillShapes = !fillShapes;
+      fillBtn.setAttribute('aria-pressed', String(fillShapes));
+      updateStatus();
+    });
+    toolbar.appendChild(fillBtn);
+
+    var presetWrap = h('label', 'paint-sizewrap');
+    presetWrap.appendChild(h('span', null, 'Canvas'));
+    var presetSel = h('select', 'paint-select');
+    presetSel.setAttribute('aria-label', 'Canvas size preset');
+    [['1280x800', 'Landscape 1280×800'], ['1024x1024', 'Square 1024×1024'],
+     ['800x1200', 'Portrait 800×1200'], ['1600x900', 'Wide 1600×900']]
+      .forEach(function (o) {
+        var opt = h('option', null, o[1]);
+        opt.value = o[0];
+        presetSel.appendChild(opt);
+      });
+    presetSel.value = paintW + 'x' + paintH;
+    presetWrap.appendChild(presetSel);
+    toolbar.appendChild(presetWrap);
+
     var undoBtn = btn('btn', 'Undo', 'arrow-left', 'Undo');
     var redoBtn = btn('btn', 'Redo', 'arrow-right', 'Redo');
     var clearBtn = btn('btn', 'Clear canvas', 'trash', 'Clear');
@@ -609,7 +798,7 @@
 
     var canvasWrap = h('div', 'paint-canvaswrap');
     var canvas = h('canvas', 'paint-canvas');
-    canvas.width = PAINT_W; canvas.height = PAINT_H;
+    canvas.width = paintW; canvas.height = paintH;
     canvas.tabIndex = 0;
     canvas.setAttribute('role', 'img');
     canvas.setAttribute('aria-label', 'Painting canvas. Draw with mouse, finger, or stylus.');
@@ -625,7 +814,7 @@
 
     var g = canvas.getContext('2d', { willReadFrequently: true });
     g.fillStyle = '#ffffff';
-    g.fillRect(0, 0, PAINT_W, PAINT_H);
+    g.fillRect(0, 0, paintW, paintH);
     g.lineCap = 'round';
     g.lineJoin = 'round';
 
@@ -642,18 +831,21 @@
       swatches.forEach(function (s) {
         s.el.setAttribute('aria-pressed', String(s.color === c));
       });
+      renderRecent();
       updateStatus();
     }
     function updateStatus() {
       var label = PAINT_TOOLS.filter(function (t) { return t.id === tool; })[0].label;
-      status.textContent = currentName + ' · ' + label + ' · ' + color +
-        ' · size ' + size + (dirty ? ' · unsaved changes' : '');
+      status.textContent = currentName + ' · ' + paintW + '×' + paintH +
+        ' · ' + label + (tool === 'text' ? ' (tap canvas to place)' : '') +
+        ((tool === 'rect' || tool === 'ellipse') && fillShapes ? ' filled' : '') +
+        ' · ' + color + ' · size ' + size + (dirty ? ' · unsaved changes' : '');
       undoBtn.disabled = !undoStack.length;
       redoBtn.disabled = !redoStack.length;
     }
     function snapshot() {
       var c = document.createElement('canvas');
-      c.width = PAINT_W; c.height = PAINT_H;
+      c.width = paintW; c.height = paintH;
       c.getContext('2d').drawImage(canvas, 0, 0);
       return c;
     }
@@ -663,12 +855,41 @@
       redoStack = [];
     }
     function restore(snap) {
+      if (canvas.width !== snap.width || canvas.height !== snap.height) {
+        canvas.width = snap.width; canvas.height = snap.height;
+        paintW = snap.width; paintH = snap.height;
+        presetSel.value = paintW + 'x' + paintH;
+        g.lineCap = 'round'; g.lineJoin = 'round';
+      }
       g.save();
       g.globalAlpha = 1;
       g.globalCompositeOperation = 'source-over';
       g.drawImage(snap, 0, 0);
       g.restore();
     }
+    /* Resize keeping the artwork: fit the old canvas inside the new one,
+       centered on white. Undo restores the old size too (see restore). */
+    function resizeCanvas(w, hh) {
+      if (w === paintW && hh === paintH) return;
+      pushUndo();
+      var old = snapshot();
+      canvas.width = w; canvas.height = hh;
+      paintW = w; paintH = hh;
+      g.lineCap = 'round'; g.lineJoin = 'round';
+      g.globalAlpha = 1;
+      g.fillStyle = '#ffffff';
+      g.fillRect(0, 0, paintW, paintH);
+      var scale = Math.min(paintW / old.width, paintH / old.height);
+      var dw = old.width * scale, dh = old.height * scale;
+      g.drawImage(old, (paintW - dw) / 2, (paintH - dh) / 2, dw, dh);
+      dirty = true;
+      updateStatus();
+    }
+    presetSel.addEventListener('change', function () {
+      var parts = presetSel.value.split('x');
+      resizeCanvas(parseInt(parts[0], 10) || PAINT_W,
+        parseInt(parts[1], 10) || PAINT_H);
+    });
     undoBtn.addEventListener('click', function () {
       if (!undoStack.length) return;
       redoStack.push(snapshot());
@@ -693,8 +914,8 @@
     function pos(ev) {
       var r = canvas.getBoundingClientRect();
       return {
-        x: (ev.clientX - r.left) * PAINT_W / Math.max(1, r.width),
-        y: (ev.clientY - r.top) * PAINT_H / Math.max(1, r.height)
+        x: (ev.clientX - r.left) * paintW / Math.max(1, r.width),
+        y: (ev.clientY - r.top) * paintH / Math.max(1, r.height)
       };
     }
     function strokeStyle() {
@@ -729,16 +950,20 @@
           Math.max(0.5, Math.abs(b.x - a.x) / 2),
           Math.max(0.5, Math.abs(b.y - a.y) / 2), 0, 0, Math.PI * 2);
       }
+      if (fillShapes && (tool === 'rect' || tool === 'ellipse')) {
+        g.fillStyle = strokeStyle();
+        g.fill();
+      }
       g.stroke();
       g.globalAlpha = 1;
     }
     /* Scanline flood fill with tolerance, so anti-aliased edges fill too. */
     function floodFill(px, py) {
       var x = Math.floor(px), y = Math.floor(py);
-      if (x < 0 || y < 0 || x >= PAINT_W || y >= PAINT_H) return;
-      var img = g.getImageData(0, 0, PAINT_W, PAINT_H);
+      if (x < 0 || y < 0 || x >= paintW || y >= paintH) return;
+      var img = g.getImageData(0, 0, paintW, paintH);
       var d = img.data;
-      var ti = (y * PAINT_W + x) * 4;
+      var ti = (y * paintW + x) * 4;
       var target = [d[ti], d[ti + 1], d[ti + 2], d[ti + 3]];
       var fill = hexToRgba(color);
       if (Math.abs(target[0] - fill[0]) < 4 && Math.abs(target[1] - fill[1]) < 4 &&
@@ -750,25 +975,25 @@
                Math.abs(d[i + 2] - target[2]) <= tol;
       }
       var stack = [[x, y]];
-      var seen = new Uint8Array(PAINT_W * PAINT_H);
+      var seen = new Uint8Array(paintW * paintH);
       while (stack.length) {
         var pt = stack.pop();
         var cx = pt[0], cy = pt[1];
-        var rowBase = cy * PAINT_W;
+        var rowBase = cy * paintW;
         if (seen[rowBase + cx]) continue;
         var lx = cx;
         while (lx > 0 && !seen[rowBase + lx - 1] && matches((rowBase + lx - 1) * 4)) lx--;
         var rx = cx;
-        while (rx < PAINT_W - 1 && !seen[rowBase + rx + 1] && matches((rowBase + rx + 1) * 4)) rx++;
+        while (rx < paintW - 1 && !seen[rowBase + rx + 1] && matches((rowBase + rx + 1) * 4)) rx++;
         for (var i = lx; i <= rx; i++) {
           seen[rowBase + i] = 1;
           var di = (rowBase + i) * 4;
           d[di] = fill[0]; d[di + 1] = fill[1]; d[di + 2] = fill[2]; d[di + 3] = 255;
-          if (cy > 0 && !seen[rowBase - PAINT_W + i] && matches((rowBase - PAINT_W + i) * 4)) {
+          if (cy > 0 && !seen[rowBase - paintW + i] && matches((rowBase - paintW + i) * 4)) {
             stack.push([i, cy - 1]);
           }
-          if (cy < PAINT_H - 1 && !seen[rowBase + PAINT_W + i] &&
-              matches((rowBase + PAINT_W + i) * 4)) {
+          if (cy < paintH - 1 && !seen[rowBase + paintW + i] &&
+              matches((rowBase + paintW + i) * 4)) {
             stack.push([i, cy + 1]);
           }
         }
@@ -780,7 +1005,26 @@
       ev.preventDefault();
       try { canvas.setPointerCapture(ev.pointerId); } catch (e) {}
       var p = pos(ev);
+      if (tool === 'text') {
+        promptDlg({ title: 'Add text', label: 'Text to place on the canvas', value: '' })
+          .then(function (text) {
+            if (text == null || !String(text).trim()) return;
+            pushUndo();
+            rememberColor(color);
+            g.globalAlpha = 1;
+            g.fillStyle = color;
+            g.font = '700 ' + Math.round(14 + size * 2) + 'px system-ui, sans-serif';
+            g.textBaseline = 'top';
+            String(text).split('\n').forEach(function (line, i) {
+              g.fillText(line, p.x, p.y + i * (16 + size * 2.3));
+            });
+            dirty = true;
+            updateStatus();
+          });
+        return;
+      }
       pushUndo();
+      rememberColor(color);
       dirty = true;
       if (tool === 'fill') {
         floodFill(p.x, p.y);
@@ -830,7 +1074,7 @@
         pushUndo();
         g.globalAlpha = 1;
         g.fillStyle = '#ffffff';
-        g.fillRect(0, 0, PAINT_W, PAINT_H);
+        g.fillRect(0, 0, paintW, paintH);
         dirty = true;
         updateStatus();
       });
@@ -843,10 +1087,10 @@
         pushUndo();
         g.globalAlpha = 1;
         g.fillStyle = '#ffffff';
-        g.fillRect(0, 0, PAINT_W, PAINT_H);
-        var scale = Math.min(PAINT_W / img.width, PAINT_H / img.height, 1);
+        g.fillRect(0, 0, paintW, paintH);
+        var scale = Math.min(paintW / img.width, paintH / img.height, 1);
         var w = img.width * scale, hh = img.height * scale;
-        g.drawImage(img, (PAINT_W - w) / 2, (PAINT_H - hh) / 2, w, hh);
+        g.drawImage(img, (paintW - w) / 2, (paintH - hh) / 2, w, hh);
         currentName = String(name || 'Untitled painting').replace(/\.[^.]+$/, '');
         dirty = false;
         picker.hidden = true;
@@ -930,6 +1174,7 @@
       });
     });
 
+    renderRecent();
     updateStatus();
     if (ctx.args && ctx.args.fileId) openById(ctx.args.fileId);
 
@@ -950,9 +1195,21 @@
     ensureStyle();
     var root = h('div', 'photos-root');
     var files = [];
+    var allFiles = [];
     var viewerId = null;
     var zoom = 100;
     var closed = false;
+    var favOnly = false;
+    var slideshowTimer = null;
+    var rotating = false;
+    var favorites = (function () {
+      var saved = settingGet(ctx, 'photos.favorites', []);
+      return Array.isArray(saved) ? saved.filter(function (x) {
+        return typeof x === 'string';
+      }) : [];
+    })();
+    function isFav(id) { return favorites.indexOf(id) >= 0; }
+    function saveFavorites() { settingSet(ctx, 'photos.favorites', favorites); }
 
     var toolbar = h('div', 'toolbar photos-toolbar');
     var backBtn = btn('btn', 'Back to grid', 'arrow-left', 'All photos');
@@ -972,11 +1229,20 @@
     var downloadBtn = btn('btn', 'Download photo', 'download', 'Download');
     var deleteBtn = btn('btn', 'Delete photo', 'trash', 'Delete');
     deleteBtn.setAttribute('data-destructive', '1');
+    var favBtn = btn('btn', 'Favorite this photo', 'heart', 'Favorite');
+    favBtn.setAttribute('aria-pressed', 'false');
+    var rotateBtn = btn('btn', 'Rotate photo 90 degrees', 'refresh', 'Rotate');
+    var slideBtn = btn('btn', 'Play slideshow', 'play', 'Slideshow');
+    slideBtn.setAttribute('aria-pressed', 'false');
+    var favOnlyBtn = btn('btn', 'Show favorites only', 'heart', 'Favorites');
+    favOnlyBtn.setAttribute('aria-pressed', 'false');
     var refreshBtn = btn('btn btn-icon', 'Refresh gallery', 'refresh');
     var countLabel = h('span', null, '');
     toolbar.appendChild(backBtn); toolbar.appendChild(prevBtn);
     toolbar.appendChild(nextBtn); toolbar.appendChild(zoomWrap);
     toolbar.appendChild(paintBtn); toolbar.appendChild(downloadBtn);
+    toolbar.appendChild(favBtn); toolbar.appendChild(rotateBtn);
+    toolbar.appendChild(slideBtn); toolbar.appendChild(favOnlyBtn);
     toolbar.appendChild(deleteBtn); toolbar.appendChild(refreshBtn);
     toolbar.appendChild(countLabel);
 
@@ -996,9 +1262,44 @@
       for (var i = 0; i < files.length; i++) if (files[i].id === viewerId) return i;
       return -1;
     }
+    function applyFilter() {
+      files = favOnly
+        ? allFiles.filter(function (f) { return isFav(f.id); })
+        : allFiles.slice();
+    }
     function reload(keepViewer) {
-      files = pictureFiles(ctx).files;
-      if (keepViewer && viewerId && currentIndex() < 0) viewerId = null;
+      allFiles = pictureFiles(ctx).files;
+      /* Drop favorites whose photo no longer exists. */
+      var alive = favorites.filter(function (id) {
+        return allFiles.some(function (f) { return f.id === id; });
+      });
+      if (alive.length !== favorites.length) { favorites = alive; saveFavorites(); }
+      applyFilter();
+      if (keepViewer && viewerId && currentIndex() < 0) {
+        viewerId = null;
+        stopSlideshow();
+      }
+      render();
+    }
+    function stopSlideshow() {
+      if (slideshowTimer) { clearInterval(slideshowTimer); slideshowTimer = null; }
+      slideBtn.setAttribute('aria-pressed', 'false');
+      slideBtn.setAttribute('aria-label', 'Play slideshow');
+      var lbl = slideBtn.querySelector('span');
+      if (lbl) lbl.textContent = 'Slideshow';
+    }
+    function startSlideshow() {
+      if (!files.length) return;
+      if (currentIndex() < 0) viewerId = files[0].id;
+      stopSlideshow();
+      slideshowTimer = setInterval(function () {
+        if (closed || currentIndex() < 0) { stopSlideshow(); return; }
+        step(1, true);
+      }, 3000);
+      slideBtn.setAttribute('aria-pressed', 'true');
+      slideBtn.setAttribute('aria-label', 'Pause slideshow');
+      var lbl = slideBtn.querySelector('span');
+      if (lbl) lbl.textContent = 'Pause show';
       render();
     }
     function render() {
@@ -1011,6 +1312,16 @@
       paintBtn.hidden = !inViewer;
       downloadBtn.hidden = !inViewer;
       deleteBtn.hidden = !inViewer;
+      favBtn.hidden = !inViewer;
+      rotateBtn.hidden = !inViewer;
+      slideBtn.hidden = !inViewer;
+      favBtn.setAttribute('aria-pressed',
+        String(inViewer && isFav(files[idx].id)));
+      favOnlyBtn.disabled = !favorites.length && !favOnly;
+      favOnlyBtn.title = favorites.length || favOnly
+        ? 'Show favorites only' : 'No favorites yet — open a photo and tap Favorite';
+      favBtn.setAttribute('aria-label',
+        inViewer && isFav(files[idx].id) ? 'Remove from favorites' : 'Favorite this photo');
       countLabel.textContent = files.length
         ? (inViewer ? (idx + 1) + ' of ' + files.length : files.length + ' photo' + (files.length === 1 ? '' : 's'))
         : '';
@@ -1018,11 +1329,17 @@
 
       if (!files.length) {
         var empty = h('div', 'photos-empty');
-        empty.appendChild(h('h3', null, 'No photos yet'));
+        empty.appendChild(h('h3', null,
+          favOnly && allFiles.length ? 'No favorites yet' : 'No photos yet'));
         empty.appendChild(h('p', null,
-          'Pictures is empty. Paint something and save it — it will show up here.'));
-        var goPaint = btn('btn btn-primary', 'Open Paint', 'paint', 'Open Paint');
+          favOnly && allFiles.length
+            ? 'Open a photo and tap Favorite — it will show up here.'
+            : 'Pictures is empty. Paint something and save it — it will show up here.'));
+        var goPaint = btn('btn btn-primary',
+          favOnly && allFiles.length ? 'Show all photos' : 'Open Paint',
+          'paint', favOnly && allFiles.length ? 'Show all photos' : 'Open Paint');
         goPaint.addEventListener('click', function () {
+          if (favOnly && allFiles.length) { favOnlyBtn.click(); return; }
           if (ctx.openApp) ctx.openApp('paint');
         });
         empty.appendChild(goPaint);
@@ -1041,7 +1358,11 @@
           img.loading = 'lazy';
           img.src = nodeContent(ctx, f) || '';
           card.appendChild(img);
-          card.appendChild(h('span', 'photos-card-name', f.name));
+          card.appendChild(h('span', 'photos-card-name',
+            (isFav(f.id) ? '♥ ' : '') + f.name));
+          if (isFav(f.id)) {
+            card.appendChild(h('span', 'photos-fav-badge', 'Favorite'));
+          }
           card.appendChild(h('span', 'photos-card-meta',
             fmtBytes(dataUrlBytes(nodeContent(ctx, f))) + ' · ' +
             fmtDate(f.modified || f.created)));
@@ -1072,14 +1393,16 @@
       if (ctx.win && ctx.win.setTitle) ctx.win.setTitle('Photos — ' + f.name);
     }
 
-    function step(delta) {
+    function step(delta, fromSlideshow) {
       var idx = currentIndex();
       if (idx < 0 || !files.length) return;
       idx = (idx + delta + files.length) % files.length;
       viewerId = files[idx].id;
       render();
+      if (!fromSlideshow && slideshowTimer) startSlideshow();
     }
     backBtn.addEventListener('click', function () {
+      stopSlideshow();
       viewerId = null;
       if (ctx.win && ctx.win.setTitle) ctx.win.setTitle('Photos');
       render();
@@ -1126,10 +1449,81 @@
           notify(ctx, 'Delete failed', res.error || 'Could not delete that photo.');
           return;
         }
+        stopSlideshow();
         viewerId = null;
         notify(ctx, 'Photo deleted', f.name);
         reload(false);
       });
+    });
+    favBtn.addEventListener('click', function () {
+      var idx = currentIndex();
+      if (idx < 0) return;
+      var id = files[idx].id;
+      if (isFav(id)) {
+        favorites = favorites.filter(function (x) { return x !== id; });
+        notify(ctx, 'Removed from favorites', files[idx].name);
+      } else {
+        favorites.push(id);
+        notify(ctx, 'Added to favorites', files[idx].name);
+      }
+      saveFavorites();
+      if (favOnly) { applyFilter(); if (currentIndex() < 0) viewerId = null; }
+      render();
+    });
+    favOnlyBtn.addEventListener('click', function () {
+      favOnly = !favOnly;
+      favOnlyBtn.setAttribute('aria-pressed', String(favOnly));
+      stopSlideshow();
+      applyFilter();
+      if (viewerId && currentIndex() < 0) viewerId = null;
+      render();
+    });
+    slideBtn.addEventListener('click', function () {
+      if (slideshowTimer) stopSlideshow(); else startSlideshow();
+    });
+    rotateBtn.addEventListener('click', function () {
+      var idx = currentIndex();
+      if (idx < 0 || rotating) return;
+      var f = files[idx];
+      var data = nodeContent(ctx, f);
+      if (!data) { notify(ctx, 'Rotate failed', 'That photo has no readable data.'); return; }
+      rotating = true;
+      rotateBtn.disabled = true;
+      var img = new Image();
+      img.onload = function () {
+        try {
+          var c = document.createElement('canvas');
+          c.width = img.naturalHeight || img.height;
+          c.height = img.naturalWidth || img.width;
+          var g2 = c.getContext('2d');
+          g2.translate(c.width / 2, c.height / 2);
+          g2.rotate(Math.PI / 2);
+          g2.drawImage(img, -img.width / 2, -img.height / 2);
+          var isPng = /^data:image\/(png|gif|svg|bmp|webp)/i.test(data) ||
+            /\.(png|gif|svg|bmp|webp)$/i.test(f.name);
+          var out = isPng ? c.toDataURL('image/png')
+            : c.toDataURL('image/jpeg', 0.92);
+          var fs2 = fsOf(ctx);
+          var res = fs2 && typeof fs2.write === 'function'
+            ? fs2.write(f.id, out) : { ok: false, error: 'File system unavailable.' };
+          if (res && res.ok === false) {
+            notify(ctx, 'Rotate failed', res.error || 'Storage may be full.');
+          } else {
+            notify(ctx, 'Photo rotated', f.name);
+            reload(true); /* fs.onChange may also fire; reload is idempotent */
+          }
+        } catch (e) {
+          notify(ctx, 'Rotate failed', 'That image could not be rotated.');
+        }
+        rotating = false;
+        rotateBtn.disabled = false;
+      };
+      img.onerror = function () {
+        rotating = false;
+        rotateBtn.disabled = false;
+        notify(ctx, 'Rotate failed', 'Could not load that image.');
+      };
+      img.src = data;
     });
     refreshBtn.addEventListener('click', function () { reload(true); });
     root.addEventListener('keydown', function (ev) {
@@ -1168,6 +1562,7 @@
       },
       onClose: function () {
         closed = true;
+        stopSlideshow();
         if (unsubscribe) { try { unsubscribe(); } catch (e) {} }
       }
     };
@@ -1276,22 +1671,41 @@
     if (typeof initialVol !== 'number' || isNaN(initialVol)) initialVol = 0.8;
     volInput.value = String(Math.round(Math.max(0, Math.min(1, initialVol)) * 100));
     volWrap.appendChild(volInput);
+    var shuffleBtn = btn('btn paint-tool', 'Shuffle off', null, 'Shuffle');
+    shuffleBtn.setAttribute('aria-pressed', 'false');
+    var repeatBtn = btn('btn paint-tool', 'Repeat off', null, 'Repeat: Off');
+    repeatBtn.setAttribute('aria-pressed', 'false');
     controls.appendChild(prevBtn); controls.appendChild(playBtn);
     controls.appendChild(stopBtn); controls.appendChild(nextBtn);
+    controls.appendChild(shuffleBtn); controls.appendChild(repeatBtn);
     controls.appendChild(volWrap);
+
+    var queueWrap = h('div', 'music-queue');
+    queueWrap.setAttribute('aria-label', 'Up next queue');
 
     var list = h('div', 'music-list');
     list.setAttribute('role', 'list');
     list.setAttribute('aria-label', 'Playlist');
     var trackRows = TRACKS.map(function (t, i) {
-      var row = btn('btn btn-ghost music-track', 'Play ' + t.title, 'play');
+      var row = h('div', 'music-track');
+      var playRow = btn('btn btn-ghost music-track-play', 'Play ' + t.title, 'play');
       var main = h('span', 'music-track-main');
       main.appendChild(h('span', 'music-track-title', t.title));
       main.appendChild(h('div', 'music-track-sub',
         t.mood + ' · ' + t.bpm + ' BPM'));
-      row.appendChild(main);
-      row.appendChild(h('span', null, fmtClock(trackDuration(t))));
-      row.addEventListener('click', function () { selectTrack(i, true); });
+      playRow.appendChild(main);
+      playRow.appendChild(h('span', null, fmtClock(trackDuration(t))));
+      playRow.addEventListener('click', function () {
+        if (i !== trackIdx) pushHistory(trackIdx);
+        selectTrack(i, true);
+      });
+      var queueBtn = btn('btn btn-icon', 'Queue ' + t.title + ' to play next', 'plus');
+      queueBtn.addEventListener('click', function () {
+        queue.push(i);
+        renderQueue();
+      });
+      row.appendChild(playRow);
+      row.appendChild(queueBtn);
       list.appendChild(row);
       return row;
     });
@@ -1300,6 +1714,7 @@
     body.appendChild(now);
     body.appendChild(progWrap);
     body.appendChild(controls);
+    body.appendChild(queueWrap);
     body.appendChild(list);
     root.appendChild(body);
 
@@ -1313,7 +1728,40 @@
     var rafId = null;
     var closed = false;
     var analyser = null, analyserData = null;
-
+    var queue = [];            /* track indexes, played before repeat/shuffle */
+    var repeatMode = 'off';    /* off | all | one */
+    var shuffle = false;
+    var history = [];          /* previous track indexes, for Previous */
+    var anchorStep = 0;        /* step that sounds at anchorTime (audio clock) */
+    var anchorTime = 0;
+    var pausedPosSec = 0;      /* exact position while paused/stopped */
+    function pushHistory(i) {
+      history.push(i);
+      if (history.length > 50) history.shift();
+    }
+    function renderQueue() {
+      queueWrap.innerHTML = '';
+      queueWrap.appendChild(h('span', null, 'Up next:'));
+      if (!queue.length) {
+        queueWrap.appendChild(h('span', null,
+          'empty — tap + on a track to queue it'));
+      }
+      queue.forEach(function (qi, pos) {
+        var chip = h('span', 'music-queue-chip');
+        chip.appendChild(h('span', null, (pos + 1) + '. ' + TRACKS[qi].title));
+        var rm = btn('btn btn-icon',
+          'Remove ' + TRACKS[qi].title + ' from queue', 'x');
+        rm.addEventListener('click', function () {
+          queue.splice(pos, 1);
+          renderQueue();
+        });
+        chip.appendChild(rm);
+        queueWrap.appendChild(chip);
+      });
+      var clear = btn('btn btn-ghost', 'Clear queue', null, 'Clear');
+      clear.addEventListener('click', function () { queue = []; renderQueue(); });
+      queueWrap.appendChild(clear);
+    }
     function track() { return TRACKS[trackIdx]; }
     function stepDur() { return 60 / track().bpm / 4; }
     function totalSteps() { return track().bars * 16; }
@@ -1327,10 +1775,15 @@
     }
     function positionSec() {
       var audio = audioOf(ctx);
-      if (!playing || !audio) return step * stepDur();
-      var ahead = (nextTime - audioNow(audio)) / stepDur();
-      var cur = step - ahead;
-      return Math.max(0, Math.min(trackDuration(track()), cur * stepDur()));
+      if (!playing || !audio) return pausedPosSec;
+      var pos = anchorStep * stepDur() + (audioNow(audio) - anchorTime);
+      return Math.max(0, Math.min(trackDuration(track()), pos));
+    }
+    function cutScheduled() {
+      /* Silence notes already scheduled ahead so pause/seek/track-change
+         land exactly where the UI says, with no ring-out overlap. */
+      var audio = audioOf(ctx);
+      try { if (audio && typeof audio.stopAll === 'function') audio.stopAll(); } catch (e) {}
     }
 
     function scheduleStep(audio, s, t) {
@@ -1381,7 +1834,7 @@
     function scheduler() {
       var audio = audioOf(ctx);
       if (!audio || closed) return;
-      var horizon = audioNow(audio) + 0.28;
+      var horizon = audioNow(audio) + 0.18;
       while (nextTime < horizon && step < totalSteps()) {
         scheduleStep(audio, step, nextTime);
         step++;
@@ -1400,7 +1853,6 @@
       nowMood.textContent = tr.mood + ' · ' + tr.bpm + ' BPM · generative, composed live';
       timeTotal.textContent = fmtClock(trackDuration(tr));
       trackRows.forEach(function (row, i) {
-        row.classList.toggle('music-track-active', i === trackIdx);
         row.setAttribute('aria-current', i === trackIdx ? 'true' : 'false');
       });
       if (ctx.win && ctx.win.setTitle) {
@@ -1418,14 +1870,14 @@
     }
     function startTimers() {
       stopTimers();
-      schedTimer = setInterval(scheduler, 90);
+      schedTimer = setInterval(scheduler, 60);
       progTimer = setInterval(function () {
         updateProgress();
-        if (playing && positionSec() >= trackDuration(track()) - 0.05 &&
-            step >= totalSteps()) {
-          selectTrack((trackIdx + 1) % TRACKS.length, true);
+        if (playing && step >= totalSteps() &&
+            positionSec() >= trackDuration(track()) - 0.02) {
+          advance(true);
         }
-      }, 200);
+      }, 100);
       drawViz();
     }
     function stopTimers() {
@@ -1445,15 +1897,23 @@
         if (actx && actx.state === 'suspended' && actx.resume) actx.resume();
       } catch (e) {}
       applyVolume();
-      if (step >= totalSteps()) step = 0;
+      if (step >= totalSteps()) { step = 0; pausedPosSec = 0; }
       nextTime = audioNow(audio) + 0.07;
+      anchorStep = step;
+      anchorTime = nextTime;
       playing = true;
       updatePlayBtn();
       scheduler();
       startTimers();
     }
     function pause() {
-      /* Notes already scheduled (<=0.28s ahead) ring out; no new ones. */
+      if (playing) {
+        pausedPosSec = positionSec();
+        /* Resume at the next unsounded step: no replay, no skipped bar. */
+        step = Math.min(totalSteps(),
+          Math.ceil(pausedPosSec / stepDur() - 0.001));
+        cutScheduled();
+      }
       playing = false;
       stopTimers();
       updatePlayBtn();
@@ -1463,9 +1923,54 @@
     function selectTrack(i, autoplay) {
       trackIdx = ((i % TRACKS.length) + TRACKS.length) % TRACKS.length;
       step = 0;
+      pausedPosSec = 0;
+      anchorStep = 0;
+      cutScheduled();
       renderNow();
       if (autoplay) play();
-      else { pause(); updateProgress(); }
+      else {
+        playing = false;
+        stopTimers();
+        updatePlayBtn();
+        updateProgress();
+        drawVizFrame(0);
+      }
+    }
+    /* Next-track policy, shared by the Next button and natural track end:
+       queue first, then repeat-one (auto only), then shuffle, then
+       sequential. Repeat-off stops after the last track on auto-advance;
+       a manual Next still wraps. */
+    function advance(auto) {
+      var wasPlaying = playing;
+      if (queue.length) {
+        var qi = queue.shift();
+        renderQueue();
+        pushHistory(trackIdx);
+        selectTrack(qi, wasPlaying || auto);
+        return;
+      }
+      if (auto && repeatMode === 'one') {
+        selectTrack(trackIdx, true);
+        return;
+      }
+      if (auto && repeatMode === 'off' && !shuffle &&
+          trackIdx === TRACKS.length - 1) {
+        pause();
+        step = 0;
+        pausedPosSec = 0;
+        updateProgress();
+        notify(ctx, 'Music', 'Playlist finished. Turn on Repeat to keep going.');
+        return;
+      }
+      var nextIdx;
+      if (shuffle && TRACKS.length > 1) {
+        do { nextIdx = Math.floor(Math.random() * TRACKS.length); }
+        while (nextIdx === trackIdx);
+      } else {
+        nextIdx = trackIdx + 1;
+      }
+      pushHistory(trackIdx);
+      selectTrack(nextIdx, wasPlaying || auto);
     }
     function applyVolume() {
       var audio = audioOf(ctx);
@@ -1477,29 +1982,60 @@
     stopBtn.addEventListener('click', function () {
       pause();
       step = 0;
+      pausedPosSec = 0;
       updateProgress();
     });
-    nextBtn.addEventListener('click', function () {
-      selectTrack(trackIdx + 1, playing);
-    });
+    nextBtn.addEventListener('click', function () { advance(false); });
     prevBtn.addEventListener('click', function () {
       if (positionSec() > 3) {
         step = 0;
+        pausedPosSec = 0;
+        cutScheduled();
         if (playing) play(); else updateProgress();
+      } else if (history.length) {
+        selectTrack(history.pop(), playing);
       } else {
         selectTrack(trackIdx - 1, playing);
       }
     });
+    shuffleBtn.addEventListener('click', function () {
+      shuffle = !shuffle;
+      shuffleBtn.setAttribute('aria-pressed', String(shuffle));
+      shuffleBtn.setAttribute('aria-label', shuffle ? 'Shuffle on' : 'Shuffle off');
+    });
+    repeatBtn.addEventListener('click', function () {
+      repeatMode = repeatMode === 'off' ? 'all'
+        : repeatMode === 'all' ? 'one' : 'off';
+      var label = repeatMode === 'off' ? 'Off'
+        : repeatMode === 'all' ? 'All' : 'One';
+      var lbl = repeatBtn.querySelector('span');
+      if (lbl) lbl.textContent = 'Repeat: ' + label;
+      repeatBtn.setAttribute('aria-pressed', String(repeatMode !== 'off'));
+      repeatBtn.setAttribute('aria-label', 'Repeat ' + label.toLowerCase());
+    });
     progress.addEventListener('input', function () {
-      var ratio = (parseInt(progress.value, 10) || 0) / 1000;
-      step = Math.floor(ratio * totalSteps());
+      var ratio = Math.max(0, Math.min(1,
+        (parseInt(progress.value, 10) || 0) / 1000));
+      var targetSec = ratio * trackDuration(track());
+      step = Math.min(totalSteps(), Math.floor(targetSec / stepDur()));
+      pausedPosSec = step * stepDur();
       if (playing) {
         var audio = audioOf(ctx);
-        if (audio) { nextTime = audioNow(audio) + 0.07; scheduler(); }
+        cutScheduled(); /* drop pre-seek notes scheduled ahead */
+        if (audio) {
+          nextTime = audioNow(audio) + 0.07;
+          anchorStep = step;
+          anchorTime = nextTime;
+          scheduler();
+        }
       }
-      timeNow.textContent = fmtClock(ratio * trackDuration(track()));
+      timeNow.textContent = fmtClock(pausedPosSec);
     });
-    volInput.addEventListener('input', applyVolume);
+    volInput.addEventListener('input', function () {
+      applyVolume();
+      settingSet(ctx, 'volume',
+        Math.max(0, Math.min(1, (parseInt(volInput.value, 10) || 0) / 100)));
+    });
 
     /* ---- visualizer: real analyser tap if audio exposes ctx/master,
             otherwise bars driven by the playing pattern ---- */
@@ -1568,6 +2104,7 @@
       rafId = requestAnimationFrame(loop);
     }
 
+    renderQueue();
     renderNow();
     updatePlayBtn();
     /* One static frame once laid out (canvas has no size before mount). */
