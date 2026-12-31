@@ -325,3 +325,9 @@ apps-c round 3, window-manager perf/a11y, core a11y JS fixes,
 sky perf, fs robustness, icons, logic test expansion, quality
 round 3 report, daw piano-roll depth. Privacy rule applies to all:
 no personal names in any file.
+
+Final (owner deadline): clean desktop — curated favorites only
+(10 default) + All apps tile; rest in launcher/dock Apps grid.
+Animations: window/launcher/icon-stagger/dock/toast/menu, reduced
+motion respected. Gates: visibility 79/79, logic 20/20,
+mobile-a11y 51/51. History rewrite at completion per plan.
