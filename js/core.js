@@ -107,7 +107,7 @@
 
   /* ---------- settings ---------- */
   var SETTINGS_DEFAULTS = {
-    'sky.mode': 'auto', 'sky.hour': 12, 'sky.speed': 1,
+    'sky.mode': 'auto', 'sky.hour': 12, 'sky.speed': 1, 'sky.weather': 'auto',
     'accent': null, 'glass': 0.55, 'dock.size': 'm',
     'clock24': false, 'volume': 0.8, 'reduceMotion': false,
     'pins.dock': ['files', 'editor', 'browser', 'paint', 'music', 'daw', 'terminal', 'settings'],
@@ -181,6 +181,7 @@
       if (Sol.Settings.get('sky.mode', 'auto') === 'manual') Sol.Sky.setOverride(Number(Sol.Settings.get('sky.hour', 12)));
       else Sol.Sky.setOverride(null);
       if (Sol.Sky.setSpeed) Sol.Sky.setSpeed(Number(Sol.Settings.get('sky.speed', 1)));
+      if (Sol.Sky.setWeather) Sol.Sky.setWeather(Sol.Settings.get('sky.weather', 'auto'));
     };
     Sol.Settings.onChange(function (key) { if (key.indexOf('sky.') === 0) applySkySettings(); });
     applySkySettings();

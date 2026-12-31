@@ -745,6 +745,15 @@
               '<span class="settings-value" data-speed-readout>1×</span></div>' +
             '<div class="settings-row"><input class="settings-slider slider" id="settings-sky-speed" type="range" min="0.25" max="60" step="0.25" aria-label="Sky speed multiplier"></div>' +
             '<div class="settings-hint">1× is real time. Faster speeds let you watch a whole day drift by.</div>' +
+            '<div class="settings-row"><label id="settings-weather-label">Weather</label>' +
+              '<div class="settings-seg seg" role="group" aria-labelledby="settings-weather-label">' +
+                '<button type="button" data-sky-weather="auto" aria-pressed="false">Auto</button>' +
+                '<button type="button" data-sky-weather="clear" aria-pressed="false">Clear</button>' +
+                '<button type="button" data-sky-weather="cloudy" aria-pressed="false">Cloudy</button>' +
+                '<button type="button" data-sky-weather="rain" aria-pressed="false">Rain</button>' +
+                '<button type="button" data-sky-weather="snow" aria-pressed="false">Snow</button>' +
+              '</div></div>' +
+            '<div class="settings-hint">One sky, any weather. Auto follows the season. Aurora shows on some clear nights; the moon keeps its real phase.</div>' +
           '</section>' +
 
           '<section class="settings-section settings-card card" data-section="appearance" aria-label="Appearance">' +
@@ -840,6 +849,9 @@
       var now = skyNow(ctx);
       if (!scrubbing) hourSlider.value = String(mode === 'manual' ? Number(sGet(ctx, 'sky.hour', 12)) : now.hour);
       skyReadout.textContent = fmtHour(Number(hourSlider.value)) + ' · ' + now.phase;
+      qa('[data-sky-weather]').forEach(function (b) {
+        b.setAttribute('aria-pressed', String(b.getAttribute('data-sky-weather') === sGet(ctx, 'sky.weather', 'auto')));
+      });
       var speed = Number(sGet(ctx, 'sky.speed', 1)) || 1;
       if (document.activeElement !== speedSlider) speedSlider.value = String(speed);
       speedReadout.textContent = (Math.round(speed * 100) / 100) + '×';
@@ -850,6 +862,14 @@
         if (mode === 'manual') sSet(ctx, 'sky.hour', skyNow(ctx).hour);
         sSet(ctx, 'sky.mode', mode);
         applySkySettings(ctx);
+        refreshSkyControls();
+      }));
+    });
+    qa('[data-sky-weather]').forEach(function (b) {
+      cleanups.push(on(b, 'click', function () {
+        sSet(ctx, 'sky.weather', b.getAttribute('data-sky-weather'));
+        var sky2 = skyOf(ctx);
+        if (sky2 && sky2.setWeather) sky2.setWeather(b.getAttribute('data-sky-weather'));
         refreshSkyControls();
       }));
     });
