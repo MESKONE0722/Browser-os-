@@ -268,3 +268,27 @@ spawned:
 
 Lead wires index.html (whiteboard script tag, app count, topbar label),
 integrates, re-runs gates, pushes, verifies live.
+
+Visibility fix shipped + pushed (commit 8e67b95): desktop grid shows
+every app, labeled dock Apps button, launcher count/close, first-run
+hint; verified 37/37 real Chromium mobile+desktop incl. stale-pins
+migration. Games deepening pushed earlier (commit 2607634).
+
+## Polish wave (extra agents, strictly non-overlapping)
+
+2026-12-30 ~22:25 EST: Noel — more agents to polish + visibility, no
+stepping on assigned work, faster. Running files stay locked
+(clickthrough, apps-b, apps-d, whiteboard, app-visibility). Seven more
+spawned, one file/area each:
+
+| # | Role | Ownership |
+|---|------|-----------|
+| 22 | Polish-1 | css/apps.css — app interiors polish |
+| 23 | Polish-2 | js/sky.js — sky smoothness/phases/perf |
+| 24 | Polish-3 | js/games.js — games polish, perft-safe |
+| 25 | Polish-4 | js/daw.js — DAW polish + scheduler resync |
+| 26 | Visibility-2 | README.md + VISIBILITY.md — independent screenshot verification + docs |
+| 27 | Perf | PERF.md — load/bundle audit, report only |
+| 28 | A11y | css/os.css — contrast/focus/targets (sequenced after Frontend 8) |
+
+Lead integrates each verified increment and pushes to GitHub.
