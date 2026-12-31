@@ -19,14 +19,22 @@
       '.chess-boardwrap{position:relative;flex:0 1 560px;min-width:280px;width:min(560px,100%);container-type:inline-size}',
       '.chess-frame{padding:12px;border-radius:14px;background:linear-gradient(145deg,#6d4a2f,#4a2f1d 55%,#5d3d27);box-shadow:0 14px 34px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,235,200,.35)}',
       '.chess-board{display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);aspect-ratio:1;border-radius:6px;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(0,0,0,.35)}',
-      '.chess-sq{position:relative;border:0;padding:0;margin:0;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:clamp(24px,7vw,46px);font-size:9.2cqw;line-height:1;user-select:none;-webkit-user-select:none;touch-action:manipulation}',
+      '.chess-sq{position:relative;border:0;padding:0;margin:0;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:clamp(24px,7vw,46px);font-size:10.4cqw;line-height:1;user-select:none;-webkit-user-select:none;touch-action:none;-webkit-touch-callout:none;transition:box-shadow .15s ease}',
+      '.chess-board{touch-action:none;-webkit-touch-callout:none}',
       '.chess-sq.light{background:linear-gradient(145deg,#f2ddba,#ecd3a8)}',
       '.chess-sq.dark{background:linear-gradient(145deg,#b98a5e,#a6784e)}',
       '.chess-sq:focus-visible{outline:3px solid var(--accent,#4da3ff);outline-offset:-3px;z-index:2}',
-      '.chess-piece{pointer-events:none;text-shadow:0 2px 3px rgba(0,0,0,.45)}',
+      '.chess-piece{pointer-events:none;text-shadow:0 2px 3px rgba(0,0,0,.45);will-change:transform}',
+      '.chess-piece.w{-webkit-text-stroke:1.5px rgba(74,58,38,.85)}',
+      '.chess-piece.b{-webkit-text-stroke:1px rgba(255,246,224,.35)}',
+      '.chess-ghost{position:fixed;z-index:9999;pointer-events:none;transform:translate(-50%,-58%);filter:drop-shadow(0 8px 10px rgba(0,0,0,.5))}',
+      '@keyframes chess-pop{from{transform:scale(.3);opacity:0}to{transform:scale(1);opacity:1}}',
+      '.chess-dot,.chess-ring{animation:chess-pop .16s ease-out}',
+      '.chess-boardwrap.thinking .chess-frame{box-shadow:0 0 0 3px var(--sun,#ffd166),0 14px 34px rgba(0,0,0,.38)}',
+      '@media (prefers-reduced-motion:reduce){.chess-dot,.chess-ring,.chess-thinking{animation:none}.chess-evalfill{transition:none}}',
       '.chess-piece.w{color:#fdfdf8;text-shadow:0 1px 0 #8a7a5f,0 2px 4px rgba(0,0,0,.55)}',
       '.chess-piece.b{color:#17130f;text-shadow:0 1px 0 rgba(255,255,255,.25),0 2px 4px rgba(0,0,0,.5)}',
-      '.chess-coord{position:absolute;font-size:11px;font-size:2.4cqw;font-weight:700;pointer-events:none;opacity:.85}',
+      '.chess-coord{position:absolute;font-size:11px;font-size:max(10px,2.7cqw);font-weight:700;pointer-events:none;opacity:.85}',
       '.chess-coord.file{right:3px;bottom:2px}.chess-coord.rank{left:3px;top:2px}',
       '.chess-sq.light .chess-coord{color:#a6784e}.chess-sq.dark .chess-coord{color:#f2ddba}',
       '.chess-sq.sel{box-shadow:inset 0 0 0 4px var(--accent,#4da3ff)}',
@@ -37,7 +45,8 @@
       '.chess-side{flex:1 1 240px;min-width:230px;max-width:330px;display:flex;flex-direction:column;gap:10px}',
       '.chess-status{font-size:17px;font-weight:700;min-height:26px}',
       '.chess-sub{opacity:.78;font-size:13px;min-height:19px}',
-      '.chess-captured{min-height:30px;font-size:24px;line-height:1.15;letter-spacing:1px}',
+      '.chess-captured{min-height:34px;font-size:25px;line-height:1.2;letter-spacing:1px;background:rgba(20,16,12,.28);border:1px solid var(--glass-border,rgba(255,255,255,.18));border-radius:10px;padding:3px 8px;display:flex;align-items:center;flex-wrap:wrap}',
+      '.chess-matdiff{font-size:14px;font-weight:800;margin-left:6px;background:var(--accent,#4da3ff);color:#fff;border-radius:999px;padding:1px 8px}',
       '.chess-captured .cap-w{color:#fdfdf8;text-shadow:0 1px 2px rgba(0,0,0,.7)}',
       '.chess-captured .cap-b{color:#17130f;text-shadow:0 1px 1px rgba(255,255,255,.35)}',
       '.chess-caplabel{font-size:11px;text-transform:uppercase;letter-spacing:.08em;opacity:.65}',
@@ -48,17 +57,19 @@
       '.chess-controls,.snake-controls,.mine-controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center}',
       '.chess-root .btn,.snake-root .btn,.mine-root .btn{cursor:pointer}',
       '.chess-seg{display:inline-flex;border:1px solid var(--glass-border,rgba(255,255,255,.3));border-radius:10px;overflow:hidden}',
-      '.chess-seg button{border:0;background:transparent;color:inherit;padding:7px 12px;cursor:pointer;font:inherit;font-weight:600}',
+      '.chess-seg button{border:0;background:transparent;color:inherit;padding:7px 12px;min-height:42px;cursor:pointer;font:inherit;font-weight:600}',
       '.chess-seg button.on{background:var(--accent,#4da3ff);color:var(--on-accent,#fff)}',
       '.chess-promo{position:absolute;inset:0;background:rgba(10,14,20,.55);display:flex;align-items:center;justify-content:center;z-index:5;border-radius:14px}',
       '.chess-promo-box{background:var(--glass,rgba(30,38,48,.92));border:1px solid var(--glass-border,rgba(255,255,255,.3));border-radius:14px;padding:16px;text-align:center;box-shadow:0 16px 40px rgba(0,0,0,.45)}',
       '.chess-promo-box h3{margin:0 0 10px;font-size:15px}',
       '.chess-promo-row{display:flex;gap:8px}',
-      '.chess-promo-row button{width:62px;height:62px;font-size:42px;border-radius:12px;border:1px solid var(--glass-border,rgba(255,255,255,.3));background:linear-gradient(145deg,#f2ddba,#d9b982);cursor:pointer;line-height:1}',
+      '.chess-promo-row button{width:64px;height:72px;font-size:42px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;border-radius:12px;border:1px solid var(--glass-border,rgba(255,255,255,.3));background:linear-gradient(145deg,#f2ddba,#d9b982);cursor:pointer;line-height:1}',
+      '.chess-promo-row button small{font-size:11px;font-weight:700;letter-spacing:.04em}',
+      '.chess-promo-hint{opacity:.7;font-size:12px;margin-top:8px}',
       '.chess-promo-row button:hover{outline:3px solid var(--accent,#4da3ff)}',
       '.chess-thinking{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--sun,#ffd166);margin-right:7px;animation:chess-pulse 1s ease-in-out infinite}',
       '.chess-diff{display:inline-flex;border:1px solid var(--glass-border,rgba(255,255,255,.3));border-radius:10px;overflow:hidden}',
-      '.chess-diff button{border:0;background:transparent;color:inherit;padding:7px 10px;cursor:pointer;font:inherit;font-weight:600}',
+      '.chess-diff button{border:0;background:transparent;color:inherit;padding:7px 10px;min-height:42px;cursor:pointer;font:inherit;font-weight:600}',
       '.chess-diff button.on{background:var(--accent,#4da3ff);color:var(--on-accent,#fff)}',
       '.chess-diff-label{font-size:11px;text-transform:uppercase;letter-spacing:.08em;opacity:.65;margin-right:2px}',
       '.chess-evalwrap{display:flex;flex-direction:column;gap:4px}',
@@ -68,29 +79,38 @@
       '.chess-evalfill{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(180deg,#ffffff,#e8e2d4);transition:width .45s ease}',
       '.chess-evalmid{position:absolute;left:50%;top:0;bottom:0;width:2px;margin-left:-1px;background:rgba(230,80,60,.85)}',
       '@keyframes chess-pulse{0%,100%{opacity:.25;transform:scale(.8)}50%{opacity:1;transform:scale(1.15)}}',
+      '@media (max-width:560px){.chess-root,.snake-root,.mine-root{padding:8px}.chess-frame{padding:6px;border-radius:10px}.chess-layout{gap:10px}.chess-side{min-width:0;max-width:none;flex-basis:100%}.chess-moves{height:120px}.chess-promo-row button{width:60px;height:68px}.mine-board{padding:4px;gap:1px;width:calc(100% + 16px);max-width:none}.snake-controls{justify-content:center}}',
       /* snake */
       '.snake-wrap{display:flex;flex-direction:column;align-items:center;gap:12px}',
       '.snake-hud{display:flex;gap:18px;flex-wrap:wrap;justify-content:center;font-size:16px;font-weight:700;font-variant-numeric:tabular-nums}',
       '.snake-hud span{opacity:.75;font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.07em;margin-right:5px}',
-      '.snake-stage{position:relative;width:min(400px,92vw)}',
+      '.snake-stage{position:relative;width:min(400px,100%);touch-action:none;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}',
+      '.snake-overlay{touch-action:none}',
+      '.snake-queued{position:absolute;right:10px;top:10px;background:rgba(8,20,14,.72);color:#b8f4c0;font-weight:800;font-size:20px;width:38px;height:38px;border-radius:50%;display:none;align-items:center;justify-content:center;pointer-events:none}',
       '.snake-canvas{display:block;width:100%;aspect-ratio:1;border-radius:14px;background:linear-gradient(160deg,rgba(16,42,34,.92),rgba(10,26,32,.94));box-shadow:0 14px 34px rgba(0,0,0,.38),inset 0 0 0 1px var(--glass-border,rgba(255,255,255,.22));touch-action:none}',
       '.snake-overlay{position:absolute;inset:0;display:flex;flex-direction:column;gap:10px;align-items:center;justify-content:center;background:rgba(8,14,18,.55);border-radius:14px;text-align:center;padding:16px;color:#f2f7f4}',
       '.snake-overlay h2{margin:0;font-size:26px}.snake-overlay p{margin:0;opacity:.85}',
       '.snake-dpad{display:grid;grid-template-columns:repeat(3,58px);grid-template-rows:repeat(3,58px);gap:6px;justify-content:center}',
-      '.snake-dpad button{font-size:24px;border-radius:14px;border:1px solid var(--glass-border,rgba(255,255,255,.3));background:var(--glass,rgba(255,255,255,.12));color:inherit;cursor:pointer;touch-action:manipulation}',
+      '.snake-dpad button{font-size:24px;min-width:58px;min-height:58px;touch-action:none;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;border-radius:14px;border:1px solid var(--glass-border,rgba(255,255,255,.3));background:var(--glass,rgba(255,255,255,.12));color:inherit;cursor:pointer}',
       '.snake-dpad button:active{background:var(--accent,#4da3ff);color:#fff}',
       '.snake-root select,.mine-root select{font:inherit;color:inherit;background:var(--glass,rgba(255,255,255,.12));border:1px solid var(--glass-border,rgba(255,255,255,.3));border-radius:9px;padding:7px 9px}',
       '.snake-hint{opacity:.7;font-size:12.5px;text-align:center}',
       '.snake-banner{position:absolute;top:14px;left:50%;transform:translateX(-50%);background:rgba(10,24,18,.85);color:#b8f4c0;font-weight:800;font-size:18px;padding:6px 16px;border-radius:999px;pointer-events:none;box-shadow:0 6px 18px rgba(0,0,0,.4);white-space:nowrap}',
       '.snake-walls.on{background:var(--accent,#4da3ff)!important;color:#fff!important}',
       /* minesweeper */
-      '.mine-wrap{display:flex;flex-direction:column;align-items:center;gap:12px}',
+      '.mine-wrap{display:flex;flex-direction:column;align-items:center;gap:12px;container-type:inline-size;width:100%}',
+      '.mine-board.flagmode{outline:3px solid var(--accent,#4da3ff);outline-offset:2px}',
+      '.mine-flagbtn{min-height:42px}',
+      '@keyframes mine-pop{0%{transform:scale(.4);opacity:0}60%{transform:scale(1.25)}100%{transform:scale(1);opacity:1}}',
+      '.mine-cell.endpop{animation:mine-pop .45s ease-out both}',
+      '.mine-cell.pressing{filter:brightness(1.35);transform:scale(.93)}',
+      '.mine-cell.wrongflag{background:#f3b8b8!important}',
       '.mine-hud{display:flex;gap:16px;align-items:center;flex-wrap:wrap;justify-content:center}',
       '.mine-counter{background:#101418;color:#ff5347;font:700 26px/1 ui-monospace,Menlo,monospace;padding:7px 10px;border-radius:8px;min-width:74px;text-align:center;letter-spacing:2px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}',
       '.mine-face{width:52px;height:52px;font-size:30px;border-radius:50%;border:1px solid var(--glass-border,rgba(255,255,255,.35));background:linear-gradient(145deg,#ffe9a8,#f5c95c);cursor:pointer;line-height:1;box-shadow:0 4px 12px rgba(0,0,0,.3)}',
       '.mine-face:active{transform:scale(.94)}',
       '.mine-board{display:grid;gap:2px;padding:8px;border-radius:12px;background:rgba(20,28,36,.55);box-shadow:0 14px 34px rgba(0,0,0,.35),inset 0 0 0 1px var(--glass-border,rgba(255,255,255,.2));max-width:96vw;overflow:auto}',
-      '.mine-cell{border:0;padding:0;aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-weight:800;cursor:pointer;border-radius:4px;user-select:none;-webkit-user-select:none;touch-action:manipulation;line-height:1}',
+      '.mine-cell{border:0;padding:0;aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-weight:800;cursor:pointer;border-radius:4px;user-select:none;-webkit-user-select:none;touch-action:manipulation;-webkit-touch-callout:none;line-height:1;transition:transform .08s ease,filter .08s ease}',
       '.mine-cell.covered{background:linear-gradient(145deg,#9db8c9,#6f8fa8);box-shadow:inset 0 2px 0 rgba(255,255,255,.55),inset 0 -2px 0 rgba(0,0,0,.28)}',
       '.mine-cell.covered:hover{filter:brightness(1.12)}',
       '.mine-cell.open{background:rgba(232,238,242,.92);box-shadow:inset 0 0 0 1px rgba(0,0,0,.08);cursor:default}',
@@ -127,23 +147,45 @@
      (e.g. the AI's reply move, played from a setTimeout). ensure() here
      creates/resumes the context; the human move that precedes any AI
      reply is a gesture, so by then it can actually run. */
-  function sound(ctx, freqHz, dur) {
+  /* Sounds are deferred one macrotask: the first audio.ensure() (creating
+     the AudioContext) can block the main thread for hundreds of ms, and it
+     used to run synchronously inside tap/swipe handlers — that WAS input
+     lag (measured ~650ms in Chromium on Snake's first swipe). A 0ms defer
+     is still inside the transient user-activation window, so the context
+     is allowed to start, but steering/moves register first. */
+  function defer(fn) { setTimeout(fn, 0); }
+  /* Pay AudioContext creation on idle when a game opens (it may start
+     suspended — that's fine, the first real sound resumes it cheaply),
+     so the first swipe/tap never eats the creation cost. */
+  function warmAudio(ctx) {
     try {
-      if (!ctx || !ctx.audio || !ctx.audio.note) return;
-      if (ctx.audio.ensure) ctx.audio.ensure();
-      ctx.audio.note({ freq: freqHz, dur: dur || 0.12, gain: 0.18, type: 'triangle' });
+      if (!ctx || !ctx.audio || !ctx.audio.ensure) return;
+      var run = function () { try { ctx.audio.ensure(); } catch (e) {} };
+      if (window.requestIdleCallback) window.requestIdleCallback(run, { timeout: 1500 });
+      else setTimeout(run, 400);
     } catch (e) { /* audio optional */ }
+  }
+  function sound(ctx, freqHz, dur) {
+    defer(function () {
+      try {
+        if (!ctx || !ctx.audio || !ctx.audio.note) return;
+        if (ctx.audio.ensure) ctx.audio.ensure();
+        ctx.audio.note({ freq: freqHz, dur: dur || 0.12, gain: 0.18, type: 'triangle' });
+      } catch (e) { /* audio optional */ }
+    });
   }
   /* Short multi-note cue: [[freqHz, offsetSec, durSec], …] */
   function soundSeq(ctx, notes) {
-    try {
-      if (!ctx || !ctx.audio || !ctx.audio.note) return;
-      if (ctx.audio.ensure) ctx.audio.ensure();
-      var t0 = ctx.audio.now ? ctx.audio.now() : 0;
-      notes.forEach(function (n) {
-        ctx.audio.note({ freq: n[0], time: t0 + (n[1] || 0), dur: n[2] || 0.12, gain: 0.18, type: 'triangle' });
-      });
-    } catch (e) { /* audio optional */ }
+    defer(function () {
+      try {
+        if (!ctx || !ctx.audio || !ctx.audio.note) return;
+        if (ctx.audio.ensure) ctx.audio.ensure();
+        var t0 = ctx.audio.now ? ctx.audio.now() : 0;
+        notes.forEach(function (n) {
+          ctx.audio.note({ freq: n[0], time: t0 + (n[1] || 0), dur: n[2] || 0.12, gain: 0.18, type: 'triangle' });
+        });
+      } catch (e) { /* audio optional */ }
+    });
   }
   function settingGet(ctx, key, fallback) {
     try {
@@ -426,7 +468,7 @@
 
   /* ================= CHESS APP ================= */
   function createChess(ctx) {
-    injectStyle();
+    injectStyle(); warmAudio(ctx);
     var root = el('div', 'chess-root');
     var layout = el('div', 'chess-layout');
     var boardWrap = el('div', 'chess-boardwrap');
@@ -491,8 +533,10 @@
     var undoBtn = btn('btn', 'Undo');
     var flipBtn = btn('btn', 'Flip board');
     var pgnBtn = btn('btn', 'Copy PGN', 'Copy the game score in PGN format');
+    var resignBtn = btn('btn', 'Resign', 'Resign this game');
+    var drawBtn = btn('btn', 'Offer draw', 'Offer a draw');
     controls.appendChild(newBtn); controls.appendChild(undoBtn); controls.appendChild(flipBtn);
-    controls.appendChild(pgnBtn);
+    controls.appendChild(pgnBtn); controls.appendChild(drawBtn); controls.appendChild(resignBtn);
     side.appendChild(statusEl); side.appendChild(subEl); side.appendChild(seg);
     side.appendChild(diffRow); side.appendChild(evalWrap);
     side.appendChild(capTopLabel); side.appendChild(capTop);
@@ -504,7 +548,7 @@
 
     var state, states, sans, selected, legal, lastMove, orientation = 'w',
         mode = 'ai', thinking = false, over = false, aiToken = 0, aiTimer = null,
-        suppressClick = false, dragFrom = -1, copyTimer = null,
+        suppressClick = false, dragFrom = -1, copyTimer = null, manualEnd = null, ghost = null,
         depth = [1, 2, 3].indexOf(settingGet(ctx, 'chess.depth', 3)) >= 0
           ? settingGet(ctx, 'chess.depth', 3) : 3,
         evalCache = { key: null, cp: 0 };
@@ -532,6 +576,14 @@
       return cp;
     }
     function renderEval(st) {
+      if (manualEnd) {
+        var share0 = manualEnd.result === '1-0' ? 100 : manualEnd.result === '0-1' ? 0 : 50;
+        evalFill.style.width = share0 + '%';
+        evalScore.textContent = manualEnd.text;
+        evalBar.setAttribute('aria-valuenow', String(share0));
+        evalBar.setAttribute('aria-valuetext', manualEnd.text);
+        return;
+      }
       var cp = analysisCp(st);
       var mate = Math.abs(cp) > 90000;
       /* standard sigmoid: centipawns -> White win share */
@@ -551,7 +603,7 @@
     }
     function buildPGN() {
       var st = gameStatus(state, repeatCount());
-      var result = st.over ? st.result : '*';
+      var result = manualEnd ? manualEnd.result : st.over ? st.result : '*';
       var d = new Date();
       var date = d.getFullYear() + '.' + ('0' + (d.getMonth() + 1)).slice(-2) + '.' + ('0' + d.getDate()).slice(-2);
       var diffLabel = DIFFS.filter(function (x) { return x.depth === depth; })[0].label;
@@ -613,7 +665,7 @@
     function reset() {
       aiToken++; if (aiTimer) { clearTimeout(aiTimer); aiTimer = null; }
       state = initialState(); states = [state]; sans = [];
-      selected = -1; lastMove = null; thinking = false; over = false;
+      selected = -1; lastMove = null; thinking = false; over = false; manualEnd = null; removeGhost();
       legal = legalMoves(state);
       removePromo(); render();
     }
@@ -645,11 +697,17 @@
       function fill(elm, list, cls, showDiff) {
         elm.textContent = '';
         list.forEach(function (t) { var sp = el('span', cls, GLYPH[t]); elm.appendChild(sp); });
-        if (showDiff) { var d = el('span', '', ' +' + Math.abs(diff)); d.style.fontSize = '14px'; d.style.fontWeight = '700'; elm.appendChild(d); }
-        if (!list.length && !showDiff) elm.appendChild(el('span', '', '—')).style.opacity = '.4';
+        if (showDiff) elm.appendChild(el('span', 'chess-matdiff', '+' + Math.abs(diff)));
+        if (!list.length && !showDiff) { var dash = el('span', '', '—'); dash.style.opacity = '.4'; elm.appendChild(dash); }
       }
-      fill(capTop, caps.byBlack, 'cap-w', diff < 0);
-      fill(capBot, caps.byWhite, 'cap-b', diff > 0);
+      /* top tray = the side at the top of the board, whichever way it's flipped */
+      var topIsBlack = orientation === 'w';
+      capTopLabel.textContent = topIsBlack ? 'Captured by Black' : 'Captured by White';
+      capBotLabel.textContent = topIsBlack ? 'Captured by White' : 'Captured by Black';
+      fill(capTop, topIsBlack ? caps.byBlack : caps.byWhite, topIsBlack ? 'cap-w' : 'cap-b',
+           topIsBlack ? diff < 0 : diff > 0);
+      fill(capBot, topIsBlack ? caps.byWhite : caps.byBlack, topIsBlack ? 'cap-b' : 'cap-w',
+           topIsBlack ? diff > 0 : diff < 0);
     }
     function renderMoves() {
       movesEl.textContent = '';
@@ -666,6 +724,7 @@
       movesEl.scrollTop = movesEl.scrollHeight;
     }
     function statusText(st) {
+      if (manualEnd) return manualEnd.text + ' ' + manualEnd.result;
       if (st.over) {
         if (st.reason === 'checkmate') return 'Checkmate — ' + (st.result === '1-0' ? 'White' : 'Black') + ' wins ' + st.result;
         return 'Draw — ' + st.reason + ' ' + st.result;
@@ -675,7 +734,9 @@
     }
     function render() {
       var st = gameStatus(state, repeatCount());
-      legal = st.legal; over = st.over;
+      legal = st.legal; over = st.over || !!manualEnd;
+      boardWrap.classList.toggle('thinking', thinking);
+      boardEl.setAttribute('aria-busy', String(thinking));
       statusEl.textContent = '';
       if (thinking) statusEl.appendChild(el('span', 'chess-thinking'));
       statusEl.appendChild(document.createTextNode(thinking ? 'AI is thinking…' : statusText(st)));
@@ -694,6 +755,8 @@
       });
       diffRow.style.opacity = mode === 'ai' ? '' : '.45';
       undoBtn.disabled = !sans.length;
+      resignBtn.disabled = over || !sans.length;
+      drawBtn.disabled = over;
       renderEval(st);
 
       boardEl.textContent = '';
@@ -735,11 +798,24 @@
       var row = el('div', 'chess-promo-row');
       var names = { q: 'Queen', r: 'Rook', b: 'Bishop', n: 'Knight' };
       moves.forEach(function (m) {
-        var b = btn('', GLYPH[m.promo], 'Promote to ' + names[m.promo]);
+        var b = btn('', '', 'Promote to ' + names[m.promo] + ' (key ' + m.promo.toUpperCase() + ')');
+        b.appendChild(el('span', '', GLYPH[m.promo]));
+        var lab = el('small', '', names[m.promo]);
+        lab.style.color = '#3a2a18'; lab.style.textShadow = 'none';
+        b.appendChild(lab);
         b.style.color = state.turn === 'w' ? '#fdfdf8' : '#17130f';
         b.style.textShadow = state.turn === 'w' ? '0 1px 2px rgba(0,0,0,.65)' : 'none';
         b.addEventListener('click', function () { removePromo(); doMove(m); });
         row.appendChild(b);
+      });
+      box.appendChild(el('div', 'chess-promo-hint', 'Tap a piece, or press Q / R / B / N · Esc cancels'));
+      overlay.setAttribute('role', 'dialog');
+      overlay.setAttribute('aria-label', 'Choose promotion piece');
+      overlay.addEventListener('keydown', function (e) {
+        var k = e.key.toLowerCase();
+        if (k === 'escape') { removePromo(); selected = -1; render(); return; }
+        var m = moves.filter(function (x) { return x.promo === k; })[0];
+        if (m) { removePromo(); doMove(m); }
       });
       var cancel = btn('btn btn-ghost', 'Cancel');
       cancel.style.marginTop = '10px';
@@ -763,21 +839,52 @@
       selected = (p && colorOf(p) === state.turn && selected !== i) ? i : -1;
       render();
     }
-    /* drag: press on own piece, release on a legal target */
+    function removeGhost() { if (ghost) { ghost.remove(); ghost = null; } }
+    /* drag: press on own piece, release on a legal target. Board has
+       touch-action:none so the window/page can't scroll-steal the drag;
+       a ghost piece follows the finger so the drag reads clearly. */
     boardEl.addEventListener('pointerdown', function (e) {
+      /* capture on the board (which persists): selecting re-renders and
+         destroys the pressed square, and without capture the matching
+         pointerup can be lost with it — a dropped drag-release */
+      try { boardEl.setPointerCapture(e.pointerId); } catch (err) {}
       var sq = e.target.closest ? e.target.closest('.chess-sq') : null;
       dragFrom = sq ? +sq.dataset.sq : -1;
       if (dragFrom >= 0 && humanTurn()) {
         var p = state.board[dragFrom];
         if (p && colorOf(p) === state.turn && selected !== dragFrom) {
           selected = dragFrom; render();
+          removeGhost();
+          ghost = el('span', 'chess-piece chess-ghost ' + colorOf(p), GLYPH[p.toLowerCase()]);
+          var sqEl = boardEl.querySelector('[data-sq="' + dragFrom + '"]');
+          ghost.style.fontSize = sqEl ? getComputedStyle(sqEl).fontSize : '40px';
+          ghost.style.left = e.clientX + 'px'; ghost.style.top = e.clientY + 'px';
+          document.body.appendChild(ghost);
           /* the click that follows this press would deselect; swallow it */
           suppressClick = true;
           setTimeout(function () { suppressClick = false; }, 350);
         }
       }
     });
+    boardEl.addEventListener('pointermove', function (e) {
+      if (ghost) { ghost.style.left = e.clientX + 'px'; ghost.style.top = e.clientY + 'px'; }
+    });
+    boardEl.addEventListener('pointercancel', function () { dragFrom = -1; removeGhost(); });
+    /* keyboard play: arrows move square focus (orientation-aware), Enter/Space selects/moves */
+    boardEl.addEventListener('keydown', function (e) {
+      var dirs = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] };
+      if (!dirs[e.key]) return;
+      var cur = document.activeElement;
+      if (!cur || !cur.dataset || cur.dataset.sq == null) return;
+      e.preventDefault();
+      var i = +cur.dataset.sq, f = i % 8, r = (i / 8) | 0, sgn = orientation === 'w' ? 1 : -1;
+      f = Math.max(0, Math.min(7, f + dirs[e.key][1] * sgn));
+      r = Math.max(0, Math.min(7, r + dirs[e.key][0] * sgn));
+      var next = boardEl.querySelector('[data-sq="' + (r * 8 + f) + '"]');
+      if (next) next.focus();
+    });
     boardEl.addEventListener('pointerup', function (e) {
+      removeGhost();
       if (dragFrom < 0 || !humanTurn()) { dragFrom = -1; return; }
       var t = document.elementFromPoint(e.clientX, e.clientY);
       var sq = t && t.closest ? t.closest('.chess-sq') : null;
@@ -793,6 +900,65 @@
       }
     });
 
+    function animateMove(m) {
+      try {
+        if (settingGet(ctx, 'reduceMotion', false)) return;
+        if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        var toEl = boardEl.querySelector('[data-sq="' + m.to + '"] .chess-piece');
+        var fromEl = boardEl.querySelector('[data-sq="' + m.from + '"]');
+        var destEl = boardEl.querySelector('[data-sq="' + m.to + '"]');
+        if (!toEl || !fromEl || !destEl || !toEl.animate) return;
+        var a = fromEl.getBoundingClientRect(), b = destEl.getBoundingClientRect();
+        toEl.animate([
+          { transform: 'translate(' + (a.left - b.left) + 'px,' + (a.top - b.top) + 'px) scale(1.12)' },
+          { transform: 'translate(0,0) scale(1)' }
+        ], { duration: 230, easing: 'cubic-bezier(.2,.8,.3,1)' });
+      } catch (e) { /* animation is decoration */ }
+    }
+    function endManually(result, text) {
+      manualEnd = { result: result, text: text };
+      aiToken++; if (aiTimer) { clearTimeout(aiTimer); aiTimer = null; }
+      thinking = false; selected = -1; removePromo(); removeGhost();
+      render();
+      if (ctx.notify) ctx.notify('Chess', text + ' ' + result);
+    }
+    function confirmDlg(opts) {
+      if (window.Sol && Sol.UI && Sol.UI.confirm) return Sol.UI.confirm(opts);
+      return Promise.resolve(true);
+    }
+    resignBtn.addEventListener('click', function () {
+      if (over || !sans.length) return;
+      var loser = mode === 'ai' ? 'You' : (state.turn === 'w' ? 'White' : 'Black');
+      confirmDlg({ title: 'Resign?', body: loser + ' resign' + (mode === 'ai' ? '' : 's') +
+        '. The game ends immediately (Undo can take it back).', okLabel: 'Resign', danger: true })
+        .then(function (yes) {
+          if (!yes || over) return;
+          var whiteLoses = mode === 'ai' ? true : state.turn === 'w';
+          soundSeq(ctx, [[392, 0, 0.16], [311, 0.15, 0.16], [196, 0.3, 0.4]]);
+          endManually(whiteLoses ? '0-1' : '1-0',
+            mode === 'ai' ? 'You resigned — Black wins' : (whiteLoses ? 'White resigned — Black wins' : 'Black resigned — White wins'));
+        });
+    });
+    drawBtn.addEventListener('click', function () {
+      if (over) return;
+      if (mode === '2p') {
+        confirmDlg({ title: 'Draw offer', body: (state.turn === 'w' ? 'White' : 'Black') +
+          ' offers a draw. Does the other player accept?', okLabel: 'Accept draw' })
+          .then(function (yes) { if (yes && !over) endManually('1/2-1/2', 'Draw agreed'); });
+        return;
+      }
+      /* AI accepts unless it is clearly winning (eval is White-perspective;
+         AI is Black, so a strongly negative score means it plays on) */
+      var cp = analysisCp(gameStatus(state, repeatCount()));
+      if (cp > -90) {
+        soundSeq(ctx, [[440, 0, 0.14], [659, 0.13, 0.22]]);
+        endManually('1/2-1/2', 'Draw — AI accepted your offer');
+      } else {
+        subEl.textContent = 'AI declines the draw — it likes its position. Play on.';
+        sound(ctx, 330, 0.1);
+        if (ctx.notify) ctx.notify('Chess', 'AI declined your draw offer.');
+      }
+    });
     function doMove(m) {
       var san = toSAN(state, m, legal);
       state = applyMove(state, m);
@@ -810,6 +976,7 @@
       else if (m.promo) soundSeq(ctx, [[523, 0, 0.09], [659, 0.09, 0.09], [784, 0.18, 0.16]]);
       else sound(ctx, 523, 0.1);
       render();
+      animateMove(m);
       if (st.over) {
         if (ctx.notify) ctx.notify('Chess', statusText(st));
         return;
@@ -833,7 +1000,7 @@
     undoBtn.addEventListener('click', function () {
       if (!sans.length) return;
       aiToken++; if (aiTimer) { clearTimeout(aiTimer); aiTimer = null; }
-      thinking = false; removePromo();
+      thinking = false; removePromo(); manualEnd = null;
       var n = (mode === 'ai' && sans.length >= 2) ? 2 : 1;
       /* if AI hasn't replied yet (thinking), one ply is enough */
       if (mode === 'ai' && state.turn === 'b') n = 1;
@@ -858,7 +1025,7 @@
     return {
       el: root,
       onClose: function () {
-        aiToken++;
+        aiToken++; removeGhost();
         if (aiTimer) clearTimeout(aiTimer);
         if (copyTimer) clearTimeout(copyTimer);
       }
@@ -867,7 +1034,7 @@
 
   /* ================= SNAKE ================= */
   function createSnake(ctx) {
-    injectStyle();
+    injectStyle(); warmAudio(ctx);
     var GRID = 20, CELL = 22, SIZE = GRID * CELL;
     var root = el('div', 'snake-root');
     root.tabIndex = 0;
@@ -885,7 +1052,9 @@
     var banner = el('div', 'snake-banner');
     banner.style.display = 'none';
     banner.setAttribute('aria-live', 'polite');
-    stage.appendChild(canvas); stage.appendChild(banner); stage.appendChild(overlay);
+    var queuedEl = el('div', 'snake-queued');
+    queuedEl.setAttribute('aria-hidden', 'true');
+    stage.appendChild(canvas); stage.appendChild(banner); stage.appendChild(queuedEl); stage.appendChild(overlay);
     var controls = el('div', 'snake-controls');
     var startBtn = btn('btn btn-primary', 'Start');
     var pauseBtn = btn('btn', 'Pause');
@@ -908,22 +1077,33 @@
     padSpec.forEach(function (spec) {
       if (!spec) { dpad.appendChild(el('span')); return; }
       var b = btn('', spec[0], spec[3]);
-      b.addEventListener('click', function () {
+      var act = function () {
         if (spec[1] === 0 && spec[2] === 0) togglePause(); else setDir(spec[1], spec[2]);
-        root.focus();
+        try { root.focus({ preventScroll: true }); } catch (e) { root.focus(); }
+      };
+      var actedAt = 0;
+      b.addEventListener('pointerdown', function (e) {
+        e.preventDefault(); actedAt = Date.now(); act();
+      });
+      b.addEventListener('click', function () {
+        if (Date.now() - actedAt < 500) return; /* already handled on pointerdown */
+        act();
       });
       dpad.appendChild(b);
     });
-    var hint = el('div', 'snake-hint', 'Arrow keys / WASD to steer · Space pauses · swipe works too · 5 apples = next level, faster');
+    var hint = el('div', 'snake-hint', 'Swipe on the board (chain swipes to queue turns) · arrow keys / WASD · Space pauses · 5 apples = next level');
     wrap.appendChild(hud); wrap.appendChild(stage); wrap.appendChild(controls);
     wrap.appendChild(dpad); wrap.appendChild(hint);
     root.appendChild(wrap);
 
     var g = canvas.getContext('2d');
+    /* HiDPI backing store: crisp on phones, draw() still uses SIZE coords */
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = SIZE * dpr; canvas.height = SIZE * dpr;
     var snake, dir, queue, food, score, apples = 0, high = 0, phase = 'ready',
         timer = null, baseMs = 135, startLevel = 2,
         walls = settingGet(ctx, 'snake.walls', true) !== false,
-        bannerTimer = null, focusTimer = null;
+        bannerTimer = null, focusTimer = null, nextAt = 0, bgCanvas = null;
     var savedHigh = settingGet(ctx, 'snake.high', 0);
     if (typeof savedHigh === 'number') high = savedHigh;
     /* every 5 apples = +1 level (and a speed step) on top of start level */
@@ -958,15 +1138,29 @@
       banner.style.display = 'none';
       placeFood(); draw(); hudUpdate();
     }
+    var hudVals = null;
     function hudUpdate() {
-      scoreEl.innerHTML = ''; scoreEl.appendChild(el('span', '', 'Score'));
-      scoreEl.appendChild(document.createTextNode(String(score)));
-      lvlEl.innerHTML = ''; lvlEl.appendChild(el('span', '', 'Level'));
-      lvlEl.appendChild(document.createTextNode(String(level())));
-      highEl.innerHTML = ''; highEl.appendChild(el('span', '', 'Best'));
-      highEl.appendChild(document.createTextNode(String(Math.max(high, score))));
-      lenEl.innerHTML = ''; lenEl.appendChild(el('span', '', 'Length'));
-      lenEl.appendChild(document.createTextNode(String(snake ? snake.length : 3)));
+      if (!hudVals) {
+        hudVals = {};
+        [['score', scoreEl, 'Score'], ['lvl', lvlEl, 'Level'],
+         ['high', highEl, 'Best'], ['len', lenEl, 'Length']].forEach(function (spec) {
+          spec[1].appendChild(el('span', '', spec[2]));
+          hudVals[spec[0]] = el('b', '', '0');
+          spec[1].appendChild(hudVals[spec[0]]);
+        });
+      }
+      hudVals.score.textContent = String(score);
+      hudVals.lvl.textContent = String(level());
+      hudVals.high.textContent = String(Math.max(high, score));
+      hudVals.len.textContent = String(snake ? snake.length : 3);
+      if (snake && snake[0]) {
+        var dn = dir.x === 1 ? 'right' : dir.x === -1 ? 'left' : dir.y === 1 ? 'down' : 'up';
+        canvas.setAttribute('aria-label', 'Snake playfield. Head at column ' + (snake[0].x + 1) +
+          ', row ' + (snake[0].y + 1) + ', moving ' + dn + '. Score ' + score + '.');
+        var headKey = snake[0].x + ',' + snake[0].y;
+        if (canvas.dataset.head !== headKey) canvas.dataset.head = headKey;
+        if (canvas.dataset.dir !== dn) canvas.dataset.dir = dn;
+      }
       pauseBtn.textContent = phase === 'paused' ? 'Resume' : 'Pause';
       startBtn.textContent = phase === 'running' || phase === 'paused' ? 'Restart' : 'Start';
       renderWallsBtn();
@@ -976,7 +1170,7 @@
       overlay.appendChild(el('h2', '', title));
       if (body) overlay.appendChild(el('p', '', body));
       var b = btn('btn btn-primary', btnLabel);
-      b.addEventListener('click', function () { (handler || start)(); root.focus(); });
+      b.addEventListener('click', function () { (handler || start)(); try { root.focus({ preventScroll: true }); } catch (e) { root.focus(); } });
       overlay.appendChild(b);
       overlay.style.display = 'flex';
     }
@@ -987,13 +1181,33 @@
     }
     function loop() {
       stopTimer();
-      timer = setInterval(tick, intervalMs());
+      nextAt = Date.now() + intervalMs();
+      timer = setTimeout(tick, intervalMs());
     }
-    function stopTimer() { if (timer) { clearInterval(timer); timer = null; } }
+    function scheduleNext() {
+      if (phase !== 'running') return;
+      nextAt += intervalMs();
+      var delay = nextAt - Date.now();
+      if (delay < 0) { delay = 0; nextAt = Date.now(); } /* fell behind: resync, don't burst */
+      timer = setTimeout(tick, delay);
+    }
+    function stopTimer() { if (timer) { clearTimeout(timer); timer = null; } }
     function start() {
       reset(); phase = 'running'; hideOverlay(); hudUpdate(); loop();
       sound(ctx, 659);
     }
+    function autoPause() {
+      if (phase !== 'running') return;
+      phase = 'paused'; stopTimer();
+      showOverlay('Paused', 'Score ' + score + ' — swipe, tap Resume, or press Space.', 'Resume', function () {
+        phase = 'running'; hideOverlay(); hudUpdate(); loop();
+      });
+      hudUpdate();
+    }
+    function onBlur() { autoPause(); }
+    function onVis() { if (document.hidden) autoPause(); }
+    window.addEventListener('blur', onBlur);
+    document.addEventListener('visibilitychange', onVis);
     function togglePause() {
       if (phase === 'running') {
         phase = 'paused'; stopTimer();
@@ -1011,12 +1225,24 @@
       showOverlay('Game over', 'Score ' + score + ' · Level ' + level() + ' · Best ' + high, 'Play again');
       if (ctx.notify) ctx.notify('Snake', 'Game over — score ' + score + ', level ' + level());
     }
+    function showQueued() {
+      var q = queue.length ? queue[queue.length - 1] : null;
+      if (!q || phase !== 'running') { queuedEl.style.display = 'none'; return; }
+      queuedEl.textContent = q.x === 1 ? '▶' : q.x === -1 ? '◀' : q.y === 1 ? '▼' : '▲';
+      queuedEl.style.display = 'flex';
+    }
     function setDir(x, y) {
       if (phase === 'ready' || phase === 'over') { start(); }
-      if (phase !== 'running') return;
+      else if (phase === 'paused') { phase = 'running'; hideOverlay(); hudUpdate(); loop(); }
+      if (phase !== 'running') return false;
+      /* validate against the last QUEUED turn, not the current heading:
+         up-then-left within one tick is legal, a 180 into yourself is not */
       var last = queue.length ? queue[queue.length - 1] : dir;
-      if ((last.x === -x && last.y === -y) || (last.x === x && last.y === y)) return;
-      if (queue.length < 3) queue.push({ x: x, y: y });
+      if ((last.x === -x && last.y === -y) || (last.x === x && last.y === y)) return false;
+      if (queue.length >= 3) return false;
+      queue.push({ x: x, y: y });
+      showQueued(); /* instant feedback; heading itself changes next tick */
+      return true;
     }
     function tick() {
       if (queue.length) dir = queue.shift();
@@ -1041,12 +1267,11 @@
         if (level() > before) {
           showBanner('Level ' + level() + '!');
           soundSeq(ctx, [[659, 0, 0.09], [784, 0.09, 0.09], [1047, 0.18, 0.16]]);
-        } else sound(ctx, 880, 0.08);
-        loop(); /* re-arm at slightly faster interval */
+        } else sound(ctx, 880, 0.08); /* faster interval applies from next schedule */
       } else {
         snake.pop();
       }
-      draw(); hudUpdate();
+      draw(); hudUpdate(); showQueued(); scheduleNext();
     }
     function roundRect(x, y, w, h, r) {
       g.beginPath();
@@ -1055,22 +1280,31 @@
       g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r);
       g.closePath();
     }
-    function draw() {
-      g.clearRect(0, 0, SIZE, SIZE);
-      var grad = g.createLinearGradient(0, 0, SIZE, SIZE);
+    function buildBg() {
+      bgCanvas = document.createElement('canvas');
+      bgCanvas.width = SIZE * dpr; bgCanvas.height = SIZE * dpr;
+      var b = bgCanvas.getContext('2d');
+      b.setTransform(dpr, 0, 0, dpr, 0, 0);
+      var grad = b.createLinearGradient(0, 0, SIZE, SIZE);
       grad.addColorStop(0, 'rgba(46,120,90,.28)'); grad.addColorStop(1, 'rgba(24,70,110,.28)');
-      g.fillStyle = grad; g.fillRect(0, 0, SIZE, SIZE);
-      g.strokeStyle = 'rgba(255,255,255,.055)'; g.lineWidth = 1;
+      b.fillStyle = grad; b.fillRect(0, 0, SIZE, SIZE);
+      b.strokeStyle = 'rgba(255,255,255,.055)'; b.lineWidth = 1;
       for (var i = 1; i < GRID; i++) {
-        g.beginPath(); g.moveTo(i * CELL, 0); g.lineTo(i * CELL, SIZE); g.stroke();
-        g.beginPath(); g.moveTo(0, i * CELL); g.lineTo(SIZE, i * CELL); g.stroke();
+        b.beginPath(); b.moveTo(i * CELL, 0); b.lineTo(i * CELL, SIZE); b.stroke();
+        b.beginPath(); b.moveTo(0, i * CELL); b.lineTo(SIZE, i * CELL); b.stroke();
       }
       /* boundary: solid frame = lethal walls, dashed = wrap-around */
-      g.lineWidth = walls ? 6 : 2;
-      g.strokeStyle = walls ? 'rgba(232,120,80,.9)' : 'rgba(140,220,255,.55)';
-      if (!walls && g.setLineDash) g.setLineDash([8, 7]);
-      g.strokeRect(walls ? 3 : 1, walls ? 3 : 1, SIZE - (walls ? 6 : 2), SIZE - (walls ? 6 : 2));
-      if (g.setLineDash) g.setLineDash([]);
+      b.lineWidth = walls ? 6 : 2;
+      b.strokeStyle = walls ? 'rgba(232,120,80,.9)' : 'rgba(140,220,255,.55)';
+      if (!walls && b.setLineDash) b.setLineDash([8, 7]);
+      b.strokeRect(walls ? 3 : 1, walls ? 3 : 1, SIZE - (walls ? 6 : 2), SIZE - (walls ? 6 : 2));
+      if (b.setLineDash) b.setLineDash([]);
+    }
+    function draw() {
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (!bgCanvas) buildBg();
+      g.clearRect(0, 0, SIZE, SIZE);
+      g.drawImage(bgCanvas, 0, 0, SIZE, SIZE);
       /* food */
       var fx = food.x * CELL + CELL / 2, fy = food.y * CELL + CELL / 2;
       g.fillStyle = '#e5484d';
@@ -1081,6 +1315,19 @@
       g.beginPath(); g.moveTo(fx, fy - CELL * 0.3); g.quadraticCurveTo(fx + 2, fy - CELL * 0.5, fx + 5, fy - CELL * 0.52); g.stroke();
       g.fillStyle = '#3fae5a';
       g.beginPath(); g.ellipse(fx + 6, fy - CELL * 0.42, 5, 2.6, -0.5, 0, Math.PI * 2); g.fill();
+      /* connected spine under the segments so turns read as one body */
+      if (snake.length > 1) {
+        g.strokeStyle = 'hsl(118,58%,44%)'; g.lineWidth = CELL * 0.72;
+        g.lineJoin = 'round'; g.lineCap = 'round';
+        g.beginPath();
+        snake.forEach(function (seg, idx) {
+          var cx = seg.x * CELL + CELL / 2, cy = seg.y * CELL + CELL / 2;
+          /* skip the spine across a wrap jump */
+          if (idx === 0 || Math.abs(seg.x - snake[idx - 1].x) + Math.abs(seg.y - snake[idx - 1].y) > 1) g.moveTo(cx, cy);
+          else g.lineTo(cx, cy);
+        });
+        g.stroke();
+      }
       /* snake, tail to head */
       for (var s = snake.length - 1; s >= 0; s--) {
         var seg = snake[s], t = snake.length <= 1 ? 0 : s / (snake.length - 1);
@@ -1099,10 +1346,10 @@
       if (phase === 'over') { g.fillStyle = 'rgba(200,40,40,.18)'; g.fillRect(0, 0, SIZE, SIZE); }
     }
 
-    startBtn.addEventListener('click', function () { start(); root.focus(); });
-    pauseBtn.addEventListener('click', function () { togglePause(); root.focus(); });
+    startBtn.addEventListener('click', function () { start(); try { root.focus({ preventScroll: true }); } catch (e) { root.focus(); } });
+    pauseBtn.addEventListener('click', function () { togglePause(); try { root.focus({ preventScroll: true }); } catch (e) { root.focus(); } });
     wallsBtn.addEventListener('click', function () {
-      walls = !walls;
+      walls = !walls; bgCanvas = null;
       settingSet(ctx, 'snake.walls', walls);
       sound(ctx, walls ? 587 : 440, 0.07);
       draw(); hudUpdate();
@@ -1111,7 +1358,7 @@
           ? 'Eat the apples. Don’t bite yourself or the walls. Every 5 apples levels you up.'
           : 'Eat the apples. Walls wrap around — only biting yourself ends it. Every 5 apples levels you up.',
           'Start');
-      root.focus();
+      try { root.focus({ preventScroll: true }); } catch (e) { root.focus(); }
     });
     levelSel.addEventListener('change', function () {
       baseMs = +levelSel.value;
@@ -1119,7 +1366,7 @@
       startLevel = opt && opt.dataset.level ? +opt.dataset.level : 2;
       if (phase === 'running') loop();
       hudUpdate();
-      root.focus();
+      try { root.focus({ preventScroll: true }); } catch (e) { root.focus(); }
     });
     root.addEventListener('keydown', function (e) {
       var k = e.key.toLowerCase();
@@ -1134,32 +1381,85 @@
         if (phase === 'ready' || phase === 'over') start(); else togglePause();
       } else if (k === 'enter' && (phase === 'ready' || phase === 'over')) start();
     });
-    var touchStart = null;
-    canvas.addEventListener('touchstart', function (e) {
-      var t = e.changedTouches[0]; touchStart = { x: t.clientX, y: t.clientY };
-    }, { passive: true });
-    canvas.addEventListener('touchmove', function (e) { e.preventDefault(); }, { passive: false });
-    canvas.addEventListener('touchend', function (e) {
-      if (!touchStart) return;
+    /* Swipe steering — the fix for "doesn't move when swiping":
+       direction registers on touchMOVE the moment an 18px threshold is
+       crossed (not on touchend, which added a whole finger-lift of lag),
+       the origin then resets to the current point so a chained second
+       swipe (up then left, one finger stroke) queues immediately.
+       Handlers live on the stage, not just the canvas, so the ready/
+       paused overlay can't swallow the gesture; buttons are exempt so
+       Start/Resume taps still click. touch-action:none (CSS) plus
+       preventDefault here stop scroll / window-drag stealing the move. */
+    var swipe = null; /* {id, x, y, fired} */
+    function swipeMove(x, y) {
+      if (!swipe) return;
+      var dx = x - swipe.x, dy = y - swipe.y;
+      var ax = Math.abs(dx), ay = Math.abs(dy), max = Math.max(ax, ay), min = Math.min(ax, ay);
+      if (max < 18) return;
+      if (min > max * 0.75 && max < 36) return; /* diagonal: wait for a clearer axis */
+      if (ax > ay) setDir(dx > 0 ? 1 : -1, 0); else setDir(0, dy > 0 ? 1 : -1);
+      swipe.x = x; swipe.y = y; swipe.fired = true;
+    }
+    function swipeStart(id, x, y) { swipe = { id: id, x: x, y: y, fired: false }; }
+    function swipeEnd(x, y) {
+      if (!swipe) return;
+      /* a fast flick may deliver no touchmove past threshold: honour it */
+      if (!swipe.fired) swipeMove(x, y);
+      swipe = null;
+    }
+    function onBtn(e) { return e.target && e.target.closest && e.target.closest('button,select'); }
+    stage.addEventListener('touchstart', function (e) {
+      if (onBtn(e)) return;
+      e.preventDefault();
       var t = e.changedTouches[0];
-      var dx = t.clientX - touchStart.x, dy = t.clientY - touchStart.y;
-      touchStart = null;
-      if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
-      if (Math.abs(dx) > Math.abs(dy)) setDir(dx > 0 ? 1 : -1, 0);
-      else setDir(0, dy > 0 ? 1 : -1);
-    }, { passive: true });
-    canvas.addEventListener('click', function () { root.focus(); });
+      swipeStart(t.identifier, t.clientX, t.clientY);
+    }, { passive: false });
+    stage.addEventListener('touchmove', function (e) {
+      if (!swipe) return;
+      e.preventDefault();
+      for (var i = 0; i < e.changedTouches.length; i++) {
+        var t = e.changedTouches[i];
+        if (t.identifier === swipe.id) swipeMove(t.clientX, t.clientY);
+      }
+    }, { passive: false });
+    ['touchend', 'touchcancel'].forEach(function (ev) {
+      stage.addEventListener(ev, function (e) {
+        if (!swipe) return;
+        e.preventDefault();
+        var t = e.changedTouches[0];
+        if (t) swipeEnd(t.clientX, t.clientY); else swipe = null;
+      }, { passive: false });
+    });
+    /* mouse/pen drag steers the same way (touch uses the handlers above) */
+    stage.addEventListener('pointerdown', function (e) {
+      if (e.pointerType === 'touch' || onBtn(e)) return;
+      swipeStart(e.pointerId, e.clientX, e.clientY);
+    });
+    stage.addEventListener('pointermove', function (e) {
+      if (e.pointerType === 'touch' || !swipe || e.pointerId !== swipe.id) return;
+      swipeMove(e.clientX, e.clientY);
+    });
+    ['pointerup', 'pointercancel'].forEach(function (ev) {
+      stage.addEventListener(ev, function (e) {
+        if (e.pointerType === 'touch' || !swipe || e.pointerId !== swipe.id) return;
+        swipeEnd(e.clientX, e.clientY);
+      });
+    });
+    canvas.addEventListener('click', function () { try { root.focus({ preventScroll: true }); } catch (e) { root.focus(); } });
 
     reset();
     showOverlay('Snake', walls
       ? 'Eat the apples. Don’t bite yourself or the walls. Every 5 apples levels you up.'
       : 'Eat the apples. Walls wrap around — only biting yourself ends it. Every 5 apples levels you up.',
       'Start');
-    focusTimer = setTimeout(function () { try { root.focus({ preventScroll: true }); } catch (e) { root.focus(); } }, 60);
+    focusTimer = setTimeout(function () { try { root.focus({ preventScroll: true }); } catch (e) { try { root.focus({ preventScroll: true }); } catch (e) { root.focus(); } } }, 60);
     return {
       el: root,
+      onMinimize: function () { autoPause(); },
       onClose: function () {
         stopTimer();
+        window.removeEventListener('blur', onBlur);
+        document.removeEventListener('visibilitychange', onVis);
         if (bannerTimer) clearTimeout(bannerTimer);
         if (focusTimer) clearTimeout(focusTimer);
       }
@@ -1168,7 +1468,7 @@
 
   /* ================= MINESWEEPER ================= */
   function createMinesweeper(ctx) {
-    injectStyle();
+    injectStyle(); warmAudio(ctx);
     var LEVELS = {
       beginner: { label: 'Beginner 9×9 · 10 mines', cols: 9, rows: 9, mines: 10, cell: 40 },
       intermediate: { label: 'Intermediate 16×16 · 40 mines', cols: 16, rows: 16, mines: 40, cell: 32 },
@@ -1202,7 +1502,7 @@
     var boardEl = el('div', 'mine-board');
     boardEl.setAttribute('role', 'grid');
     boardEl.setAttribute('aria-label', 'Minesweeper board');
-    var hint = el('div', 'snake-hint', 'Left-click reveals · right-click or long-press flags · click a number whose flags are all placed to chord-open the rest');
+    var hint = el('div', 'snake-hint', 'Tap reveals · long-press or Flag mode flags · tap a number whose flags are all placed to chord-open the rest · first tap is always safe');
     wrap.appendChild(controls); wrap.appendChild(hud); wrap.appendChild(statusEl);
     wrap.appendChild(bestEl); wrap.appendChild(chordHintEl); /* above board: visible without scrolling */
     wrap.appendChild(boardEl); wrap.appendChild(hint);
@@ -1210,7 +1510,7 @@
 
     var cfg, cells, started, over, won, revealed, flags, seconds, timer = null,
         flagMode = false, pressTimer = null, longPressed = false,
-        startStamp = 0, hintCells = {}, hintTimer = null;
+        startStamp = 0, hintCells = {}, hintTimer = null, endIdx = -1;
 
     /* best clear time per difficulty, persisted in OS settings */
     function bestKey() { return 'minesweeper.best.' + levelSel.value; }
@@ -1268,7 +1568,7 @@
       cells = [];
       for (var i = 0; i < cfg.cols * cfg.rows; i++)
         cells.push({ mine: false, open: false, flag: false, n: 0, boom: false, wrong: false });
-      started = false; over = false; won = false; revealed = 0; flags = 0; seconds = 0;
+      started = false; over = false; won = false; revealed = 0; flags = 0; seconds = 0; endIdx = -1;
       startStamp = 0; hintCells = {};
       if (hintTimer) { clearTimeout(hintTimer); hintTimer = null; }
       chordHintEl.textContent = '';
@@ -1294,13 +1594,17 @@
     function render() {
       mineCounter.textContent = pad3(cfg.mines - flags);
       timerEl.textContent = pad3(seconds);
-      boardEl.style.gridTemplateColumns = 'repeat(' + cfg.cols + ', ' + cfg.cell + 'px)';
+      boardEl.classList.toggle('flagmode', flagMode);
+      var floorPx = cfg.cols > 16 ? 26 : 30;
+      boardEl.style.gridTemplateColumns = 'repeat(' + cfg.cols + ', minmax(' + floorPx +
+        'px, min(' + cfg.cell + 'px, calc((100cqw - 4px) / ' + cfg.cols + '))))';
       boardEl.textContent = '';
       cells.forEach(function (cell, i) {
         var b = btn('mine-cell');
-        b.style.width = cfg.cell + 'px';
-        b.style.height = cfg.cell + 'px'; /* apps.css .mine-cell height is a fixed var; keep square */
-        b.style.fontSize = Math.round(cfg.cell * 0.55) + 'px';
+        b.style.width = '100%';
+        b.style.height = 'auto'; /* aspect-ratio keeps it square at any column width */
+        b.style.minHeight = floorPx + 'px';
+        b.style.fontSize = 'min(' + Math.round(cfg.cell * 0.55) + 'px, calc(52cqw / ' + cfg.cols + '))';
         var label = 'Row ' + (((i / cfg.cols) | 0) + 1) + ' column ' + ((i % cfg.cols) + 1);
         if (cell.open) {
           b.classList.add('open');
@@ -1315,16 +1619,41 @@
           else label += ' covered';
         }
         if (hintCells[i]) b.classList.add('hintflash');
+        if (cell.wrong) b.classList.add('wrongflag');
+        if (over && (cell.mine || cell.wrong)) {
+          b.classList.add('endpop');
+          var ec = endIdx >= 0 ? endIdx % cfg.cols : cfg.cols / 2;
+          var er = endIdx >= 0 ? (endIdx / cfg.cols) | 0 : cfg.rows / 2;
+          var dist = Math.abs((i % cfg.cols) - ec) + Math.abs(((i / cfg.cols) | 0) - er);
+          b.style.animationDelay = Math.min(600, dist * 45) + 'ms';
+        }
         b.setAttribute('aria-label', label);
         b.addEventListener('click', function () { onCell(i); });
         b.addEventListener('contextmenu', function (e) { e.preventDefault(); toggleFlag(i); });
         b.addEventListener('pointerdown', function (e) {
           if (e.pointerType === 'mouse') return;
           longPressed = false;
-          pressTimer = setTimeout(function () { longPressed = true; toggleFlag(i); }, 450);
+          var px = e.clientX, py = e.clientY;
+          b.classList.add('pressing');
+          pressTimer = setTimeout(function () {
+            longPressed = true; b.classList.remove('pressing');
+            if (navigator.vibrate) { try { navigator.vibrate(25); } catch (err) {} }
+            toggleFlag(i);
+          }, 380);
+          b._pressMove = function (ev) {
+            if (Math.abs(ev.clientX - px) + Math.abs(ev.clientY - py) > 14) {
+              if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; }
+              b.classList.remove('pressing');
+            }
+          };
+          b.addEventListener('pointermove', b._pressMove);
         });
         ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) {
-          b.addEventListener(ev, function () { if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; } });
+          b.addEventListener(ev, function () {
+            if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; }
+            b.classList.remove('pressing');
+            if (b._pressMove) { b.removeEventListener('pointermove', b._pressMove); b._pressMove = null; }
+          });
         });
         boardEl.appendChild(b);
       });
@@ -1348,7 +1677,7 @@
       }
     }
     function endGame(win, boomIdx) {
-      over = true; won = win; stopTimer();
+      over = true; won = win; endIdx = boomIdx; stopTimer();
       chordHintEl.textContent = ''; hintCells = {};
       if (hintTimer) { clearTimeout(hintTimer); hintTimer = null; }
       if (win) {
@@ -1428,8 +1757,8 @@
     function onCell(i) {
       if (over) return;
       if (longPressed) { longPressed = false; return; }
-      if (flagMode) { toggleFlag(i); return; }
       if (cells[i].open) { if (cells[i].n > 0) chord(i); return; }
+      if (flagMode) { toggleFlag(i); return; }
       openCell(i);
     }
 
@@ -1440,7 +1769,27 @@
       flagMode = !flagMode;
       flagBtn.classList.toggle('on', flagMode);
       flagBtn.setAttribute('aria-pressed', String(flagMode));
-      statusEl.textContent = flagMode ? 'Flag mode on — tap squares to flag.' : 'Flag mode off — tap to reveal.';
+      flagBtn.textContent = flagMode ? '🚩 Flag mode: ON' : '🚩 Flag mode';
+      statusEl.textContent = flagMode
+        ? 'Flag mode ON — tap covered squares to flag, tap a number to chord.'
+        : 'Flag mode off — tap to reveal, long-press to flag.';
+      render();
+    });
+    /* keyboard: arrows move cell focus, F flags the focused cell */
+    boardEl.addEventListener('keydown', function (e) {
+      var cur = document.activeElement;
+      if (!cur || !boardEl.contains(cur)) return;
+      var idx = Array.prototype.indexOf.call(boardEl.children, cur);
+      if (idx < 0) return;
+      if (e.key.toLowerCase() === 'f') { e.preventDefault(); toggleFlag(idx); return; }
+      var dc = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0;
+      var dr = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0;
+      if (!dc && !dr) return;
+      e.preventDefault();
+      var c = Math.max(0, Math.min(cfg.cols - 1, (idx % cfg.cols) + dc));
+      var r = Math.max(0, Math.min(cfg.rows - 1, ((idx / cfg.cols) | 0) + dr));
+      var next = boardEl.children[r * cfg.cols + c];
+      if (next) next.focus();
     });
 
     reset();

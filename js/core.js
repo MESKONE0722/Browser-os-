@@ -744,7 +744,7 @@
       }).catch(showLogin);
     };
     var bootEl = $('#boot');
-    var bootTimer = setTimeout(bootDone, 900);
+    var bootTimer = setTimeout(bootDone, 300);
     bootEl.addEventListener('click', function () { clearTimeout(bootTimer); bootDone(); }, { once: true });
   }
 
