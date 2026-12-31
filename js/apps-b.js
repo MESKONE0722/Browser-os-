@@ -193,6 +193,40 @@
       '.store-actions .btn{flex:1;white-space:nowrap}',
       '.store-pin[aria-pressed="true"]{background:var(--accent,#f5b942);color:#14181f;font-weight:700}',
       '.store-empty{text-align:center;opacity:.75;padding:36px 12px}',
+      '.store-rating{display:flex;align-items:center;gap:6px;font-size:13px}',
+      '.store-stars{color:var(--accent,#f5b942);letter-spacing:2px;font-size:15px;line-height:1}',
+      '.store-stars .store-star-off{opacity:.3}',
+      '.store-rating-note{opacity:.72;font-size:12px}',
+      '.store-modal-back{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(8,12,20,.45)}',
+      '.store-modal{width:min(520px,100%);max-height:100%;overflow:auto;border-radius:16px;padding:18px;background:rgba(127,140,160,.22);background:color-mix(in srgb,var(--ink,#fff) 14%,rgba(20,26,38,.82));border:1px solid var(--glass-border,rgba(255,255,255,.3));box-shadow:0 18px 50px rgba(0,0,0,.35)}',
+      '.store-modal h3{margin:0;font-size:20px}',
+      '.store-modal-desc{margin:10px 0;line-height:1.55}',
+      '.store-meta{display:grid;grid-template-columns:auto 1fr;gap:5px 14px;font-size:13px;margin:12px 0}',
+      '.store-meta dt{opacity:.7}.store-meta dd{margin:0;font-weight:600;word-break:break-word}',
+      '.store-rate{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin:10px 0}',
+      '.store-rate button{border:0;background:transparent;color:var(--accent,#f5b942);cursor:pointer;font-size:24px;line-height:1;padding:6px;min-width:40px;min-height:40px;border-radius:9px}',
+      '.store-rate button[aria-pressed="false"]{opacity:.32}',
+      '.store-rate button:hover,.store-rate button:focus-visible{opacity:1;outline:2px solid var(--accent,#f5b942);outline-offset:1px}',
+      '.store-root{position:relative}',
+      /* settings backup */
+      '.settings-json{width:100%;min-height:118px;resize:vertical;border-radius:10px;border:1px solid var(--glass-border,rgba(255,255,255,.3));background:rgba(127,140,160,.12);color:inherit;padding:10px 12px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.5}',
+      '.settings-file{max-width:100%;font:inherit;font-size:13px}',
+      '.settings-status{font-size:13px;margin-top:8px;min-height:1.3em}',
+      '.settings-status.settings-status-err{color:#ff9d8a}',
+      /* monitor processes */
+      '.monitor-procs{margin-top:12px}',
+      '.monitor-proc-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}',
+      '.monitor-proc-head h3{margin:0}',
+      '.monitor-proc-list{display:flex;flex-direction:column;gap:2px;margin-top:8px}',
+      '.monitor-proc{display:flex;align-items:center;gap:10px;padding:8px;border-radius:10px;flex-wrap:wrap}',
+      '.monitor-proc:hover{background:rgba(127,140,160,.14)}',
+      '.monitor-proc-icon{width:36px;height:36px;flex:none;border-radius:10px;display:flex;align-items:center;justify-content:center;background:rgba(127,140,160,.18);color:var(--accent,#f5b942)}',
+      '.monitor-proc-main{flex:1;min-width:150px}',
+      '.monitor-proc-title{font-weight:700;word-break:break-word}',
+      '.monitor-proc-meta{font-size:12px;opacity:.72;word-break:break-word}',
+      '.monitor-proc-state{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--accent,#f5b942)}',
+      '.monitor-kill{color:#ff9d8a}',
+      '.monitor-kill[disabled]{opacity:.45;cursor:not-allowed}',
       /* help */
       '.help-hero{text-align:center;padding:22px 14px}',
       '.help-hero .help-sun{color:var(--accent,#f5b942);display:flex;justify-content:center}',
@@ -228,7 +262,8 @@
   /* ============================ 1) Terminal ============================ */
 
   var TERM_COMMANDS = ['help', 'ls', 'cd', 'pwd', 'cat', 'echo', 'mkdir', 'touch',
-    'rm', 'clear', 'whoami', 'date', 'neofetch', 'open', 'sky', 'history', 'exit'];
+    'rm', 'cp', 'mv', 'grep', 'find', 'tree',
+    'clear', 'whoami', 'date', 'neofetch', 'open', 'sky', 'history', 'exit', 'quit'];
 
   function fsRoot(fs) {
     if (!fs) return null;
@@ -417,6 +452,74 @@
       return fs.remove(node.id);
     }
 
+    function readNode(node) {
+      try {
+        var rd = fs.read(node.id);
+        if (typeof rd === 'string') return rd;
+        if (rd && typeof rd.content === 'string') return rd.content;
+      } catch (e) { /* fall back to the clone */ }
+      return node.content || '';
+    }
+    function isBinary(content) { return /^data:(image|audio|video)\//.test(content || ''); }
+    function sortedKids(node) {
+      return fsChildren(fs, node.id).slice().sort(function (a, b) {
+        if ((a.type === 'folder') !== (b.type === 'folder')) return a.type === 'folder' ? -1 : 1;
+        return a.name.localeCompare(b.name);
+      });
+    }
+    /* Is targetId the node itself or anywhere inside it? (cycle guard) */
+    function containsId(node, targetId) {
+      if (!node || !targetId) return false;
+      if (node.id === targetId) return true;
+      if (node.type !== 'folder') return false;
+      return fsChildren(fs, node.id).some(function (kid) { return containsId(kid, targetId); });
+    }
+    function refreshCwd() {
+      if (!cwd || !fs || typeof fs.get !== 'function') return;
+      var fresh = null;
+      try { fresh = fs.get(cwd.id); } catch (e) { fresh = null; }
+      cwd = fresh && fresh.type === 'folder' ? fresh : root;
+    }
+    /* Copy node into destParent under destName. Returns error string or null.
+       An existing file at the destination is overwritten; an existing folder
+       is merged into (children copied over), like cp -r src/ dest/. */
+    function copyInto(node, destParent, destName) {
+      var existing = null;
+      fsChildren(fs, destParent.id).forEach(function (kid) {
+        if (kid.name === destName) existing = kid;
+      });
+      if (node.type === 'file') {
+        if (existing && existing.type === 'folder') return 'cannot overwrite folder "' + destName + '" with a file';
+        if (existing) return resultError(fs.write(existing.id, readNode(node)), 'write failed');
+        return resultError(fs.createFile(destParent.id, destName, readNode(node), node.mime), 'could not create ' + destName);
+      }
+      if (existing && existing.type !== 'folder') return 'cannot overwrite file "' + destName + '" with a folder';
+      var folderNode = existing;
+      if (!folderNode) {
+        var made = fs.createFolder(destParent.id, destName);
+        var madeErr = resultError(made, 'could not create folder ' + destName);
+        if (madeErr) return madeErr;
+        folderNode = (made && made.node) || null;
+        if (!folderNode) {
+          fsChildren(fs, destParent.id).forEach(function (kid) {
+            if (kid.name === destName) folderNode = kid;
+          });
+        }
+        if (!folderNode) return 'could not create folder ' + destName;
+      }
+      var kids = fsChildren(fs, node.id);
+      for (var i = 0; i < kids.length; i++) {
+        var err = copyInto(kids[i], folderNode, kids[i].name);
+        if (err) return err;
+      }
+      return null;
+    }
+    function globToRegExp(glob, insensitive) {
+      var re = String(glob).replace(/[.+^${}()|[\]\\]/g, '\\$&')
+        .replace(/\*/g, '.*').replace(/\?/g, '.');
+      return new RegExp('^' + re + '$', insensitive ? 'i' : '');
+    }
+
     function run(rawLine) {
       var line = rawLine.trim();
       echoCommand(rawLine);
@@ -447,6 +550,11 @@
               '  echo <text>          print text    echo <text> > file  writes it',
               '  mkdir <name>         new folder    touch <name>  new empty file',
               '  rm [-r] <path>       delete a file (or folder with -r)',
+              '  cp [-r] <src> <dst>  copy a file (folder needs -r); dst may be a folder',
+              '  mv <src> <dst>       move or rename; dst may be a folder',
+              '  grep [-i] [-n] [-r] <pattern> <path…>  search file contents (regex)',
+              '  find [path] [-name <glob>] [-type f|d]  list files recursively',
+              '  tree [path] [-L <depth>]               draw the folder tree',
               '  open <app>           open an app, e.g. open files',
               '  sky [hour|auto]      show or set the sky, e.g. sky 18.5',
               '  whoami · date · neofetch · history · clear · exit',
@@ -529,7 +637,192 @@
             var res3 = recursive ? removeRecursive(victim.node) : fs.remove(victim.node.id);
             var e3 = resultError(res3, 'could not remove ' + pathArg);
             if (e3) print('rm: ' + e3, 'term-err');
-            else if (cwd && victim.node.id === cwd.id) cwd = root;
+            else refreshCwd(); /* cwd may have been inside the removed folder */
+            break;
+          }
+
+          case 'cp': {
+            var cpRecursive = args.some(function (a) { return /^-[a-z]*r/i.test(a); });
+            var cpPaths = args.filter(function (a) { return a.charAt(0) !== '-'; });
+            if (cpPaths.length < 2) { print('usage: cp [-r] <source> <destination>', 'term-err'); break; }
+            var cpSrc = fsResolve(fs, cwd, root, cpPaths[0]);
+            if (cpSrc.error || !cpSrc.node) { print('cp: no such file or directory: ' + cpPaths[0], 'term-err'); break; }
+            if (cpSrc.node.type === 'folder' && !cpRecursive) {
+              print('cp: ' + cpPaths[0] + ' is a folder (use cp -r)', 'term-err'); break;
+            }
+            var cpDst = fsResolve(fs, cwd, root, cpPaths[1]);
+            if (cpDst.error) { print('cp: ' + cpDst.error, 'term-err'); break; }
+            var cpParent = cpDst.node && cpDst.node.type === 'folder' ? cpDst.node : cpDst.parent;
+            var cpName = cpDst.node && cpDst.node.type === 'folder' ? cpSrc.node.name : (cpDst.node ? cpDst.node.name : cpDst.name);
+            if (!cpParent) { print('cp: bad destination: ' + cpPaths[1], 'term-err'); break; }
+            if (cpDst.node && cpDst.node.id === cpSrc.node.id) {
+              print('cp: source and destination are the same file', 'term-err'); break;
+            }
+            if (cpSrc.node.type === 'folder' && containsId(cpSrc.node, cpParent.id)) {
+              print('cp: cannot copy a folder into itself', 'term-err'); break;
+            }
+            var cpErr = copyInto(cpSrc.node, cpParent, cpName);
+            if (cpErr) print('cp: ' + cpErr, 'term-err');
+            else print('copied ' + cpPaths[0] + ' → ' + fsPath(fs, cpParent, root).replace(/\/$/, '') + '/' + cpName, 'term-ok');
+            break;
+          }
+
+          case 'mv': {
+            var mvPaths = args.filter(function (a) { return a.charAt(0) !== '-'; });
+            if (mvPaths.length < 2) { print('usage: mv <source> <destination>', 'term-err'); break; }
+            var mvSrc = fsResolve(fs, cwd, root, mvPaths[0]);
+            if (mvSrc.error || !mvSrc.node) { print('mv: no such file or directory: ' + mvPaths[0], 'term-err'); break; }
+            if (root && mvSrc.node.id === root.id) { print('mv: refusing to move home', 'term-err'); break; }
+            var mvDst = fsResolve(fs, cwd, root, mvPaths[1]);
+            if (mvDst.error) { print('mv: ' + mvDst.error, 'term-err'); break; }
+            if (mvDst.node && mvDst.node.id === mvSrc.node.id) {
+              print('mv: source and destination are the same', 'term-err'); break;
+            }
+            var mvErr = null;
+            if (mvDst.node && mvDst.node.type === 'folder') {
+              /* move into the folder, keeping the name */
+              if (containsId(mvSrc.node, mvDst.node.id)) mvErr = 'cannot move a folder into itself';
+              else mvErr = resultError(fs.move(mvSrc.node.id, mvDst.node.id), 'move failed');
+            } else if (mvDst.node) {
+              /* destination is an existing file: only a file can replace it */
+              if (mvSrc.node.type === 'folder') mvErr = 'cannot overwrite file "' + mvPaths[1] + '" with a folder';
+              else {
+                mvErr = resultError(fs.write(mvDst.node.id, readNode(mvSrc.node)), 'write failed');
+                if (!mvErr) mvErr = resultError(fs.remove(mvSrc.node.id), 'could not remove source');
+              }
+            } else {
+              /* new name, possibly in another folder: move, then rename */
+              if (containsId(mvSrc.node, mvDst.parent.id)) mvErr = 'cannot move a folder into itself';
+              else {
+                var mvFrom = findParent(fs, root, mvSrc.node.id);
+                if (mvFrom && mvFrom.id !== mvDst.parent.id) {
+                  mvErr = resultError(fs.move(mvSrc.node.id, mvDst.parent.id), 'move failed');
+                }
+                if (!mvErr && mvSrc.node.name !== mvDst.name) {
+                  mvErr = resultError(fs.rename(mvSrc.node.id, mvDst.name), 'rename failed');
+                  if (mvErr && mvFrom && mvFrom.id !== mvDst.parent.id) {
+                    try { fs.move(mvSrc.node.id, mvFrom.id); } catch (e) { /* best-effort rollback */ }
+                  }
+                }
+              }
+            }
+            if (mvErr) print('mv: ' + mvErr, 'term-err');
+            else { refreshCwd(); print('moved ' + mvPaths[0] + ' → ' + mvPaths[1], 'term-ok'); }
+            break;
+          }
+
+          case 'grep': {
+            var gFlags = { i: false, n: false, r: false };
+            var gArgs = [];
+            args.forEach(function (a) {
+              if (/^-[inr]+$/.test(a)) {
+                if (a.indexOf('i') !== -1) gFlags.i = true;
+                if (a.indexOf('n') !== -1) gFlags.n = true;
+                if (a.indexOf('r') !== -1) gFlags.r = true;
+              } else gArgs.push(a);
+            });
+            if (gArgs.length < 2) { print('usage: grep [-i] [-n] [-r] <pattern> <path…>', 'term-err'); break; }
+            var gRe = null;
+            try { gRe = new RegExp(gArgs[0], gFlags.i ? 'i' : ''); }
+            catch (e) { print('grep: bad pattern: ' + e.message, 'term-err'); break; }
+            var gFiles = [], gBad = false;
+            gArgs.slice(1).forEach(function (p) {
+              var r = fsResolve(fs, cwd, root, p);
+              if (r.error || !r.node) { print('grep: no such file or directory: ' + p, 'term-err'); gBad = true; return; }
+              if (r.node.type === 'folder') {
+                if (!gFlags.r) { print('grep: ' + p + ' is a folder (use grep -r)', 'term-err'); gBad = true; return; }
+                (function collect(node) {
+                  sortedKids(node).forEach(function (kid) {
+                    if (kid.type === 'folder') collect(kid); else gFiles.push(kid);
+                  });
+                })(r.node);
+              } else gFiles.push(r.node);
+            });
+            var gShowPath = gFlags.r || gFiles.length > 1;
+            var gMatches = 0, gCap = 200;
+            gFiles.forEach(function (fileNode) {
+              if (gMatches >= gCap) return;
+              var content = readNode(fileNode);
+              var label = fsPath(fs, fileNode, root);
+              if (isBinary(content)) {
+                if (gRe.test(content.slice(0, 64))) { print('Binary file ' + label + ' matches', 'term-dim'); gMatches++; }
+                return;
+              }
+              content.split('\n').forEach(function (textLine, idx) {
+                if (gMatches >= gCap || !gRe.test(textLine)) return;
+                gMatches++;
+                var prefix = (gShowPath ? label + ':' : '') + (gFlags.n ? (idx + 1) + ':' : '');
+                print(prefix + textLine);
+              });
+            });
+            if (!gMatches && !gBad) print('(no matches)', 'term-dim');
+            if (gMatches >= gCap) print('… stopped at ' + gCap + ' matches', 'term-dim');
+            break;
+          }
+
+          case 'find': {
+            var fPath = null, fName = null, fType = null, fBadArg = null;
+            for (var fi = 0; fi < args.length; fi++) {
+              if (args[fi] === '-name' || args[fi] === '-iname') {
+                fName = { glob: args[++fi] || '', insensitive: args[fi - 1] === '-iname' };
+              } else if (args[fi] === '-type') {
+                fType = args[++fi] || '';
+                if (fType !== 'f' && fType !== 'd') fBadArg = '-type wants f or d';
+              } else if (args[fi].charAt(0) === '-') fBadArg = 'unknown option ' + args[fi];
+              else if (!fPath) fPath = args[fi];
+              else fBadArg = 'one path at a time';
+            }
+            if (fBadArg) { print('find: ' + fBadArg + ' — usage: find [path] [-name <glob>] [-type f|d]', 'term-err'); break; }
+            var fStart = fPath ? fsResolve(fs, cwd, root, fPath) : { node: cwd };
+            if (fStart.error || !fStart.node) { print('find: no such file or directory: ' + fPath, 'term-err'); break; }
+            var fRe = fName ? globToRegExp(fName.glob, fName.insensitive) : null;
+            var fCount = 0, fCap = 500;
+            (function walkFind(node) {
+              if (fCount >= fCap) return;
+              var typeOk = !fType || (fType === 'd' ? node.type === 'folder' : node.type === 'file');
+              var nameOk = !fRe || fRe.test(node.name);
+              if (typeOk && nameOk) { print(fsPath(fs, node, root) + (node.type === 'folder' && node.id !== root.id ? '/' : '')); fCount++; }
+              if (node.type === 'folder') sortedKids(node).forEach(walkFind);
+            })(fStart.node);
+            if (!fCount) print('(nothing found)', 'term-dim');
+            if (fCount >= fCap) print('… stopped at ' + fCap + ' results', 'term-dim');
+            break;
+          }
+
+          case 'tree': {
+            var tPath = null, tDepth = 6, tBadArg = null;
+            for (var ti = 0; ti < args.length; ti++) {
+              if (args[ti] === '-L') {
+                tDepth = parseInt(args[++ti], 10);
+                if (isNaN(tDepth) || tDepth < 0) tBadArg = '-L wants a depth like -L 2';
+              } else if (args[ti].charAt(0) === '-') tBadArg = 'unknown option ' + args[ti];
+              else if (!tPath) tPath = args[ti];
+              else tBadArg = 'one path at a time';
+            }
+            if (tBadArg) { print('tree: ' + tBadArg + ' — usage: tree [path] [-L <depth>]', 'term-err'); break; }
+            var tStart = tPath ? fsResolve(fs, cwd, root, tPath) : { node: cwd };
+            if (tStart.error || !tStart.node) { print('tree: no such file or directory: ' + tPath, 'term-err'); break; }
+            if (tStart.node.type !== 'folder') { print(tStart.node.name); break; }
+            var tFolders = 0, tFiles = 0, tLines = 0, tCap = 500;
+            print(fsPath(fs, tStart.node, root));
+            (function walkTree(node, prefix, depth) {
+              if (depth > tDepth || tLines >= tCap) return;
+              var kids = sortedKids(node);
+              kids.forEach(function (kid, idx) {
+                if (tLines >= tCap) return;
+                var last = idx === kids.length - 1;
+                tLines++;
+                if (kid.type === 'folder') tFolders++; else tFiles++;
+                printRich([
+                  { t: prefix + (last ? '└── ' : '├── '), cls: 'term-dim' },
+                  { t: kid.name + (kid.type === 'folder' ? '/' : ''), cls: kid.type === 'folder' ? 'term-dir' : 'term-file' }
+                ]);
+                if (kid.type === 'folder') walkTree(kid, prefix + (last ? '    ' : '│   '), depth + 1);
+              });
+            })(tStart.node, '', 1);
+            print(tFolders + ' folder' + (tFolders === 1 ? '' : 's') + ', ' +
+              tFiles + ' file' + (tFiles === 1 ? '' : 's') +
+              (tLines >= tCap ? ' (truncated at ' + tCap + ' entries)' : ''), 'term-dim');
             break;
           }
 
@@ -553,7 +846,7 @@
             print([
               '  OS        SolsticeOS 2.0.0 (One Sky)',
               '  Sky       ' + now.phase + ' · ' + fmtHour(now.hour) + ' (' + sGet(ctx, 'sky.mode', 'auto') + ')',
-              '  Apps      ' + ((window.Sol && Sol.apps) ? Sol.apps.length : 0) + ' installed',
+              '  Apps      ' + ((window.Sol && Sol.apps) ? Sol.apps.length : 0) + ' on the desktop',
               '  Storage   ' + fmtBytes(usage) + ' used by ' + me,
               '  CPU       ' + (navigator.hardwareConcurrency || '?') + ' cores',
               '  Screen    ' + screen.width + '×' + screen.height,
@@ -709,7 +1002,7 @@
   var SETTINGS_SECTIONS = [
     ['sky', 'sun', 'Sky'], ['appearance', 'paint', 'Appearance'], ['dock', 'grid', 'Dock'],
     ['clock', 'clock', 'Clock'], ['sound', 'music', 'Sound'], ['account', 'user', 'Account'],
-    ['storage', 'folder', 'Storage']
+    ['storage', 'folder', 'Storage'], ['backup', 'download', 'Backup']
   ];
 
   function createSettings(ctx) {
@@ -776,7 +1069,7 @@
                 '<button type="button" data-dock-size="m" aria-pressed="false">Medium</button>' +
                 '<button type="button" data-dock-size="l" aria-pressed="false">Large</button>' +
               '</div></div>' +
-            '<div class="settings-hint">Pin or unpin apps in the App Store, or right-click a dock icon.</div>' +
+            '<div class="settings-hint">Every app is on the desktop; pin favorites to the desktop top or dock in the App Store, or right-click an icon.</div>' +
             '<div class="settings-row"><button type="button" class="btn" data-open-store>Open App Store</button></div>' +
           '</section>' +
 
@@ -812,6 +1105,26 @@
             '<div class="settings-hint">SolsticeOS keeps everything in this browser (about 5 MB per origin). Large photos are shrunk when saved.</div>' +
             '<div class="settings-row"><button type="button" class="btn settings-danger" data-reset data-destructive="1">' +
               icon('trash', 16) + ' Reset my data…</button></div>' +
+          '</section>' +
+
+          '<section class="settings-section settings-card card" data-section="backup" aria-label="Backup">' +
+            '<h3>' + icon('download', 18) + ' Backup</h3>' +
+            '<div class="settings-hint" style="margin:0 0 10px">Export your settings as JSON — sky, weather, accent, ' +
+              'glass, dock and desktop pins, app ratings and more. Import a file (or paste JSON) to restore them ' +
+              'on this account. Files and passwords are never included.</div>' +
+            '<label for="settings-json" style="font-weight:600">Settings JSON</label>' +
+            '<textarea class="settings-json" id="settings-json" data-settings-json spellcheck="false" ' +
+              'placeholder="Export fills this in — or paste settings JSON here and choose Import." ' +
+              'aria-label="Settings JSON"></textarea>' +
+            '<div class="settings-row">' +
+              '<button type="button" class="btn btn-primary" data-export-settings>' + icon('download', 16) + ' Export JSON</button>' +
+              '<button type="button" class="btn" data-copy-settings>' + icon('copy', 16) + ' Copy JSON</button>' +
+              '<button type="button" class="btn" data-import-settings>' + icon('upload', 16) + ' Import JSON</button>' +
+            '</div>' +
+            '<div class="settings-row"><label for="settings-import-file">Import from a file</label>' +
+              '<input class="settings-file" id="settings-import-file" type="file" accept=".json,application/json" ' +
+              'data-import-file aria-label="Import settings from a JSON file"></div>' +
+            '<div class="settings-status" data-backup-status role="status" aria-live="polite"></div>' +
           '</section>' +
         '</div>' +
       '</div>');
@@ -1134,6 +1447,182 @@
       });
     }));
 
+    /* --- backup: export / import settings JSON ---
+       Only whitelisted keys move, each sanitized, so a hand-edited or foreign
+       file can never wedge the shell. Unknown keys are reported, not applied. */
+    var jsonBox = q('[data-settings-json]');
+    var backupStatus = q('[data-backup-status]');
+    function backupSay(msg, isErr) {
+      backupStatus.textContent = msg;
+      backupStatus.classList.toggle('settings-status-err', !!isErr);
+    }
+    function numIn(v, lo, hi) {
+      v = Number(v);
+      return isFinite(v) ? Math.min(hi, Math.max(lo, v)) : undefined;
+    }
+    function oneOf(list) {
+      return function (v) { return list.indexOf(v) !== -1 ? v : undefined; };
+    }
+    function boolVal(v) { return typeof v === 'boolean' ? v : undefined; }
+    function shortStr(v) {
+      return typeof v === 'string' && v.length <= 32 ? v : undefined;
+    }
+    function pinList(v) {
+      if (!Array.isArray(v)) return undefined;
+      var known = ((window.Sol && Sol.apps) || []).map(function (a) { return a.id; });
+      var out = [];
+      v.forEach(function (id) {
+        if (typeof id === 'string' && out.indexOf(id) === -1 &&
+            (!known.length || known.indexOf(id) !== -1)) out.push(id);
+      });
+      return out.slice(0, 40);
+    }
+    function ratingMap(v) {
+      if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined;
+      var out = {};
+      Object.keys(v).slice(0, 100).forEach(function (id) {
+        var r = Math.round(Number(v[id]));
+        if (r >= 1 && r <= 5) out[id] = r;
+      });
+      return out;
+    }
+    var SETTINGS_SPEC = {
+      'sky.mode': oneOf(['auto', 'manual']),
+      'sky.hour': function (v) { return numIn(v, 0, 24); },
+      'sky.speed': function (v) { return numIn(v, 0.25, 60); },
+      'sky.weather': oneOf(['auto', 'clear', 'cloudy', 'rain', 'snow']),
+      'accent': function (v) {
+        return v === null || (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v)) ? v : undefined;
+      },
+      'glass': function (v) { return numIn(v, 0.25, 0.9); },
+      'dock.size': oneOf(['s', 'm', 'l']),
+      'clock24': boolVal,
+      'volume': function (v) { return numIn(v, 0, 1); },
+      'reduceMotion': boolVal,
+      'pins.dock': pinList,
+      'pins.desktop': pinList,
+      'store.ratings': ratingMap,
+      'editor.fontSize': function (v) { return numIn(v, 8, 40); },
+      'editor.preview': boolVal,
+      'editor.wrap': boolVal,
+      'files.sort': shortStr,
+      'files.view': shortStr,
+      'notes.sort': shortStr
+    };
+    function collectSettings() {
+      var out = {};
+      Object.keys(SETTINGS_SPEC).forEach(function (key) {
+        var v = sGet(ctx, key, undefined);
+        if (v !== undefined) {
+          var clean = SETTINGS_SPEC[key](v);
+          if (clean !== undefined) out[key] = clean;
+        }
+      });
+      return out;
+    }
+    function exportText() {
+      return JSON.stringify({
+        app: 'SolsticeOS', kind: 'settings', version: 1,
+        exportedAt: new Date().toISOString(), user: me,
+        settings: collectSettings()
+      }, null, 2);
+    }
+    cleanups.push(on(q('[data-export-settings]'), 'click', function () {
+      var text = exportText();
+      jsonBox.value = text;
+      var name = 'solstice-settings-' + me.replace(/[^a-z0-9_-]+/gi, '_') + '.json';
+      try {
+        if (window.Sol && typeof Sol.download === 'function') Sol.download(name, text, 'application/json');
+        else {
+          var url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+          var a = document.createElement('a');
+          a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+          setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+        }
+        backupSay('Exported ' + Object.keys(collectSettings()).length + ' settings to ' + name + ' (also in the box above).');
+      } catch (e) {
+        backupSay('Download blocked — the JSON is in the box above; copy it instead.', true);
+      }
+    }));
+    cleanups.push(on(q('[data-copy-settings]'), 'click', function () {
+      if (!jsonBox.value.trim()) jsonBox.value = exportText();
+      var done = function () { backupSay('Settings JSON copied to the clipboard.'); };
+      var fallback = function () {
+        jsonBox.focus(); jsonBox.select();
+        backupSay('Clipboard unavailable here — the JSON is selected, press Ctrl+C.', true);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(jsonBox.value).then(done, fallback);
+      } else fallback();
+    }));
+    function importFromText(text, source) {
+      var parsed;
+      try { parsed = JSON.parse(text); }
+      catch (e) { backupSay('Import failed: that is not valid JSON.', true); return; }
+      var data = null;
+      if (parsed && typeof parsed === 'object') {
+        if (parsed.settings && typeof parsed.settings === 'object') data = parsed.settings;
+        else if (parsed.data && typeof parsed.data === 'object') data = parsed.data;
+        else data = parsed;
+      }
+      if (!data) { backupSay('Import failed: no settings object found in that JSON.', true); return; }
+      var applied = {}, ignored = [];
+      Object.keys(data).forEach(function (key) {
+        if (!SETTINGS_SPEC[key]) { ignored.push(key); return; }
+        var clean = SETTINGS_SPEC[key](data[key]);
+        if (clean === undefined) ignored.push(key);
+        else applied[key] = clean;
+      });
+      var count = Object.keys(applied).length;
+      if (!count) {
+        backupSay('Import failed: none of the ' + Object.keys(data).length +
+          ' keys are recognized SolsticeOS settings.', true);
+        return;
+      }
+      confirmDlg({
+        title: 'Import ' + count + ' setting' + (count === 1 ? '' : 's') + '?',
+        body: 'From ' + source + '. Your current values for these settings will be replaced' +
+          (ignored.length ? '; ' + ignored.length + ' unrecognized key' + (ignored.length === 1 ? '' : 's') + ' will be ignored' : '') + '.'
+      }).then(function (yes) {
+        if (!yes) { backupSay('Import cancelled — nothing changed.'); return; }
+        Object.keys(applied).forEach(function (key) { sSet(ctx, key, applied[key]); });
+        applySkySettings(ctx);
+        var sky3 = skyOf(ctx);
+        if (sky3 && sky3.setWeather) sky3.setWeather(sGet(ctx, 'sky.weather', 'auto'));
+        refreshSkyControls(); refreshSwatches(); refreshGlass(); refreshDock();
+        refreshClock(); refreshVolume(); refreshMotion(); refreshStorage();
+        var msg = 'Imported ' + count + ' setting' + (count === 1 ? '' : 's') + ' from ' + source + '.';
+        if (ignored.length) msg += ' Ignored: ' + ignored.slice(0, 6).join(', ') + (ignored.length > 6 ? '…' : '') + '.';
+        backupSay(msg);
+        notify(ctx, 'Settings', msg);
+      });
+    }
+    cleanups.push(on(q('[data-import-settings]'), 'click', function () {
+      var text = jsonBox.value.trim();
+      if (!text) {
+        backupSay('Paste settings JSON into the box first, or pick a file below.', true);
+        jsonBox.focus();
+        return;
+      }
+      importFromText(text, 'the pasted JSON');
+    }));
+    var importFile = q('[data-import-file]');
+    cleanups.push(on(importFile, 'change', function () {
+      var file = importFile.files && importFile.files[0];
+      if (!file) return;
+      var reader = new FileReader();
+      reader.onload = function () {
+        jsonBox.value = String(reader.result || '');
+        importFromText(jsonBox.value, file.name);
+        importFile.value = '';
+      };
+      reader.onerror = function () {
+        backupSay('Could not read ' + file.name + '.', true);
+        importFile.value = '';
+      };
+      reader.readAsText(file);
+    }));
+
     refreshSkyControls();
     if (ctx.args && ctx.args.section) {
       setTimeout(function () { if (!closed) goToSection(ctx.args.section); }, 80);
@@ -1207,6 +1696,14 @@
           '<div class="monitor-card card"><h3>Memory (MB)</h3>' +
             '<canvas class="monitor-canvas" data-graph="memory" aria-label="Memory graph"></canvas>' +
             '<div class="monitor-note" data-graph-note="memory">JS heap when the browser exposes it.</div></div>' +
+        '</div>' +
+        '<div class="monitor-card card monitor-procs">' +
+          '<div class="monitor-proc-head"><h3>Processes</h3>' +
+            '<button type="button" class="btn btn-ghost" data-proc-refresh aria-label="Refresh process list">' +
+              icon('refresh', 15) + ' Refresh</button></div>' +
+          '<div class="monitor-note" data-proc-summary>Open windows, bottom to top. Kill closes a window — ' +
+            'an app with unsaved work can refuse, and then it is brought to the front instead.</div>' +
+          '<div class="monitor-proc-list" data-proc-list role="list" aria-label="Open windows"></div>' +
         '</div>' +
         '<div class="monitor-card card" style="margin-top:12px"><h3>Browser</h3>' +
           '<div><strong>' + esc(ua.short) + '</strong></div>' +
@@ -1299,6 +1796,112 @@
         battery.charging ? 'charging' : 'on battery');
     }
 
+    /* --- processes: one row per open window, Kill = close ---
+       Re-rendered only when the window set/state signature changes, so the
+       1s stats tick never yanks a button out from under the pointer. */
+    var procList = el.querySelector('[data-proc-list]');
+    var procSummary = el.querySelector('[data-proc-summary]');
+    var procSignature = null;
+    function windowHandles() {
+      var wm = (window.Sol && (Sol.WM || Sol.wm)) || null;
+      if (!wm || typeof wm.list !== 'function') return null;
+      try { return wm.list() || []; } catch (e) { return null; }
+    }
+    function appDef(appId) {
+      var apps = (window.Sol && Sol.apps) || [];
+      for (var i = 0; i < apps.length; i++) if (apps[i].id === appId) return apps[i];
+      return null;
+    }
+    function renderProcesses(force) {
+      if (closed || !procList) return;
+      var handles = windowHandles();
+      if (!handles) {
+        if (procSignature !== 'unavailable') {
+          procSignature = 'unavailable';
+          procList.innerHTML = '';
+          procSummary.textContent = 'Window manager unavailable in this session, so processes cannot be listed.';
+        }
+        return;
+      }
+      var signature = handles.map(function (h) {
+        return [h.id, h.appId, h.title, h.focused ? 'F' : '', h.minimized ? 'm' : '',
+          h.maximized ? 'M' : ''].join(':');
+      }).join('|');
+      if (!force && signature === procSignature) return;
+      procSignature = signature;
+      procSummary.textContent = handles.length + ' open window' + (handles.length === 1 ? '' : 's') +
+        ', bottom to top. Kill closes a window — an app with unsaved work can refuse, ' +
+        'and then it is brought to the front instead.';
+      procList.innerHTML = '';
+      if (!handles.length) {
+        var none = document.createElement('div');
+        none.className = 'monitor-note';
+        none.textContent = 'No windows open.';
+        procList.appendChild(none);
+        return;
+      }
+      handles.forEach(function (h, idx) {
+        var def = appDef(h.appId);
+        var isSelf = h.appId === 'monitor';
+        var state = h.minimized ? 'minimized' : (h.focused ? 'focused' : (h.maximized ? 'maximized' : 'running'));
+        var row = document.createElement('div');
+        row.className = 'monitor-proc';
+        row.setAttribute('role', 'listitem');
+        row.innerHTML =
+          '<div class="monitor-proc-icon" aria-hidden="true">' + icon(def ? def.icon : 'grid', 20) + '</div>' +
+          '<div class="monitor-proc-main">' +
+            '<div class="monitor-proc-title">' + esc(h.title || (def && def.title) || h.appId || 'Window') + '</div>' +
+            '<div class="monitor-proc-meta">#' + (idx + 1) + ' · ' + esc(h.appId || 'window') +
+              (def && def.category ? ' · ' + esc(def.category) : '') +
+              (isSelf ? ' · this window' : '') + '</div>' +
+          '</div>' +
+          '<span class="monitor-proc-state">' + esc(state) + '</span>';
+        var focusBtn = document.createElement('button');
+        focusBtn.type = 'button';
+        focusBtn.className = 'btn btn-ghost';
+        focusBtn.textContent = 'Focus';
+        focusBtn.setAttribute('aria-label', 'Focus ' + (h.title || h.appId));
+        focusBtn.addEventListener('click', function () {
+          try { if (h.restore) h.restore(); else if (h.focus) h.focus(); } catch (e) { /* window may be gone */ }
+          setTimeout(function () { renderProcesses(true); }, 60);
+        });
+        row.appendChild(focusBtn);
+        var killBtn = document.createElement('button');
+        killBtn.type = 'button';
+        killBtn.className = 'btn monitor-kill';
+        killBtn.innerHTML = icon('x', 15) + ' Kill';
+        killBtn.setAttribute('aria-label', 'Kill ' + (h.title || h.appId));
+        if (isSelf) {
+          killBtn.disabled = true;
+          killBtn.title = 'System Monitor cannot kill itself — use its window close button';
+        } else {
+          killBtn.addEventListener('click', function () {
+            killBtn.disabled = true;
+            var done = function (ok) {
+              if (closed) return;
+              if (!ok) {
+                notify(ctx, 'System Monitor',
+                  (h.title || h.appId) + ' refused to close (unsaved work?) — brought it to the front.');
+                try { if (h.restore) h.restore(); else if (h.focus) h.focus(); } catch (e) { /* noop */ }
+              }
+              renderProcesses(true);
+            };
+            try {
+              var p = h.close();
+              if (p && typeof p.then === 'function') p.then(done, function () { done(false); });
+              else done(true);
+            } catch (e) { done(false); }
+          });
+        }
+        row.appendChild(killBtn);
+        procList.appendChild(row);
+      });
+    }
+    cleanups.push(on(el.querySelector('[data-proc-refresh]'), 'click', function () {
+      renderProcesses(true);
+    }));
+    renderProcesses(true);
+
     var tick = 0;
     function refresh() {
       if (closed) return;
@@ -1342,6 +1945,7 @@
         setStat('storage', 'Not exposed', 'estimate unavailable');
       }
 
+      renderProcesses(false);
       drawGraph(el.querySelector('[data-graph="frame"]'), frameHistory, null, 33);
       drawGraph(el.querySelector('[data-graph="memory"]'), memoryHistory, '#7dd3fc', 64);
     }
@@ -1352,6 +1956,7 @@
     return {
       el: el,
       onResize: function () { refresh(); },
+      onFocus: function () { renderProcesses(true); },
       onClose: function () {
         closed = true;
         cancelAnimationFrame(rafId);
@@ -1367,6 +1972,32 @@
   var DEFAULT_DOCK = ['files', 'editor', 'browser', 'paint', 'music', 'daw', 'terminal', 'settings'];
   var DEFAULT_DESKTOP = ['files', 'editor', 'notes', 'paint', 'photos', 'daw', 'chess', 'settings'];
   var CATEGORIES = ['System', 'Create', 'Media', 'Tools', 'Games', 'Explore'];
+  var APP_BLURBS = {
+    files: 'Browse, search and organize everything in your home folder — grid or list, with a trash that forgives.',
+    editor: 'A real text editor with tabs, line numbers, Markdown preview and unsaved-changes protection.',
+    notes: 'Quick notes that save as you type, searchable and sorted your way.',
+    tasks: 'A to-do list with priorities and due dates, kept per account.',
+    terminal: 'A working shell on your real files: ls, cp, mv, grep, find, tree, history, tab completion — even sky control.',
+    settings: 'The one sky, weather, accent, glass, dock, sound and account — plus JSON backup of it all.',
+    monitor: 'Live frame rate, memory, battery and storage, with a process list that can kill open windows.',
+    store: 'Every SolsticeOS app in one place — all of them already live on your desktop. Pin favorites to the desktop top or dock, and rate them.',
+    help: 'What SolsticeOS is, the shortcuts worth knowing, and a launcher for every app.',
+    browser: 'A sandboxed web browser with tabs, bookmarks and history.',
+    paint: 'Draw with brushes, shapes and fills, then save straight into Pictures.',
+    photos: 'Your picture library with a full-screen viewer and slideshow.',
+    music: 'Generative music player — endless tracks composed live in the browser.',
+    daw: 'Studio: a step sequencer with patterns, an 8-bar song playlist, mixer and WAV export.',
+    calculator: 'A clean calculator with a proper expression display.',
+    clock: 'World clocks, stopwatch, timer and alarms.',
+    weather: 'Forecasts with a simulated offline fallback, so it always renders.',
+    mail: 'A local mailbox with folders, compose and search.',
+    maps: 'Explore places on the map and plan simple routes.',
+    code: 'Write HTML, CSS and JavaScript with a live preview beside the code.',
+    spreadsheet: 'Cells, formulas and CSV — a small but honest spreadsheet.',
+    chess: 'Full legal chess against the built-in engine, or two players on one board.',
+    snake: 'The classic snake, tuned for keyboard and swipe.',
+    minesweeper: 'Minesweeper with first-click safety, flags and three difficulties.'
+  };
 
   function createStore(ctx) {
     var cleanups = [], closed = false;
@@ -1404,6 +2035,135 @@
         return String(a.title).localeCompare(String(b.title));
       });
     }
+    /* Your own star ratings, persisted per account in settings. */
+    function ratings() {
+      var v = sGet(ctx, 'store.ratings', {});
+      return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+    }
+    function ratingOf(appId) {
+      var r = Math.round(Number(ratings()[appId]));
+      return r >= 1 && r <= 5 ? r : 0;
+    }
+    function setRating(appId, stars) {
+      var all = {};
+      var cur = ratings();
+      Object.keys(cur).forEach(function (k) { all[k] = cur[k]; });
+      if (stars >= 1 && stars <= 5) all[appId] = stars;
+      else delete all[appId];
+      sSet(ctx, 'store.ratings', all);
+    }
+    function starsHtml(r) {
+      var out = '';
+      for (var i = 1; i <= 5; i++) {
+        out += '<span class="' + (i <= r ? '' : 'store-star-off') + '" aria-hidden="true">★</span>';
+      }
+      return '<span class="store-stars" role="img" aria-label="' +
+        (r ? 'Your rating: ' + r + ' of 5 stars' : 'Not rated yet') + '">' + out + '</span>';
+    }
+    function blurbFor(app) {
+      if (app.description) return app.description;
+      if (APP_BLURBS[app.id]) return APP_BLURBS[app.id];
+      var kw = String(app.keywords || '').trim();
+      return app.title + ' — a ' + (app.category || 'SolsticeOS') + ' app' +
+        (kw ? ' for ' + kw.split(/\s+/).slice(0, 5).join(', ') : '') + '.';
+    }
+
+    /* --- detail modal (one at a time, Esc / backdrop / Close all work) --- */
+    var modalBack = null, modalReturnFocus = null;
+    function setGridHidden(hidden) {
+      /* A modal means the grid behind it is inert: hide it outright so
+         keyboard/screen-reader (and click) order only sees the dialog. */
+      [grid.parentNode, chipsWrap, el.querySelector('.store-toolbar')].forEach(function (n) {
+        if (n) n.hidden = hidden;
+      });
+    }
+    function closeModal() {
+      if (!modalBack) return;
+      modalBack.remove();
+      modalBack = null;
+      setGridHidden(false);
+      document.removeEventListener('keydown', modalKeys, true);
+      if (modalReturnFocus && modalReturnFocus.isConnected) modalReturnFocus.focus();
+      modalReturnFocus = null;
+    }
+    function modalKeys(ev) {
+      if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); closeModal(); }
+    }
+    function openDetail(app, returnFocusEl) {
+      closeModal();
+      modalReturnFocus = returnFocusEl || null;
+      var dockPins = pins('pins.dock', DEFAULT_DOCK);
+      var desktopPins = pins('pins.desktop', DEFAULT_DESKTOP);
+      var inDock = dockPins.indexOf(app.id) !== -1;
+      var onDesktop = desktopPins.indexOf(app.id) !== -1;
+      var r = ratingOf(app.id);
+      modalBack = document.createElement('div');
+      modalBack.className = 'store-modal-back';
+      modalBack.innerHTML =
+        '<div class="store-modal" role="dialog" aria-modal="true" aria-label="' + esc(app.title) + ' details">' +
+          '<div class="store-card-head">' +
+            '<div class="store-icon" aria-hidden="true">' + icon(app.icon, 30) + '</div>' +
+            '<div><h3>' + esc(app.title) + '</h3>' +
+            '<div class="store-cat">' + esc(app.category || 'App') + '</div></div>' +
+          '</div>' +
+          '<p class="store-modal-desc">' + esc(blurbFor(app)) + '</p>' +
+          '<div class="store-rating">' + starsHtml(r) +
+            '<span class="store-rating-note">' + (r ? 'Your rating: ' + r + '/5' : 'Not rated yet — tap a star') + '</span></div>' +
+          '<div class="store-rate" role="group" aria-label="Rate ' + esc(app.title) + '">' +
+            [1, 2, 3, 4, 5].map(function (n) {
+              return '<button type="button" data-rate="' + n + '" aria-pressed="' + (n <= r) + '"' +
+                ' aria-label="Rate ' + n + ' star' + (n === 1 ? '' : 's') + '">★</button>';
+            }).join('') +
+            (r ? '<button type="button" class="btn btn-ghost" data-rate="0" ' +
+              'style="font-size:13px">Clear rating</button>' : '') +
+          '</div>' +
+          '<dl class="store-meta">' +
+            '<dt>Desktop</dt><dd>Always shown' + (onDesktop ? ' · pinned to the top' : '') + '</dd>' +
+            '<dt>Dock</dt><dd>' + (inDock ? 'Pinned' : 'Not in dock') + '</dd>' +
+            '<dt>Window</dt><dd>' + (app.width && app.height ? app.width + ' × ' + app.height : 'Default size') +
+              (app.singleton === false ? ' · multiple windows' : ' · single window') + '</dd>' +
+            (app.keywords ? '<dt>Keywords</dt><dd>' + esc(app.keywords) + '</dd>' : '') +
+          '</dl>' +
+          '<div class="store-actions">' +
+            '<button type="button" class="btn btn-primary" data-modal-act="open">Open</button>' +
+            '<button type="button" class="btn store-pin" data-modal-act="dock" aria-pressed="' + inDock + '">' +
+              (inDock ? 'Remove from dock' : 'Pin to dock') + '</button>' +
+            '<button type="button" class="btn store-pin" data-modal-act="desktop" aria-pressed="' + onDesktop + '">' +
+              (onDesktop ? 'Unpin from desktop top' : 'Pin to desktop top') + '</button>' +
+            '<button type="button" class="btn" data-modal-act="close">Close details</button>' +
+          '</div>' +
+        '</div>';
+      modalBack.addEventListener('pointerdown', function (ev) {
+        if (ev.target === modalBack) closeModal();
+      });
+      Array.prototype.forEach.call(modalBack.querySelectorAll('[data-rate]'), function (b) {
+        b.addEventListener('click', function () {
+          var stars = Number(b.getAttribute('data-rate'));
+          setRating(app.id, stars);
+          notify(ctx, 'App Store', stars
+            ? app.title + ' rated ' + stars + ' of 5 stars.'
+            : 'Rating cleared for ' + app.title + '.');
+          render();
+          openDetail(app, modalReturnFocus);
+        });
+      });
+      Array.prototype.forEach.call(modalBack.querySelectorAll('[data-modal-act]'), function (b) {
+        b.addEventListener('click', function () {
+          var act = b.getAttribute('data-modal-act');
+          if (act === 'close') { closeModal(); return; }
+          if (act === 'open') { closeModal(); openApp(ctx, app.id); return; }
+          if (act === 'dock') togglePin('pins.dock', DEFAULT_DOCK, app.id);
+          if (act === 'desktop') togglePin('pins.desktop', DEFAULT_DESKTOP, app.id);
+          notify(ctx, 'App Store', app.title + ' favorites updated.');
+          openDetail(app, modalReturnFocus);
+        });
+      });
+      el.appendChild(modalBack);
+      setGridHidden(true);
+      document.addEventListener('keydown', modalKeys, true);
+      var closeBtn = modalBack.querySelector('[data-modal-act="close"]');
+      if (closeBtn) closeBtn.focus();
+    }
 
     function renderChips(apps) {
       var present = CATEGORIES.filter(function (c) {
@@ -1430,18 +2190,19 @@
       renderChips(apps);
       var dockPins = pins('pins.dock', DEFAULT_DOCK);
       var desktopPins = pins('pins.desktop', DEFAULT_DESKTOP);
-      var installed = apps.filter(function (a) {
+      var favorited = apps.filter(function (a) {
         return dockPins.indexOf(a.id) !== -1 || desktopPins.indexOf(a.id) !== -1;
       }).length;
       el.querySelector('[data-store-sub]').textContent =
-        apps.length + ' apps · ' + installed + ' installed (pinned to dock or desktop). Pinning is installing — it persists for your account.';
+        apps.length + ' apps, all already on your desktop · ' + favorited +
+        ' favorited. Pinning moves an app to the desktop top or adds it to the dock — favorites persist for your account.';
 
       var q = query.trim().toLowerCase();
       var shown = apps.filter(function (a) {
         if (category !== 'All' && a.category !== category) return false;
         if (!q) return true;
-        return (a.title + ' ' + a.id + ' ' + (a.category || '') + ' ' + (a.keywords || ''))
-          .toLowerCase().indexOf(q) !== -1;
+        return (a.title + ' ' + a.id + ' ' + (a.category || '') + ' ' + (a.keywords || '') +
+          ' ' + blurbFor(a)).toLowerCase().indexOf(q) !== -1;
       });
 
       grid.innerHTML = '';
@@ -1458,25 +2219,31 @@
             '<div class="store-cat">' + esc(app.category || 'App') + '</div></div>' +
           '</div>' +
           ((inDock || onDesktop)
-            ? '<div class="store-badge">Installed' + (inDock ? ' · dock' : '') + (onDesktop ? ' · desktop' : '') + '</div>'
-            : '<div class="store-badge" style="opacity:.45">Not pinned</div>') +
+            ? '<div class="store-badge">Favorite' + (onDesktop ? ' · desktop top' : '') + (inDock ? ' · dock' : '') + '</div>'
+            : '<div class="store-badge" style="opacity:.45">On desktop</div>') +
+          '<div class="store-rating">' + starsHtml(ratingOf(app.id)) +
+            '<span class="store-rating-note">' +
+            (ratingOf(app.id) ? 'Your rating ' + ratingOf(app.id) + '/5' : 'Not rated') + '</span></div>' +
           '<div class="store-actions">' +
             '<button type="button" class="btn btn-primary" data-act="open">Open</button>' +
+            '<button type="button" class="btn" data-act="details" aria-label="Details for ' + esc(app.title) + '">Details</button>' +
             '<button type="button" class="btn store-pin" data-act="dock" aria-pressed="' + inDock + '">' +
-              (inDock ? 'Unpin dock' : 'Pin to dock') + '</button>' +
+              (inDock ? 'Remove from dock' : 'Pin to dock') + '</button>' +
             '<button type="button" class="btn store-pin" data-act="desktop" aria-pressed="' + onDesktop + '">' +
-              (onDesktop ? 'Unpin desktop' : 'Pin to desktop') + '</button>' +
+              (onDesktop ? 'Unpin from desktop top' : 'Pin to desktop top') + '</button>' +
           '</div>';
         card.querySelector('[data-act="open"]').addEventListener('click', function () {
           openApp(ctx, app.id);
         });
+        var detailsBtn = card.querySelector('[data-act="details"]');
+        detailsBtn.addEventListener('click', function () { openDetail(app, detailsBtn); });
         card.querySelector('[data-act="dock"]').addEventListener('click', function () {
           togglePin('pins.dock', DEFAULT_DOCK, app.id);
-          notify(ctx, 'App Store', app.title + (inDock ? ' unpinned from the dock.' : ' pinned to the dock.'));
+          notify(ctx, 'App Store', app.title + (inDock ? ' removed from the dock.' : ' pinned to the dock.'));
         });
         card.querySelector('[data-act="desktop"]').addEventListener('click', function () {
           togglePin('pins.desktop', DEFAULT_DESKTOP, app.id);
-          notify(ctx, 'App Store', app.title + (onDesktop ? ' unpinned from the desktop.' : ' pinned to the desktop.'));
+          notify(ctx, 'App Store', app.title + (onDesktop ? ' unpinned from the desktop top.' : ' pinned to the desktop top.'));
         });
         grid.appendChild(card);
       });
@@ -1495,6 +2262,7 @@
       onArgs: function () { render(); },
       onClose: function () {
         closed = true;
+        closeModal();
         cleanups.forEach(function (fn) { fn(); });
       }
     };
@@ -1545,9 +2313,16 @@
           '<div class="help-card card"><h3>Tips</h3><ul class="help-tips">' +
             '<li>Click the sky pill in the top bar to jump straight to the sky settings.</li>' +
             '<li>Scrub Settings → Sky to 18:30 and watch every window turn to dusk glass.</li>' +
-            '<li>Pinning an app in the App Store is installing it — pins persist per account.</li>' +
+            '<li>Every app already lives on the desktop grid. Pinning in the App Store favorites it to the desktop top or dock, per account. ' +
+              'Open Details on any app to read about it and leave your own star rating.</li>' +
             '<li>The Terminal is real: <span class="help-kbd">ls</span>, <span class="help-kbd">cat Documents/Welcome.txt</span>, ' +
-              '<span class="help-kbd">echo hi &gt; note.txt</span>, <span class="help-kbd">sky 6.5</span>.</li>' +
+              '<span class="help-kbd">echo hi &gt; note.txt</span>, <span class="help-kbd">sky 6.5</span>, ' +
+              '<span class="help-kbd">cp -r Documents Backup</span>, <span class="help-kbd">grep -rin solstice ~</span>, ' +
+              '<span class="help-kbd">tree -L 2</span>, <span class="help-kbd">find ~ -name "*.txt"</span>.</li>' +
+            '<li>Settings → Sky sets the weather too — clear, cloudy, rain or snow over the same one sky. ' +
+              'Settings → Backup exports every setting as JSON and imports it back.</li>' +
+            '<li>System Monitor lists every open window as a process — Focus it, or Kill it to close it ' +
+              '(apps with unsaved work can refuse).</li>' +
             '<li>Files, settings and pins are per account and live only in this browser.</li>' +
             '<li>Guest works with no password; create an account to keep your own sky.</li>' +
           '</ul>' +
@@ -1599,22 +2374,22 @@
 
   Sol.registerApp({
     id: 'terminal', title: 'Terminal', icon: 'terminal', category: 'System',
-    keywords: 'shell command line console bash files',
+    keywords: 'shell command line console bash files cp mv grep find tree',
     width: 820, height: 540, singleton: true, fill: true, create: createTerminal
   });
   Sol.registerApp({
     id: 'settings', title: 'Settings', icon: 'settings', category: 'System',
-    keywords: 'preferences sky time accent glass dock volume account storage',
+    keywords: 'preferences sky time weather accent glass dock volume account storage backup export import json',
     width: 860, height: 600, singleton: true, fill: true, create: createSettings
   });
   Sol.registerApp({
     id: 'monitor', title: 'System Monitor', icon: 'monitor', category: 'System',
-    keywords: 'fps cpu memory battery storage performance stats',
+    keywords: 'fps cpu memory battery storage performance stats processes kill windows',
     width: 800, height: 560, singleton: true, fill: true, create: createMonitor
   });
   Sol.registerApp({
     id: 'store', title: 'App Store', icon: 'store', category: 'System',
-    keywords: 'apps install pin dock desktop catalog',
+    keywords: 'apps favorites pin dock desktop catalog ratings details stars',
     width: 900, height: 600, singleton: true, fill: true, create: createStore
   });
   Sol.registerApp({
