@@ -965,3 +965,134 @@
 @media (prefers-reduced-motion:reduce){
   .app-root *, .daw-root *, .photos-viewer *{animation:none!important;transition:none!important}
 }
+
+/* ==========================================================================
+   DESIGNER 1 — SECOND PASS (app interiors, contracts unchanged)
+   Headline fix: Studio/DAW is a deliberately dark room, but the shared
+   primitives (.btn/.chip/.field/.slider) read the sky tokens — at day
+   --ink is near-black, so every control was dark-on-dark (daw.png).
+   Re-scoping the tokens inside .daw-root makes all primitives, plus
+   daw.js's injected grid CSS, legible at every sky phase. Higher-
+   specificity .daw-root rules beat the injected <style> where needed.
+   ========================================================================== */
+.daw-root{
+  --ink:#e9eff8;
+  --ink-dim:rgba(233,239,248,.78);
+  --ink-faint:rgba(233,239,248,.58);
+  --glass:#1a2233;
+  --glass-border:rgba(233,239,248,.22);
+  --glass-border-strong:rgba(233,239,248,.4);
+  --line:rgba(233,239,248,.14);
+  --hover:rgba(233,239,248,.1);
+  --pressed:rgba(233,239,248,.16);
+  --accent:#f0a24a;              /* warm amber: reads on the dark room at noon too */
+  --accent-ink:#ffc27d;
+  --accent-tint:rgba(240,162,74,.22);
+  --on-accent:#241a08;
+  color:var(--ink);
+  color-scheme:dark;
+  background:linear-gradient(180deg,#141b29,#101623 55%,#0d1320);
+}
+/* transport / toolbar rhythm */
+.daw-root .daw-toolbar,.daw-root .toolbar{
+  display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+  padding:12px 14px;border-bottom:1px solid var(--line);
+  background:rgba(255,255,255,.03)}
+.daw-root .daw-group{gap:7px}
+.daw-root .daw-label{font-size:12px;font-weight:600;color:var(--ink-dim);opacity:1}
+.daw-root .daw-bpm{font-weight:700;color:var(--ink)}
+.daw-root .daw-status{color:var(--ink-dim);opacity:1;padding:0 14px}
+.daw-root .daw-section{color:var(--ink-dim);opacity:1;letter-spacing:.09em;margin:4px 0 2px}
+/* primitives inside the dark room */
+.daw-root .btn{background:rgba(233,239,248,.08);border-color:var(--glass-border);color:var(--ink)}
+.daw-root .btn:hover{background:rgba(233,239,248,.15);border-color:var(--glass-border-strong)}
+.daw-root .btn-primary{background:var(--accent);border-color:transparent;color:var(--on-accent);
+  box-shadow:0 4px 18px rgba(240,162,74,.35)}
+.daw-root .btn-primary:hover{background:#f7b264}
+.daw-root .chip{background:rgba(233,239,248,.07);border-color:var(--glass-border);color:var(--ink-dim)}
+.daw-root .chip:hover{background:var(--hover);color:var(--ink)}
+.daw-root .chip.active,.daw-root .chip[aria-pressed="true"]{
+  background:var(--accent-tint);border-color:var(--accent);color:var(--ink)}
+.daw-root input[type="text"],.daw-root .daw-name,.daw-root select,.daw-root .daw-select{
+  min-height:38px;padding:8px 12px;border-radius:10px;
+  background:rgba(233,239,248,.08);border:1px solid var(--glass-border);color:var(--ink)}
+.daw-root input[type="text"]::placeholder{color:var(--ink-faint)}
+.daw-root input[type="text"]:focus,.daw-root select:focus{
+  border-color:var(--accent);box-shadow:0 0 0 3px rgba(240,162,74,.3);outline:none}
+.daw-root select option{color:#1c1c22;background:#f4f1ea}
+/* sequencer grids: beat grouping you can see, on-states that pop */
+.daw-root .daw-row{gap:4px}
+.daw-root .daw-trackname{color:var(--ink)}
+.daw-root .daw-mute{border:1px solid var(--glass-border);border-radius:7px;
+  background:rgba(233,239,248,.07);color:var(--ink-dim);min-height:24px}
+.daw-root .daw-step{height:36px;border-radius:8px;border-color:rgba(233,239,248,.12);
+  background:rgba(233,239,248,.06);transition:background .1s ease,transform .08s ease}
+.daw-root .daw-step.daw-beat{background:rgba(233,239,248,.13)}
+.daw-root .daw-step:hover{border-color:rgba(233,239,248,.45)}
+.daw-root .daw-step[aria-pressed="true"]{background:var(--accent);color:var(--on-accent);
+  border-color:transparent;box-shadow:0 3px 12px rgba(240,162,74,.45)}
+.daw-root .daw-step.daw-now{box-shadow:inset 0 0 0 2px #fff}
+.daw-root .daw-cell{height:21px;border-radius:5px;border-color:rgba(233,239,248,.1);
+  background:rgba(233,239,248,.05)}
+.daw-root .daw-cell.daw-black{background:rgba(0,0,0,.34)}
+.daw-root .daw-cell[aria-pressed="true"]{background:var(--accent);border-color:transparent;
+  box-shadow:0 2px 9px rgba(240,162,74,.5)}
+.daw-root .daw-rolllabel{color:var(--ink-dim);opacity:1}
+/* playlist + pattern: amber fill needs dark text, not white */
+.daw-root .daw-playlist{gap:5px}
+.daw-root .daw-playlist-cell{height:32px;border-radius:8px;
+  border-color:rgba(233,239,248,.16);background:rgba(233,239,248,.06);color:var(--ink-dim)}
+.daw-root .daw-playlist-cell:hover{border-color:rgba(233,239,248,.45);color:var(--ink)}
+.daw-root .daw-playlist-on{background:var(--accent);color:var(--on-accent);border-color:transparent;
+  box-shadow:0 3px 12px rgba(240,162,74,.4)}
+.daw-root .daw-pattern-on{background:var(--accent);color:var(--on-accent);border-color:transparent}
+/* piano keys keep their ivory/ebony identity, gain a soft top light */
+.daw-root .daw-keys{gap:2px;padding:0 14px 14px}
+.daw-root .daw-key{background:linear-gradient(180deg,#fdfdfe,#e6ebf2);color:#5a6a80;
+  border-color:rgba(20,27,41,.25);border-radius:0 0 7px 7px}
+.daw-root .daw-key.daw-blackkey{background:linear-gradient(180deg,#2b3548,#101623);color:#93a5bd}
+.daw-root .daw-key:active{background:linear-gradient(180deg,#ffe3b3,var(--accent))}
+
+/* ---- Chess: side panel density (games.js injects base; these refine) */
+.chess-root .chess-side{gap:11px}
+.chess-root .chess-status{
+  padding:12px 14px;border-radius:14px;text-align:center;
+  background:color-mix(in srgb,var(--accent,#2f7fd0) 16%,transparent);
+  border:1px solid color-mix(in srgb,var(--accent,#2f7fd0) 30%,transparent)}
+.chess-root .chess-sub{text-align:center;opacity:1;
+  color:color-mix(in srgb,var(--ink,#182233) 72%,transparent)}
+.chess-root .chess-caplabel{margin-bottom:-6px;
+  color:color-mix(in srgb,var(--ink,#182233) 60%,transparent);opacity:1}
+.chess-root .chess-captured{min-height:26px}
+.chess-root .chess-moves{height:auto;flex:1;min-height:92px;border-radius:13px;
+  background:color-mix(in srgb,var(--glass,#fff) 42%,transparent)}
+.chess-root .chess-moves td{padding:3.5px 7px}
+.chess-root .chess-controls{gap:8px}
+.chess-root .chess-controls .btn{flex:1;justify-content:center}
+.chess-root .chess-seg{border-radius:11px;background:color-mix(in srgb,var(--ink,#182233) 7%,transparent)}
+.chess-root .chess-seg button{padding:8px 14px;border-radius:9px}
+.chess-root .chess-seg button.on{color:var(--on-accent,#fff);font-weight:700}
+.chess-root .chess-frame{border-radius:16px;padding:13px}
+
+/* ---- general app interior density / glass consistency */
+.app-toolbar{padding:9px 12px;gap:8px}
+.app-sidebar{padding:11px 9px}
+.app-nav-item{min-height:37px;border-radius:10px}
+.app-table td{padding:8.5px 12px}
+.app-table tbody tr:nth-child(even){background:color-mix(in srgb,var(--ink,#182233) 3%,transparent)}
+.files-tile-icon,.store-icon,.music-row-art{
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 3px 10px color-mix(in srgb,var(--ink,#182233) 18%,transparent)}
+.notes-card{box-shadow:0 4px 16px color-mix(in srgb,var(--ink,#182233) 10%,transparent)}
+.settings-group,.monitor-card,.store-card,.weather-detail,.clock-world-row{
+  box-shadow:inset 0 1px 0 color-mix(in srgb,var(--ink,#182233) 8%,transparent)}
+.editor-tab{border-radius:10px 10px 0 0}
+.calc-key{border-radius:16px}
+.app-statusbar{padding:7px 12px}
+@media (max-width:720px){
+  .daw-root .daw-step{height:42px}           /* thumb-sized steps on sheets */
+  .daw-root .daw-cell{height:25px}
+  .daw-root .daw-playlist-cell{height:36px}
+  .chess-root{padding:12px}
+  .chess-root .chess-moves{min-height:64px}
+  .app-toolbar{padding:8px 10px}
+}

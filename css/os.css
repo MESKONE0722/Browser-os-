@@ -29,8 +29,8 @@
   --glass-alpha: 0.55;
 
   /* derived from the palette — adapt when ink/accent flip */
-  --ink-dim: color-mix(in srgb, var(--ink) 74%, transparent);
-  --ink-faint: color-mix(in srgb, var(--ink) 52%, transparent);
+  --ink-dim: color-mix(in srgb, var(--ink) 81%, transparent);
+  --ink-faint: color-mix(in srgb, var(--ink) 63%, transparent);
   --glass-border: color-mix(in srgb, var(--ink) 26%, transparent);
   --glass-border-strong: color-mix(in srgb, var(--ink) 42%, transparent);
   --line: color-mix(in srgb, var(--ink) 15%, transparent);
@@ -59,7 +59,7 @@
   --shadow-panel: 0 18px 48px rgba(10, 12, 24, 0.4), 0 3px 12px rgba(10, 12, 24, 0.26);
   --shadow-card: 0 6px 20px rgba(10, 12, 24, 0.22);
   --shadow-ctl: 0 2px 8px rgba(10, 12, 24, 0.18);
-  --ring: 0 0 0 2px color-mix(in srgb, var(--accent) 78%, transparent);
+  --ring: 0 0 0 3px color-mix(in srgb, var(--accent) 34%, transparent);
 
   /* type */
   --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Inter,
@@ -2040,3 +2040,258 @@ body[data-reduce-motion="true"] .dock-btn:hover { transform: none; }
   .topbar-logo strong { font-size: 15px; }
 }
 .launcher-foot { display:flex; justify-content:space-between; align-items:center; padding:10px 16px; border-top:1px solid var(--line); }
+
+/* ==========================================================================
+   DESIGNER 1 — SECOND PASS (visual polish, contracts unchanged)
+   Fixes seen in /tmp/os-shots: login date inheriting clock size, unstyled
+   actual classes (.login-brand/.login-user/.avatar-dot/.desktop-icon-art/
+   .launcher-art/.form-error, bare .menu buttons, .toast>strong+span row),
+   double focus ring, dawn/dusk label contrast, mobile topbar overflow and
+   toast-over-launcher overlap. Appended last so it wins the cascade.
+   ========================================================================== */
+
+/* glass: one shared top-edge highlight so every surface catches the sky
+   the same way (dock/topbar/launcher/windows/login/toast/menu) */
+.glass, .glass-strong, #topbar, #dock, .launcher-panel, .menu, #context-menu,
+.toast, .login-card, .dialog-card, .win {
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ink) 16%, transparent),
+    var(--shadow-panel);
+}
+.win { box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ink) 16%, transparent),
+  var(--shadow-win); }
+.win.focused, .win.is-focused {
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ink) 20%, transparent),
+    var(--shadow-win-focus);
+}
+#topbar { box-shadow: inset 0 -1px 0 var(--line); } /* bar sits flush, no float shadow */
+
+/* focus: single soft ring, never outline+ring doubling up */
+:focus-visible { outline: none; box-shadow: var(--ring), inset 0 0 0 1px var(--accent); }
+.launcher-search:focus, #launcher-search:focus,
+.field input:focus, .field select:focus, .field textarea:focus,
+input.input:focus, select.input:focus, textarea.input:focus {
+  box-shadow: var(--ring);
+}
+
+/* ---- login: clock is the hero, date is a caption (was same 92px serif) */
+#login { gap: 18px; justify-content: center; }
+.login-clock { font-size: clamp(46px, 9vw, 78px); letter-spacing: -0.01em; }
+.login-clock-time { line-height: 1.02; }
+.login-clock > div:last-child {
+  margin-top: 8px;
+  font-family: var(--font);
+  font-size: clamp(15px, 2.4vw, 18px);
+  font-weight: 550;
+  letter-spacing: 0.01em;
+  color: var(--ink-dim);
+}
+.login-card { width: min(392px, 100%); padding: 26px 26px 22px; border-radius: 22px; }
+.login-brand { text-align: center; margin-bottom: 18px; }
+.login-brand svg { margin: 0 auto 8px; color: var(--ink); }
+.login-brand h1 {
+  font-family: var(--font-display);
+  font-size: 31px; font-weight: 620; letter-spacing: 0.005em; line-height: 1.1;
+}
+.login-brand h1 span, .boot-name span { color: var(--accent-ink); }
+.login-tag { margin-top: 4px; font-size: 13.5px; color: var(--ink-dim); }
+.login-note {
+  margin-top: 16px; padding-top: 14px;
+  border-top: 1px solid var(--line);
+  font-size: 12.5px; line-height: 1.55; color: var(--ink-dim); text-align: center;
+}
+.form-error, .login-error { margin: 0; }
+.field > span, .field > label { font-size: 13px; font-weight: 600; color: var(--ink-dim); }
+.login-form { gap: 12px; }
+.login-actions { gap: 6px; margin-top: 6px; }
+.login-actions .btn-ghost { min-height: 40px; font-weight: 600; color: var(--ink-dim); }
+.login-actions .btn-ghost:hover { color: var(--ink); }
+
+/* user picker: real pills with an avatar dot (was bare "Gguest" text) */
+.login-users { gap: 8px; margin: 0 0 16px; }
+.login-users:empty { display: none; margin: 0; }
+.login-user {
+  display: inline-flex; align-items: center; gap: 9px;
+  min-height: 44px; padding: 6px 16px 6px 7px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--glass-border);
+  background: color-mix(in srgb, var(--glass) 40%, transparent);
+  color: var(--ink); font-size: 14px; font-weight: 600;
+  transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease),
+    transform var(--dur) var(--ease);
+}
+.login-user:hover { background: color-mix(in srgb, var(--glass) 58%, transparent); transform: translateY(-1px); }
+.login-user.selected { border-color: var(--accent); background: var(--accent-tint); }
+.avatar-dot {
+  width: 26px; height: 26px; flex: none;
+  display: grid; place-items: center;
+  border-radius: 50%;
+  font-size: 13px; font-weight: 700; color: var(--on-accent);
+  background: radial-gradient(circle at 34% 28%,
+    color-mix(in srgb, var(--sun) 55%, #fff), var(--accent) 74%);
+  border: 1px solid var(--glass-border-strong);
+}
+.avatar-dot.avatar-lg { width: 31px; height: 31px; font-size: 15px; }
+
+/* ---- topbar: user menu anchors under its button; bare menu buttons styled */
+.topbar-userwrap { position: relative; display: flex; }
+#user-menu {
+  position: absolute; top: calc(100% + 10px); right: 0; left: auto;
+  min-width: 216px;
+}
+.menu > button, #context-menu > button {
+  display: flex; align-items: center; gap: 10px;
+  width: 100%; min-height: 37px; padding: 8px 11px;
+  border-radius: 9px; font-size: 13.5px; font-weight: 530;
+  color: var(--ink); text-align: left;
+  transition: background 130ms var(--ease);
+}
+.menu > button:hover, .menu > button:focus-visible,
+#context-menu > button:hover, #context-menu > button:focus-visible {
+  background: var(--accent-tint);
+}
+.menu > button[data-destructive="1"], #context-menu > button[data-destructive="1"] {
+  color: var(--danger);
+}
+.menu > hr, #context-menu > hr {
+  height: 1px; margin: 6px 8px; border: 0; background: var(--line);
+}
+.topbar-app { font-weight: 650; }
+.topbar-app:empty { display: none; }
+.topbar-status { gap: 9px; color: var(--ink-dim); }
+.topbar-status:empty { display: none; }
+
+/* ---- desktop icons: the .desktop-icon-art span IS the glass tile */
+.desktop-icon-art {
+  width: 54px; height: 54px; flex: none;
+  display: grid; place-items: center;
+  border-radius: 15px;
+  border: 1px solid var(--glass-border);
+  color: var(--accent-ink);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ink) 18%, transparent),
+    var(--shadow-ctl);
+  -webkit-backdrop-filter: blur(12px) saturate(1.3);
+  backdrop-filter: blur(12px) saturate(1.3);
+  background:
+    linear-gradient(color-mix(in srgb, var(--glass) 34%, transparent),
+                    color-mix(in srgb, var(--glass) 34%, transparent)),
+    color-mix(in srgb, var(--glass) calc(var(--glass-alpha) * 100%), transparent);
+  transition: transform var(--dur) var(--ease), border-color var(--dur) var(--ease);
+}
+.desktop-icon-art svg { width: 28px; height: 28px; }
+.desktop-icon:hover .desktop-icon-art { transform: translateY(-2px); border-color: var(--glass-border-strong); }
+.desktop-icon:active .desktop-icon-art { transform: scale(0.94); }
+/* selected: tint, not a huge accent-outlined slab */
+.desktop-icon.selected, .desktop-icon.is-selected,
+.desktop-icon[aria-selected="true"] {
+  background: color-mix(in srgb, var(--glass) 44%, transparent);
+  border-color: var(--glass-border);
+}
+.desktop-icon.selected .desktop-icon-art { border-color: var(--accent); }
+#desktop-icons { grid-template-rows: repeat(auto-fill, 96px); gap: 4px; }
+.desktop-icon-label { padding: 2px 9px; font-size: 12px; }
+
+/* dawn/dusk: brightest, busiest sky — labels & bar get a firmer scrim */
+html[data-phase="dawn"] .desktop-icon-label, html[data-phase="dusk"] .desktop-icon-label,
+body[data-phase="dawn"] .desktop-icon-label, body[data-phase="dusk"] .desktop-icon-label {
+  background: color-mix(in srgb, var(--glass) 62%, transparent);
+  text-shadow: 0 1px 6px rgba(8, 10, 20, 0.4);
+}
+html[data-phase="dawn"] #topbar, html[data-phase="dusk"] #topbar,
+body[data-phase="dawn"] #topbar, body[data-phase="dusk"] #topbar {
+  background:
+    linear-gradient(color-mix(in srgb, var(--glass) 44%, transparent),
+                    color-mix(in srgb, var(--glass) 44%, transparent)),
+    color-mix(in srgb, var(--glass) calc(var(--glass-alpha) * 100%), transparent);
+}
+
+/* ---- dock: calmer magnification, clearer running dot, tighter pill */
+#dock { padding: 8px 10px; border-radius: 24px; gap: 5px; }
+.dock-btn { border-radius: 15px; }
+.dock-btn:hover, .dock-btn:focus-visible { transform: translateY(-6px) scale(1.13); }
+.dock-btn:has(+ .dock-btn:hover), .dock-btn:hover + .dock-btn {
+  transform: translateY(-2px) scale(1.05);
+}
+.dock-dot { width: 6px; height: 6px; bottom: 2.5px; }
+.dock-btn.active, .dock-btn.is-active { box-shadow: inset 0 0 0 1px var(--accent); }
+
+/* ---- launcher: denser rhythm, real tiles, footer breathing room */
+.launcher-panel { width: min(688px, 100%); border-radius: 24px; }
+.launcher-search-wrap { padding: 14px 16px 12px; }
+.launcher-body, .launcher-scroll { padding: 4px 14px 14px; }
+.launcher-cat, .launcher-category, .launcher-heading { padding: 18px 6px 6px; }
+.launcher-grid > .launcher-cat:first-child { padding-top: 12px; }
+.launcher-grid { grid-template-columns: repeat(auto-fill, minmax(102px, 1fr)); gap: 4px; }
+.launcher-app { padding: 13px 6px 11px; gap: 8px; }
+.launcher-art {
+  width: 52px; height: 52px; flex: none;
+  display: grid; place-items: center;
+  border-radius: 15px;
+  border: 1px solid var(--glass-border);
+  color: var(--accent-ink);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ink) 18%, transparent),
+    var(--shadow-ctl);
+  background: color-mix(in srgb, var(--glass) 48%, transparent);
+  transition: transform var(--dur) var(--ease), border-color var(--dur) var(--ease);
+}
+.launcher-art svg { width: 27px; height: 27px; }
+.launcher-app:hover .launcher-art, .launcher-app:focus-visible .launcher-art {
+  transform: translateY(-2px); border-color: var(--glass-border-strong);
+}
+.launcher-foot {
+  flex: none; gap: 12px;
+  padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+  font-size: 13px; font-weight: 600; color: var(--ink-dim);
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
+}
+
+/* ---- toast: title over body (was two cramped columns), calmer accent edge */
+.toast { flex-direction: column; gap: 2px; padding: 13px 16px; border-left-width: 3px; }
+.toast > strong { font-size: 14px; font-weight: 650; line-height: 1.35; }
+.toast > span { font-size: 13px; line-height: 1.45; color: var(--ink-dim); }
+.toast > strong:empty, .toast > span:empty { display: none; }
+
+/* window titlebar: hairline highlight under the bar, title rhythm */
+.win-titlebar { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.win-body { scrollbar-gutter: stable; }
+
+/* ---- mobile sheet polish */
+@media (max-width: 720px) {
+  /* topbar must never clip: sky pill carries the time, clock yields first */
+  #topbar { gap: 2px; }
+  .sky-pill { font-size: 12.5px; padding: 6px 10px 6px 8px; }
+  #topbar-clock { font-size: 12px; padding-inline: 7px; }
+  .login-card { padding: 22px 20px 18px; }
+  .login-clock { font-size: clamp(42px, 13vw, 58px); }
+  /* dock scrolls: fade the trailing edge as the affordance */
+  #dock {
+    scroll-padding-inline: 12px;
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 34px), transparent);
+    mask-image: linear-gradient(90deg, #000 calc(100% - 34px), transparent);
+  }
+  /* launcher as a bottom sheet: full width, top corners only, grabber feel */
+  #launcher {
+    padding-inline: 0;
+    padding-bottom: calc(var(--dock-h) + 18px + env(safe-area-inset-bottom));
+  }
+  .launcher-panel { border-radius: 22px 22px 18px 18px; max-height: 100%; }
+  .launcher-search-wrap { padding: 12px 14px 10px; }
+  .launcher-grid { grid-template-columns: repeat(4, 1fr); gap: 2px; }
+  .launcher-app { padding: 11px 2px 10px; }
+  .launcher-art { width: 48px; height: 48px; border-radius: 14px; }
+  .launcher-cat { padding: 14px 6px 5px; }
+  /* toasts drop from under the topbar — never over the sheet or dock */
+  #toasts {
+    top: calc(var(--topbar-h) + env(safe-area-inset-top) + 10px);
+    bottom: auto;
+  }
+  .toast { animation-name: toast-in-top; }
+  .win { border-radius: 20px; }
+  .desktop-icon-art { width: 50px; height: 50px; border-radius: 14px; }
+}
+@keyframes toast-in-top {
+  from { transform: translateY(-14px); opacity: 0; }
+  to   { transform: translateY(0); opacity: 1; }
+}
+@media (max-width: 480px) {
+  #topbar-clock { display: none; } /* sky pill already shows phase + time */
+}
