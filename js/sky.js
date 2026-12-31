@@ -69,10 +69,19 @@
  * minutes of sky-time, not an hour; dawn/dusk glass stays deep plum/navy so
  * light ink keeps contrast over the bright horizon band.
  *
- * Perf: fps cap 15 (30 scrubbing), DPR 1.0 on coarse-pointer/<=720px else
- * min(devicePixelRatio,1.5), loop pauses while document.hidden, CSS vars only
- * rewritten when their values actually change, reduced-motion = static frame
+ * Perf: fps cap 15 (30 scrubbing/easing), DPR 1.0 on coarse-pointer/<=720px
+ * else min(devicePixelRatio,1.5) with a ~3.4MP backing-store cap, loop pauses
+ * while document.hidden, CSS vars only rewritten when their values actually
+ * change, cloud tints/gradients cached, reduced-motion = static frame
  * re-rendered on override/speed/resize. No DOM access at load; classic script.
+ * Polish-2: sky/sun/cloud/hill/accent interpolate in Oklab (ink/glass/
+ * onAccent stay sRGB-linear so the contrast flip is unchanged), the sky
+ * gradient is a 17-stop smootherstep ramp under a faint dither tile (no
+ * banding), scrubbing auto-detects rapid setOverride calls (Settings slider
+ * never calls setScrubbing) and eases the displayed hour ~80ms time-constant
+ * so time never jumps — frame() always snaps, keeping screenshots exact.
+ * Weather changes crossfade their mood params + precip over ~700ms in the
+ * live loop (frame()/reduced-motion snap); ink/glass still never move.
  * Determinism: frame() (and any non-loop render) uses a fixed animation
  * phase, so setOverride(h) + setWeather(w) + frame() is pixel-stable for
  * screenshots (birds mid-crossing, precip spread, aurora ribbons fixed);
@@ -109,6 +118,49 @@
     return t * t * (3 - 2 * t);
   }
   function wrap24(h) { return ((h % 24) + 24) % 24; }
+  function smoother(t) { t = clamp(t, 0, 1); return t * t * t * (t * (t * 6 - 15) + 10); }
+
+  /* Oklab interpolation for the sky channels: sRGB-linear mixes go muddy and
+   * step visibly through dawn/dusk (blue->orange passes through grey-brown);
+   * Oklab keeps the hue path clean and the luminance ramp even, so scrubbing
+   * reads as one continuous sky. Ink/glass/onAccent deliberately stay on the
+   * old sRGB mix — their contrast flip must not move. */
+  function srgbToLin(v) { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }
+  function linToSrgb(v) {
+    v = clamp(v, 0, 1);
+    return 255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055);
+  }
+  function rgbToLab(c) {
+    var r = srgbToLin(c[0]), g = srgbToLin(c[1]), b = srgbToLin(c[2]);
+    var l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+    var m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+    var s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+    return [
+      0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s,
+      1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s,
+      0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s
+    ];
+  }
+  function labToRgb(lab) {
+    var l = lab[0] + 0.3963377774 * lab[1] + 0.2158037573 * lab[2];
+    var m = lab[0] - 0.1055613458 * lab[1] - 0.0638541728 * lab[2];
+    var s = lab[0] - 0.0894841775 * lab[1] - 1.2914855480 * lab[2];
+    l = l * l * l; m = m * m * m; s = s * s * s;
+    return [
+      linToSrgb(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s),
+      linToSrgb(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s),
+      linToSrgb(-0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s)
+    ];
+  }
+  function mixLab(aLab, bLab, t) {
+    return labToRgb([
+      aLab[0] + (bLab[0] - aLab[0]) * t,
+      aLab[1] + (bLab[1] - aLab[1]) * t,
+      aLab[2] + (bLab[2] - aLab[2]) * t
+    ]);
+  }
+  // Mix two rgb triples perceptually (gradient stops, glow tints).
+  function mixRgbLab(a, b, t) { return mixLab(rgbToLab(a), rgbToLab(b), t); }
 
   /* ---------------- keyframes ----------------
    * top/mid/horizon/sun/ink/accent/glass are the exported palette.
@@ -125,13 +177,20 @@
     { h: 24,   top: '#050a20', mid: '#0e1838', horizon: '#1c2a52', sun: '#e9edff', ink: '#eef1ff', accent: '#8fb7ff', onAccent: '#0c1330', glass: '#0c1330', cloud: '#33406e', cloudA: 0.50, star: 1.00, glow: 0.00, hillFar: '#16224a', hillNear: '#0a1128' }
   ];
   var COLOR_KEYS = ['top', 'mid', 'horizon', 'sun', 'ink', 'accent', 'onAccent', 'glass', 'cloud', 'hillFar', 'hillNear'];
+  // Channels mixed in Oklab; ink/glass/onAccent stay sRGB (contrast contract).
+  var LAB_KEYS = { top: 1, mid: 1, horizon: 1, sun: 1, accent: 1, cloud: 1, hillFar: 1, hillNear: 1 };
   KF.forEach(function (k) {
-    k.rgb = {};
-    COLOR_KEYS.forEach(function (key) { k.rgb[key] = hexRgb(k[key]); });
+    k.rgb = {}; k.lab = {};
+    COLOR_KEYS.forEach(function (key) {
+      k.rgb[key] = hexRgb(k[key]);
+      if (LAB_KEYS[key]) k.lab[key] = rgbToLab(k.rgb[key]);
+    });
   });
 
   // Interpolate every channel at hour h. Ink+glass use a sharpened t so the
   // light<->dark flip crosses quickly; accent slightly sharpened to avoid mud.
+  // Sky channels get a mild smootherstep blend so dawn/dusk ease in/out of
+  // each keyframe instead of changing speed abruptly at the joins.
   function sample(h) {
     h = wrap24(h);
     var i = 0;
@@ -140,15 +199,19 @@
     var t = clamp((h - a.h) / (b.h - a.h), 0, 1);
     var tFlip = smoothstep(0.43, 0.57, t);
     var tAccent = smoothstep(0.25, 0.75, t);
+    var tSky = t + (smoother(t) - t) * 0.45;
     var out = { rgb: {} };
     COLOR_KEYS.forEach(function (key) {
-      var tt = (key === 'ink' || key === 'glass' || key === 'onAccent') ? tFlip : key === 'accent' ? tAccent : t;
-      out.rgb[key] = mix(a.rgb[key], b.rgb[key], tt);
+      if (LAB_KEYS[key]) {
+        out.rgb[key] = mixLab(a.lab[key], b.lab[key], key === 'accent' ? tAccent : tSky);
+      } else {
+        out.rgb[key] = mix(a.rgb[key], b.rgb[key], tFlip);
+      }
       out[key] = rgbHex(out.rgb[key]);
     });
-    out.cloudA = a.cloudA + (b.cloudA - a.cloudA) * t;
-    out.star = a.star + (b.star - a.star) * t;
-    out.glow = a.glow + (b.glow - a.glow) * t;
+    out.cloudA = a.cloudA + (b.cloudA - a.cloudA) * tSky;
+    out.star = a.star + (b.star - a.star) * tSky;
+    out.glow = a.glow + (b.glow - a.glow) * tSky;
     return out;
   }
   function paletteOf(s) {
@@ -208,9 +271,41 @@
     var lum = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
     return mix(c, [lum, lum, lum], amt);
   }
-  function applyWeather(s, eff) {
-    var p = WEATHER_PARAMS[eff] || WEATHER_PARAMS.clear;
-    if (eff === 'clear') return s;              // baseline palette untouched
+  // Live-loop weather crossfade: params + precip alphas lerp over ~700ms so
+  // clear->rain (or the auto mood flipping at midnight) melts instead of
+  // popping. frame()/reduced-motion/hidden snap (blend cleared there).
+  // Params never include ink/glass/onAccent/accent, so contrast is untouched
+  // at every point of the blend, not just at the endpoints.
+  var weatherBlend = null;   // {fromP,toP,fromRain,fromSnow,toEff,startMs}
+  function blendedWeather(eff) {
+    var target = WEATHER_PARAMS[eff] || WEATHER_PARAMS.clear;
+    var rain = eff === 'rain' ? 1 : 0, snow = eff === 'snow' ? 1 : 0;
+    if (!weatherBlend || weatherBlend.toEff !== eff) {
+      return { params: target, rain: rain, snow: snow, active: false };
+    }
+    var k = clamp((Date.now() - weatherBlend.startMs) / 700, 0, 1);
+    k = smoother(k);
+    if (k >= 1) { weatherBlend = null; return { params: target, rain: rain, snow: snow, active: false }; }
+    var p = {}, key;
+    for (key in target) p[key] = weatherBlend.fromP[key] + (target[key] - weatherBlend.fromP[key]) * k;
+    return {
+      params: p,
+      rain: weatherBlend.fromRain + (rain - weatherBlend.fromRain) * k,
+      snow: weatherBlend.fromSnow + (snow - weatherBlend.fromSnow) * k,
+      active: true
+    };
+  }
+  function startWeatherBlend(fromEff, toEff) {
+    if (fromEff === toEff) return;
+    var cur = blendedWeather(fromEff);          // capture mid-blend state
+    weatherBlend = {
+      fromP: cur.params, fromRain: cur.rain, fromSnow: cur.snow,
+      toEff: toEff, startMs: Date.now()
+    };
+  }
+  function applyWeather(s, eff, p) {
+    p = p || WEATHER_PARAMS[eff] || WEATHER_PARAMS.clear;
+    if (!weatherBlend && eff === 'clear') return s;   // baseline untouched
     ['top', 'mid', 'horizon', 'sun', 'cloud', 'hillFar', 'hillNear'].forEach(function (key) {
       var c = desat(s.rgb[key], p.desat);
       if (p.darken) c = [c[0] * (1 - p.darken), c[1] * (1 - p.darken), c[2] * (1 - p.darken)];
@@ -322,6 +417,11 @@
   var speed = 1;
   var anchorHour = realHour(), anchorMs = Date.now();
   var scrubbing = false;
+  var displayHour = null;         // eased hour actually rendered (live loop)
+  var easeUntilMs = 0;            // ease displayHour toward target until then
+  var autoScrubUntilMs = 0;       // rapid setOverride burst = scrubbing (30fps)
+  var lastOverrideMs = 0;
+  var lastRenderEff = null;       // effective weather last rendered (auto flip)
   var weatherSetting = 'auto';    // Lead overrides from Settings 'sky.weather'
   var auroraOverride = null;      // null = occasional (date-seeded)
   var FRAME_T = 13.5;             // fixed anim phase for frame()/static renders
@@ -335,8 +435,12 @@
   var lastVarWriteMs = 0;
   var shooting = null;            // {x,y,vx,vy,age,life}
   var cloudSprites = null, cloudScratch = null, moonSprite = null;
+  var cloudTintKeys = [];         // per-layer quantized tint (skip re-tint)
+  var ditherPattern = null, flakeSprite = null, glowDotSprite = null;
+  var skyGradCache = { key: '', grad: null }, vignetteCache = { key: '', grad: null };
   var resizeQueued = false;
   var boundResize = null, boundVis = null, mediaQuery = null, boundMedia = null;
+  var resizeObserver = null, boundVisualViewport = null;
 
   function realHour() {
     var d = new Date();
@@ -347,15 +451,22 @@
     return wrap24(anchorHour + (Date.now() - anchorMs) / 3600000 * speed);
   }
   function reduced() { return reducedMedia || reducedManual; }
-  function snapshot() {
-    var h = currentHour(), s = sample(h);
+  function snapshot(hourArg) {
+    var h = hourArg === undefined ? currentHour() : wrap24(hourArg);
+    var s = sample(h);
     var nowDate = new Date();
     var season = seasonOf(nowDate);
     var eff = weatherSetting === 'auto' ? autoWeather(nowDate) : weatherSetting;
-    applyWeather(s, eff);
+    var blend = blendedWeather(eff);
+    applyWeather(s, eff, blend.params);
     s.weather = eff;
     s.season = season;
-    var aur = auroraInfo(h, eff, nowDate);
+    s.precipRain = blend.rain;                  // crossfade alphas (0..1)
+    s.precipSnow = blend.snow;
+    var aur = auroraInfo(h, blend.active ? 'clear' : eff, nowDate);
+    // Aurora is clear-sky only at rest (starMul<=0.28 in every other mood);
+    // mid-crossfade it fades with the incoming cloud cover instead of popping.
+    aur.intensity *= clamp((blend.params.starMul - 0.28) / 0.72, 0, 1);
     return {
       hour: h, phase: phaseOf(h), palette: paletteOf(s), _s: s,
       weather: eff, weatherSetting: weatherSetting, season: season,
@@ -420,7 +531,7 @@
         if (!notifyTimer && typeof setTimeout !== 'undefined') {
           notifyTimer = setTimeout(function () {                // …trailing edge
             notifyTimer = 0;
-            publish(false);
+            publish(false, Date.now() < easeUntilMs && loopWanted());
           }, 260);
         }
         return;
@@ -441,9 +552,12 @@
   }
   // Push current palette to CSS + listeners. Vars first, so a Lead onChange
   // handler can re-apply its accent override after ours.
-  function publish(force) {
+  function publish(force, skipVars) {
     var snap = snapshot();
-    writeVars(snap._s, force);
+    // While the live loop is easing the displayed hour toward a scrub target,
+    // the render owns the vars (glass follows the visible sky, no pop-then-
+    // catch-up); listeners still hear the target hour immediately.
+    if (!skipVars) writeVars(snap._s, force);
     notify(snap, force);
     return snap;
   }
@@ -498,33 +612,68 @@
     // one sprite serves new -> full -> new.
     return c;
   }
+  // Ordered-noise dither tile: drawn over the sky gradient at low alpha in
+  // 'overlay' so 8-bit gradient banding (worst in dawn/dusk blues) breaks up
+  // into invisible grain. Seeded, so frame() stays pixel-stable.
+  function buildDitherPattern(g) {
+    var c = makeCanvas(128, 128), cg = c.getContext('2d');
+    var img = cg.createImageData(128, 128), r = rng(424242), i, v;
+    for (i = 0; i < img.data.length; i += 4) {
+      v = 104 + Math.floor(r() * 48);           // around overlay-neutral 128
+      img.data[i] = v; img.data[i + 1] = v; img.data[i + 2] = v; img.data[i + 3] = 255;
+    }
+    cg.putImageData(img, 0, 0);
+    return g.createPattern(c, 'repeat');
+  }
+  function buildSoftDot(size, stops) {
+    var c = makeCanvas(size, size), g = c.getContext('2d');
+    var grad = g.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+    stops.forEach(function (st) { grad.addColorStop(st[0], st[1]); });
+    g.fillStyle = grad;
+    g.fillRect(0, 0, size, size);
+    return c;
+  }
 
   /* ---------------- sizing ---------------- */
   function computeDpr() {
     var coarse = false;
     try { coarse = root.matchMedia && root.matchMedia('(pointer: coarse)').matches; } catch (e) { /* noop */ }
-    if (coarse || W <= 720) return 1.0;
-    return Math.min(root.devicePixelRatio || 1, 1.5);
+    var d = (coarse || W <= 720) ? 1.0 : Math.min(root.devicePixelRatio || 1, 1.5);
+    // Cap the backing store (~3.4MP): a 4K/ultrawide window at 1.5x would
+    // otherwise repaint 8MP+ of gradient/clouds every frame for a backdrop.
+    if (W * H * d * d > 3400000) d = Math.max(0.5, Math.sqrt(3400000 / (W * H)));
+    return d;
   }
+  // Returns true when the backing store actually changed size.
   function resize() {
-    if (!canvas) return;
+    if (!canvas) return false;
     var w = canvas.clientWidth || root.innerWidth || 0;
     var h = canvas.clientHeight || root.innerHeight || 0;
-    if (!w || !h) return;
+    if (!w || !h) return false;
     W = w; H = h;
-    dpr = computeDpr();
+    var nextDpr = computeDpr();
+    // RO fires once on observe; also catches same-CSS-size DPR changes
+    // (window dragged to another monitor) via the dpr comparison.
+    if (canvas.width === Math.round(W * nextDpr) &&
+        canvas.height === Math.round(H * nextDpr) && dpr === nextDpr) return false;
+    dpr = nextDpr;
     var pw = Math.round(W * dpr), ph = Math.round(H * dpr);
     if (canvas.width !== pw || canvas.height !== ph) {
       canvas.width = pw;
       canvas.height = ph;
     }
+    skyGradCache.key = ''; vignetteCache.key = '';
+    return true;
   }
 
   /* ---------------- rendering ---------------- */
+  // Four parallax depths: a high wispy sheet barely moves, the near bank
+  // drifts fastest and darkest — the speed/size/alpha spread is the depth.
   var CLOUD_LAYERS = [
-    { y: 0.04, wFrac: 1.15, speed: 4,  alpha: 0.34, lighten: 0.38, phase: 0.13 },
-    { y: 0.15, wFrac: 1.35, speed: 9,  alpha: 0.48, lighten: 0.14, phase: 0.57 },
-    { y: 0.28, wFrac: 1.70, speed: 16, alpha: 0.60, lighten: -0.16, phase: 0.81 }
+    { y: -0.02, wFrac: 0.95, speed: 2,  alpha: 0.20, lighten: 0.52, phase: 0.31 },
+    { y: 0.04,  wFrac: 1.15, speed: 4,  alpha: 0.34, lighten: 0.38, phase: 0.13 },
+    { y: 0.15,  wFrac: 1.35, speed: 9,  alpha: 0.48, lighten: 0.14, phase: 0.57 },
+    { y: 0.28,  wFrac: 1.70, speed: 16, alpha: 0.60, lighten: -0.16, phase: 0.81 }
   ];
 
   function drawClouds(s, t) {
@@ -533,21 +682,40 @@
     CLOUD_LAYERS.forEach(function (layer, li) {
       var dw = W * layer.wFrac, dh = dw * (280 / 640);
       var tint = layer.lighten >= 0
-        ? mix(s.rgb.cloud, [255, 255, 255], layer.lighten)
-        : mix(s.rgb.cloud, s.rgb.top, -layer.lighten);
+        ? mixRgbLab(s.rgb.cloud, [255, 255, 255], layer.lighten)
+        : mixRgbLab(s.rgb.cloud, s.rgb.top, -layer.lighten);
       // Tint the white sprite into the scratch canvas, then tile it drifting.
-      var sc = cloudScratch[li], sg = sc.getContext('2d');
-      sg.clearRect(0, 0, sc.width, sc.height);
-      sg.globalCompositeOperation = 'source-over';
-      sg.drawImage(cloudSprites[li], 0, 0);
-      sg.globalCompositeOperation = 'source-in';
-      sg.fillStyle = rgbHex(tint);
-      sg.fillRect(0, 0, sc.width, sc.height);
-      sg.globalCompositeOperation = 'source-over';
+      // Tint is quantized and cached: at a steady hour the tint is identical
+      // frame after frame, so idle frames skip 4 full sprite re-tints.
+      var sc = cloudScratch[li];
+      var tintKey = (Math.round(tint[0] / 3) << 16) |
+                    (Math.round(tint[1] / 3) << 8) | Math.round(tint[2] / 3);
+      if (cloudTintKeys[li] !== tintKey) {
+        cloudTintKeys[li] = tintKey;
+        var sg = sc.getContext('2d');
+        sg.clearRect(0, 0, sc.width, sc.height);
+        sg.globalCompositeOperation = 'source-over';
+        sg.drawImage(cloudSprites[li], 0, 0);
+        sg.globalCompositeOperation = 'source-in';
+        sg.fillStyle = rgbHex(tint);
+        sg.fillRect(0, 0, sc.width, sc.height);
+        // Baked underside shading (source-atop): crowns catch light, bases
+        // sit in shadow — free at draw time because it rides the tint cache.
+        sg.globalCompositeOperation = 'source-atop';
+        var shade = sg.createLinearGradient(0, 0, 0, sc.height);
+        shade.addColorStop(0, 'rgba(255,255,255,0.16)');
+        shade.addColorStop(0.55, 'rgba(255,255,255,0)');
+        shade.addColorStop(1, 'rgba(10,14,34,0.30)');
+        sg.fillStyle = shade;
+        sg.fillRect(0, 0, sc.width, sc.height);
+        sg.globalCompositeOperation = 'source-over';
+      }
 
       var drift = s.weather === 'rain' ? 1.7 : s.weather === 'snow' ? 0.55 : 1;
       var travel = (t * layer.speed * drift * scale + layer.phase * dw) % dw;
-      var y = H * layer.y - dh * 0.18;
+      // Barely-there vertical bob, slower on far layers (parallax in y too).
+      var y = H * layer.y - dh * 0.18 +
+              Math.sin(t * (0.045 + li * 0.02) + li * 1.7) * 3.5 * scale;
       // Cloudy/rain/snow: a second offset pass closes the gaps between
       // cloud banks (overcast), clear keeps the original single pass.
       var passes = s.weather === 'clear' ? [0] : [0, 0.5];
@@ -563,50 +731,97 @@
 
   function drawHills(s, t) {
     var horizonY = H * 0.84;
+    // Smooth ridge: quadratic through segment midpoints (no polyline facets
+    // catching light along the silhouette).
     function ridgePath(ridgeFn, base, amp) {
+      var seg = 72, i, x, y, px, py;
       ctx.beginPath();
       ctx.moveTo(-4, H + 4);
-      for (var i = 0; i <= 60; i++) {
-        var x = i / 60;
-        ctx.lineTo(x * W, base + ridgeFn(x) * amp);
+      px = -4; py = base + ridgeFn(0) * amp;
+      ctx.lineTo(px, py);
+      for (i = 1; i <= seg; i++) {
+        x = i / seg * W; y = base + ridgeFn(i / seg) * amp;
+        ctx.quadraticCurveTo(px, py, (px + x) / 2, (py + y) / 2);
+        px = x; py = y;
       }
+      ctx.lineTo(W + 4, py);
       ctx.lineTo(W + 4, H + 4);
       ctx.closePath();
     }
-    ctx.fillStyle = rgba(s.rgb.hillFar, 0.88);
-    ridgePath(ridgeFar, horizonY + H * 0.015, H * 0.030);
+    // Atmospheric haze pooling above the far ridge.
+    var haze = ctx.createLinearGradient(0, horizonY - H * 0.10, 0, horizonY + H * 0.05);
+    haze.addColorStop(0, rgba(s.rgb.horizon, 0));
+    haze.addColorStop(1, rgba(s.rgb.horizon, 0.20));
+    ctx.fillStyle = haze;
+    ctx.fillRect(0, horizonY - H * 0.10, W, H * 0.15);
+
+    // Gradient faces: crest catches sky light, slope falls into shadow.
+    var farBase = horizonY + H * 0.015, farAmp = H * 0.030;
+    var farGrad = ctx.createLinearGradient(0, farBase - farAmp * 1.5, 0, H);
+    farGrad.addColorStop(0, rgba(mixRgbLab(s.rgb.hillFar, s.rgb.horizon, 0.30), 0.90));
+    farGrad.addColorStop(0.45, rgba(s.rgb.hillFar, 0.92));
+    farGrad.addColorStop(1, rgba(mix(s.rgb.hillFar, s.rgb.hillNear, 0.55), 0.96));
+    ctx.fillStyle = farGrad;
+    ridgePath(ridgeFar, farBase, farAmp);
     ctx.fill();
 
     var nearBase = H * 0.905, nearAmp = H * 0.034;
-    ctx.fillStyle = s.hillNear;
+    var nearGrad = ctx.createLinearGradient(0, nearBase - nearAmp * 1.5, 0, H);
+    nearGrad.addColorStop(0, rgbHex(mixRgbLab(s.rgb.hillNear, s.rgb.horizon, 0.16)));
+    nearGrad.addColorStop(0.5, s.hillNear);
+    nearGrad.addColorStop(1, rgbHex(mix(s.rgb.hillNear, [0, 0, 0], 0.38)));
+    ctx.fillStyle = nearGrad;
     ridgePath(ridgeNear, nearBase, nearAmp);
     ctx.fill();
 
-    // Pine silhouettes along the near ridge.
-    var treeCol = rgba(mix(s.rgb.hillNear, [0, 0, 0], 0.35), 0.9);
-    ctx.fillStyle = treeCol;
+    // Pine silhouettes: a small pale row on the far ridge, then the near
+    // row — each batched into a single path/fill.
     var unit = clamp(H / 900, 0.5, 1.25);
-    TREES.forEach(function (t) {
-      var x = t.x * W;
-      var y = nearBase + ridgeNear(t.x) * nearAmp + 2;
-      var th = 22 * t.size * unit, tw = th * 0.42;
+    function treeRow(ridgeFn, base, amp, sizeMul, stride, offset) {
       ctx.beginPath();
-      ctx.moveTo(x, y - th);
-      ctx.lineTo(x - tw / 2, y);
-      ctx.lineTo(x + tw / 2, y);
-      ctx.closePath(); ctx.fill();
-      ctx.fillRect(x - 1, y - 2, 2, 4);
-    });
+      for (var i = offset; i < TREES.length; i += stride) {
+        var tr = TREES[i];
+        var x = tr.x * W;
+        var y = base + ridgeFn(tr.x) * amp + 2;
+        var th = 22 * tr.size * unit * sizeMul, tw = th * 0.42;
+        ctx.moveTo(x, y - th);
+        ctx.lineTo(x - tw / 2, y);
+        ctx.lineTo(x + tw / 2, y);
+        ctx.closePath();
+        ctx.rect(x - 1, y - 2, 2, 4);
+      }
+      ctx.fill();
+    }
+    ctx.fillStyle = rgba(mix(s.rgb.hillFar, [0, 0, 0], 0.22), 0.75);
+    treeRow(ridgeFar, farBase, farAmp, 0.55, 2, 1);
+    ctx.fillStyle = rgba(mix(s.rgb.hillNear, [0, 0, 0], 0.35), 0.9);
+    treeRow(ridgeNear, nearBase, nearAmp, 1, 1, 0);
 
-    // Village lights on the near slope, fading in with the stars.
+    // Village lights on the near slope, fading in with the stars: a soft
+    // halo sprite under every third lamp, cores batched by flicker bucket.
     if (s.star > 0.03) {
-      LIGHTS.forEach(function (l) {
+      var buckets = [[], [], []];
+      LIGHTS.forEach(function (l, i) {
         var ridgeY = nearBase + ridgeNear(l.x) * nearAmp;
         var y = ridgeY + (H - ridgeY) * l.depth;
-        var tw = 0.65 + 0.35 * Math.sin(t * 0.9 + l.phase);
-        ctx.fillStyle = 'rgba(255,214,150,' + (0.75 * s.star * tw).toFixed(3) + ')';
+        var tw = 0.80 + 0.20 * Math.sin(t * 0.9 + l.phase);   // gentle, not blinking
+        if (glowDotSprite && i % 3 === 0) {
+          var gs = 15 * unit * (0.8 + 0.4 * l.depth);
+          ctx.globalAlpha = 0.55 * s.star * tw;
+          ctx.drawImage(glowDotSprite, l.x * W - gs / 2, y - gs / 2, gs, gs);
+          ctx.globalAlpha = 1;
+        }
+        buckets[Math.min(2, Math.floor(tw * 3))].push([l.x * W, y]);
+      });
+      buckets.forEach(function (pts, bi) {
+        if (!pts.length) return;
+        ctx.fillStyle = 'rgba(255,214,150,' +
+          (0.75 * s.star * (0.72 + bi * 0.14)).toFixed(3) + ')';
         ctx.beginPath();
-        ctx.arc(l.x * W, y, 1.4, 0, Math.PI * 2);
+        pts.forEach(function (p) {
+          ctx.moveTo(p[0] + 1.4, p[1]);
+          ctx.arc(p[0], p[1], 1.4, 0, Math.PI * 2);
+        });
         ctx.fill();
       });
     }
@@ -616,7 +831,10 @@
   // of t, so frame() freezes a representative wave.
   function drawAurora(intensity, t) {
     if (intensity <= 0.02) return;
-    var breathe = 0.78 + 0.22 * Math.sin(t * 0.35);
+    var breathe = 0.80 + 0.20 * Math.sin(t * 0.35);
+    // Slow hue drift green <-> teal so the curtain feels alive, not printed.
+    var hueK = 0.5 + 0.5 * Math.sin(t * 0.11);
+    var topCol = mix([90, 255, 180], [70, 240, 215], hueK);
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     for (var i = 0; i < 3; i++) {
@@ -624,42 +842,69 @@
       var amp = H * (0.035 + i * 0.012);
       var drop = H * (0.20 - i * 0.035);
       var speed = 0.22 + i * 0.07, phase = i * 2.1;
-      function edgeY(x, dy) {
-        return baseY + dy +
-          Math.sin(x * 4.4 + t * speed + phase) * amp +
-          Math.sin(x * 9.7 - t * speed * 1.6 + phase * 2) * amp * 0.38;
-      }
+      var edgeY = (function (baseY, amp, speed, phase) {
+        return function (x, dy) {
+          return baseY + dy +
+            Math.sin(x * 4.4 + t * speed + phase) * amp +
+            Math.sin(x * 9.7 - t * speed * 1.6 + phase * 2) * amp * 0.38;
+        };
+      })(baseY, amp, speed, phase);
       var grad = ctx.createLinearGradient(0, baseY - amp, 0, baseY + drop);
       var a = intensity * breathe * (0.30 - i * 0.07);
-      grad.addColorStop(0, 'rgba(90,255,180,' + a.toFixed(3) + ')');
+      grad.addColorStop(0, rgba(topCol, a));
       grad.addColorStop(0.45, 'rgba(60,220,210,' + (a * 0.55).toFixed(3) + ')');
       grad.addColorStop(1, 'rgba(140,90,255,0)');
       ctx.fillStyle = grad;
-      ctx.beginPath();
-      var seg = 44, j, x;
-      for (j = 0; j <= seg; j++) {
-        x = j / seg;
-        if (j === 0) ctx.moveTo(x * W, edgeY(x, 0));
-        else ctx.lineTo(x * W, edgeY(x, 0));
-      }
-      for (j = seg; j >= 0; j--) {
-        x = j / seg;
-        ctx.lineTo(x * W, edgeY(x, drop) + Math.sin(x * 13 + t * 0.5 + phase) * amp * 0.5);
-      }
-      ctx.closePath();
-      ctx.fill();
-      // Faint vertical rays hanging from the top edge of the lead ribbon.
-      if (i === 0) {
-        ctx.strokeStyle = 'rgba(140,255,205,' + (a * 0.35).toFixed(3) + ')';
-        ctx.lineWidth = 1.4;
+      // Segmented fill with a sin^1.5 envelope: the curtain tapers to
+      // nothing at both screen edges instead of being guillotined by them,
+      // and brightness ripples along its length like real ray structure.
+      var seg = 48, j, x0, x1, env;
+      for (j = 0; j < seg; j++) {
+        x0 = j / seg; x1 = (j + 1.02) / seg;      // hair overlap, no seams/stripes
+        env = Math.pow(Math.sin(Math.PI * (j + 0.5) / seg), 1.5) *
+              (0.86 + 0.14 * Math.sin((j / seg) * 17 + t * 0.6 + phase));
+        ctx.globalAlpha = clamp(env, 0, 1);
         ctx.beginPath();
-        for (j = 0; j <= 30; j++) {
-          x = j / 30;
-          var ray = drop * (0.55 + 0.45 * Math.sin(x * 21 + t * 0.8));
-          ctx.moveTo(x * W, edgeY(x, 0));
-          ctx.lineTo(x * W + W * 0.012, edgeY(x, 0) + ray);
+        ctx.moveTo(x0 * W, edgeY(x0, 0));
+        ctx.lineTo(x1 * W, edgeY(x1, 0));
+        ctx.lineTo(x1 * W, edgeY(x1, drop) + Math.sin(x1 * 13 + t * 0.5 + phase) * amp * 0.5);
+        ctx.lineTo(x0 * W, edgeY(x0, drop) + Math.sin(x0 * 13 + t * 0.5 + phase) * amp * 0.5);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      // Bright rim along the lead ribbon's top edge — the sharp lower border
+      // is the most recognisable aurora feature.
+      if (i === 0) {
+        ctx.strokeStyle = rgba(topCol, a * 0.55);
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        for (j = 0; j <= 44; j++) {
+          var xr = j / 44;
+          if (j === 0) ctx.moveTo(xr * W, edgeY(xr, 0));
+          else ctx.lineTo(xr * W, edgeY(xr, 0));
         }
         ctx.stroke();
+        // Vertical rays hanging from the rim, alpha-bucketed into 3 strokes.
+        var rayBuckets = [[], [], []];
+        for (j = 0; j <= 46; j++) {
+          var x = j / 46;
+          var rayA = Math.pow(Math.sin(Math.PI * x), 1.5) *
+                     (0.5 + 0.5 * Math.sin(x * 29 + t * 0.9));
+          rayBuckets[Math.min(2, Math.floor(rayA * 3))].push(x);
+        }
+        rayBuckets.forEach(function (xs, bi) {
+          if (!xs.length) return;
+          ctx.strokeStyle = 'rgba(140,255,205,' + (a * (0.02 + bi * 0.03)).toFixed(3) + ')';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          xs.forEach(function (x) {
+            var ray = drop * (0.55 + 0.45 * Math.sin(x * 21 + t * 0.8));
+            ctx.moveTo(x * W, edgeY(x, 0));
+            ctx.lineTo(x * W + W * 0.012, edgeY(x, 0) + ray);
+          });
+          ctx.stroke();
+        });
       }
     }
     ctx.restore();
@@ -702,38 +947,75 @@
   // of t (seeded field), so frame() is stable and the loop just advances t.
   function drawPrecip(s, t) {
     var unit = clamp(H / 900, 0.55, 1.25), i, p, x, y;
-    if (s.weather === 'rain') {
-      ctx.strokeStyle = s.star > 0.45 ? 'rgba(185,212,255,0.34)' : 'rgba(64,96,138,0.36)';
-      ctx.lineWidth = 1.2 * unit;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      for (i = 0; i < 150; i++) {
-        p = PRECIP[i];
-        y = ((p.y + t * (0.55 + 0.5 * p.speed)) % 1) * (H + 48) - 24;
-        x = ((p.x + t * 0.018) % 1) * (W + 48) - 24;
-        var len = (13 + p.speed * 17) * unit;
-        ctx.moveTo(x, y);
-        ctx.lineTo(x - len * 0.22, y + len);
-      }
-      ctx.stroke();
+    // Particle count scales with viewport area (sqrt, so phones still read
+    // as weather but don't pay desktop particle counts).
+    var areaK = clamp(Math.sqrt((W * H) / (1400 * 900)), 0.45, 1.1);
+    var rainA = s.precipRain === undefined ? (s.weather === 'rain' ? 1 : 0) : s.precipRain;
+    var snowA = s.precipSnow === undefined ? (s.weather === 'snow' ? 1 : 0) : s.precipSnow;
+    if (rainA > 0.01) {
+      // Two depth layers + a slow gust that bends the slant: far drops are
+      // short/faint/slow, near drops long/bright/fast.
+      var gust = 0.16 + 0.10 * Math.sin(t * 0.45) + 0.05 * Math.sin(t * 1.3);
+      var night = s.star > 0.45;
+      var count = Math.round(165 * areaK);
+      [[0.55, 0.85, 0.45], [1, 1.25, 1]].forEach(function (layer) {
+        var frac = layer[0], widthMul = layer[1], alphaMul = layer[2];
+        ctx.strokeStyle = night
+          ? 'rgba(185,212,255,' + (0.36 * rainA * alphaMul).toFixed(3) + ')'
+          : 'rgba(64,96,138,' + (0.38 * rainA * alphaMul).toFixed(3) + ')';
+        ctx.lineWidth = 1.15 * unit * widthMul;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        for (i = 0; i < count; i++) {
+          p = PRECIP[i % PRECIP.length];
+          if ((p.size < 0.55) !== (frac < 1)) continue;   // depth by seed
+          y = ((p.y + t * (0.55 + 0.5 * p.speed) * (frac < 1 ? 0.8 : 1.1)) % 1) * (H + 48) - 24;
+          x = ((p.x + t * 0.018 + p.y * gust * 0.12) % 1) * (W + 48) - 24;
+          var len = (11 + p.speed * 18) * unit * (frac < 1 ? 0.7 : 1.15);
+          ctx.moveTo(x, y);
+          ctx.lineTo(x - len * gust, y + len);
+        }
+        ctx.stroke();
+      });
       // Low rain veil over the hills.
       var veil = ctx.createLinearGradient(0, H * 0.55, 0, H);
       veil.addColorStop(0, 'rgba(150,175,205,0)');
-      veil.addColorStop(1, 'rgba(150,175,205,0.13)');
+      veil.addColorStop(1, 'rgba(150,175,205,' + (0.13 * rainA).toFixed(3) + ')');
       ctx.fillStyle = veil;
       ctx.fillRect(0, H * 0.55, W, H * 0.45);
-    } else if (s.weather === 'snow') {
-      ctx.fillStyle = 'rgba(255,255,255,0.82)';
-      ctx.beginPath();
-      for (i = 0; i < PRECIP.length; i++) {
-        p = PRECIP[i];
+    }
+    if (snowA > 0.01) {
+      // Three depth buckets; the largest flakes are soft sprites (out of
+      // focus, near camera), the rest batched arcs at bucket alpha.
+      var snowCount = Math.round(PRECIP.length * areaK);
+      var buckets = [[], [], []];
+      for (i = 0; i < snowCount; i++) {
+        p = PRECIP[i % PRECIP.length];
         y = ((p.y + t * (0.035 + 0.05 * p.speed)) % 1) * (H + 24) - 12;
-        x = p.x * W + Math.sin(t * (0.6 + p.speed * 0.5) + p.phase) * 14 * unit;
-        var r = (0.9 + p.size * 2.3) * unit;
-        ctx.moveTo(x + r, y);
-        ctx.arc(x, y, r, 0, Math.PI * 2);
+        x = p.x * W + Math.sin(t * (0.6 + p.speed * 0.5) + p.phase) * 14 * unit +
+            Math.sin(t * 0.3 + p.phase * 2) * 6 * unit;
+        buckets[p.size < 0.45 ? 0 : p.size < 0.8 ? 1 : 2]
+          .push([x, y, (0.8 + p.size * 2.4) * unit]);
       }
-      ctx.fill();
+      buckets.forEach(function (pts, bi) {
+        if (bi === 2 && flakeSprite) {
+          ctx.globalAlpha = 0.85 * snowA;
+          pts.forEach(function (pt) {
+            var d = pt[2] * 3.4;
+            ctx.drawImage(flakeSprite, pt[0] - d / 2, pt[1] - d / 2, d, d);
+          });
+          ctx.globalAlpha = 1;
+          return;
+        }
+        ctx.fillStyle = 'rgba(255,255,255,' +
+          ((bi === 0 ? 0.45 : 0.68) * snowA).toFixed(3) + ')';
+        ctx.beginPath();
+        pts.forEach(function (pt) {
+          ctx.moveTo(pt[0] + pt[2], pt[1]);
+          ctx.arc(pt[0], pt[1], pt[2], 0, Math.PI * 2);
+        });
+        ctx.fill();
+      });
     }
   }
 
@@ -751,35 +1033,117 @@
     ctx.closePath();
   }
 
+  // Multi-stop glow falloff (near-exponential): a 2-stop radial gradient
+  // shows a visible disc edge; these stops melt into the sky.
+  function glowStops(grad, rgb, peak) {
+    grad.addColorStop(0, rgba(rgb, peak));
+    grad.addColorStop(0.18, rgba(rgb, peak * 0.55));
+    grad.addColorStop(0.38, rgba(rgb, peak * 0.28));
+    grad.addColorStop(0.62, rgba(rgb, peak * 0.10));
+    grad.addColorStop(1, rgba(rgb, 0));
+    return grad;
+  }
+
   function render(dtMs, fromLoop, forceVars) {
     if (!ctx || !W || !H) return;
-    var snap = snapshot(), s = snap._s, h = snap.hour;
+    // Eased displayed hour (live loop only): scrub targets are approached
+    // with an ~80ms time constant along the shortest wrap path, so dragging
+    // the Settings slider — or jumping auto<->manual — glides instead of
+    // stepping at the fps cap. frame()/static renders snap (deterministic).
+    var targetHour = currentHour();
+    if (fromLoop && displayHour !== null &&
+        (scrubbing || Date.now() < easeUntilMs)) {
+      var delta = ((targetHour - displayHour + 36) % 24) - 12;
+      if (Math.abs(delta) < 0.0015) {
+        displayHour = targetHour;
+      } else {
+        displayHour = wrap24(displayHour +
+          delta * (1 - Math.exp(-Math.max(dtMs, 1) / 80)));
+      }
+    } else {
+      displayHour = targetHour;
+    }
+    var snap = snapshot(displayHour), s = snap._s, h = snap.hour;
+    // Auto-weather midnight flip crossfades like a manual change.
+    if (fromLoop && lastRenderEff !== null && snap.weather !== lastRenderEff &&
+        !weatherBlend) {
+      startWeatherBlend(lastRenderEff, snap.weather);
+      snap = snapshot(displayHour); s = snap._s; h = snap.hour;
+    }
+    lastRenderEff = snap.weather;
     var t = fromLoop ? animT : FRAME_T;   // deterministic frame()/static sky
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     var horizonY = H * 0.84;
 
-    // Sky gradient.
-    var grad = ctx.createLinearGradient(0, 0, 0, H);
-    grad.addColorStop(0, s.top);
-    grad.addColorStop(0.45, s.mid);
-    grad.addColorStop(0.80, s.horizon);
-    grad.addColorStop(1, rgbHex(mix(s.rgb.horizon, s.rgb.hillNear, 0.55)));
-    ctx.fillStyle = grad;
+    // Sky gradient: 17 smootherstep-spaced stops (no kink at the old
+    // 0.45/0.80 joins, no luminance steps), cached by palette+height, then
+    // a faint dither pass to break up 8-bit banding.
+    var below = mixRgbLab(s.rgb.horizon, s.rgb.hillNear, 0.55);
+    var gradKey = s.top + s.mid + s.horizon + rgbHex(below) + '|' + H;
+    if (skyGradCache.key !== gradKey) {
+      skyGradCache.key = gradKey;
+      var grad = ctx.createLinearGradient(0, 0, 0, H);
+      for (var gi = 0; gi <= 16; gi++) {
+        var gy = gi / 16, gc;
+        if (gy < 0.45) gc = mixRgbLab(s.rgb.top, s.rgb.mid, smoother(gy / 0.45));
+        else if (gy < 0.80) gc = mixRgbLab(s.rgb.mid, s.rgb.horizon, smoother((gy - 0.45) / 0.35));
+        else gc = mixRgbLab(s.rgb.horizon, below, (gy - 0.80) / 0.20);
+        grad.addColorStop(gy, rgbHex(gc));
+      }
+      skyGradCache.grad = grad;
+    }
+    ctx.fillStyle = skyGradCache.grad;
     ctx.fillRect(0, 0, W, H);
+    if (ditherPattern) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'overlay';
+      ctx.globalAlpha = 0.14;
+      ctx.fillStyle = ditherPattern;
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
 
-    // Stars (twinkle, fade out in daylight).
+    // Stars: subtle twinkle (never fully off — blinking stars read as
+    // noise), batched into alpha buckets x warm/cool = <=8 fills, plus a
+    // faint cross sparkle on the few brightest.
     if (s.star > 0.01) {
+      var starBuckets = {};
+      var sparkles = [];
       STARS.forEach(function (st) {
-        var tw = reduced() ? 0.85 : 0.55 + 0.45 * Math.sin(t * st.speed + st.phase);
-        var a = s.star * tw * (1 - st.y * 0.55);
-        if (a <= 0.01) return;
-        ctx.fillStyle = st.warm > 0.78
-          ? 'rgba(255,236,200,' + a.toFixed(3) + ')'
-          : 'rgba(230,238,255,' + a.toFixed(3) + ')';
+        var tw = reduced() ? 0.88
+          : 0.80 + 0.14 * Math.sin(t * st.speed + st.phase) +
+            0.06 * Math.sin(t * st.speed * 2.7 + st.phase * 1.7);
+        var a = s.star * tw * (1 - st.y * 0.55) * (0.55 + st.rad * 0.32);
+        if (a <= 0.015) return;
+        var bk = (st.warm > 0.78 ? 'w' : 'c') + Math.min(3, Math.floor(a * 4));
+        (starBuckets[bk] = starBuckets[bk] || []).push(st);
+        if (st.rad > 1.55 && a > 0.65) sparkles.push([st, a]);
+      });
+      Object.keys(starBuckets).forEach(function (bk) {
+        var alpha = (parseInt(bk.slice(1), 10) + 0.5) / 4;
+        ctx.fillStyle = bk[0] === 'w'
+          ? 'rgba(255,236,200,' + alpha.toFixed(3) + ')'
+          : 'rgba(230,238,255,' + alpha.toFixed(3) + ')';
         ctx.beginPath();
-        ctx.arc(st.x * W, st.y * H, st.rad, 0, Math.PI * 2);
+        starBuckets[bk].forEach(function (st) {
+          ctx.moveTo(st.x * W + st.rad, st.y * H);
+          ctx.arc(st.x * W, st.y * H, st.rad, 0, Math.PI * 2);
+        });
         ctx.fill();
       });
+      if (sparkles.length) {
+        ctx.strokeStyle = 'rgba(235,242,255,' + (0.22 * s.star).toFixed(3) + ')';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        sparkles.forEach(function (sp) {
+          var st = sp[0], len = st.rad * 2.5;
+          ctx.moveTo(st.x * W - len, st.y * H);
+          ctx.lineTo(st.x * W + len, st.y * H);
+          ctx.moveTo(st.x * W, st.y * H - len);
+          ctx.lineTo(st.x * W, st.y * H + len);
+        });
+        ctx.stroke();
+      }
     }
 
     drawAurora(snap._auroraIntensity, t);
@@ -793,15 +1157,24 @@
     var moonX = (0.10 + 0.80 * clamp(moonF, 0, 1)) * W;
     var moonY = horizonY - Math.sin(Math.PI * clamp(moonF, 0, 1)) * H * 0.56;
 
-    // Dawn/dusk glow around the sun (even just below the horizon).
+    // Dawn/dusk glow around the sun (even just below the horizon): an
+    // elliptical wash hugging the horizon under a rounder core — real
+    // twilight spreads sideways along the horizon, not in a circle.
     if (s.glow > 0.01) {
+      var gy2 = Math.min(sunY, horizonY);
       var gr = Math.max(W, H) * 0.62;
-      var glow = ctx.createRadialGradient(sunX, Math.min(sunY, horizonY), 0, sunX, Math.min(sunY, horizonY), gr);
-      glow.addColorStop(0, rgba(s.rgb.sun, 0.50 * s.glow));
-      glow.addColorStop(0.35, rgba(s.rgb.horizon, 0.28 * s.glow));
+      ctx.save();
+      ctx.translate(sunX, gy2);
+      ctx.scale(1, 0.52);
+      var glow = ctx.createRadialGradient(0, 0, 0, 0, 0, gr);
+      glow.addColorStop(0, rgba(s.rgb.sun, 0.46 * s.glow));
+      glow.addColorStop(0.22, rgba(mixRgbLab(s.rgb.sun, s.rgb.horizon, 0.5), 0.30 * s.glow));
+      glow.addColorStop(0.5, rgba(s.rgb.horizon, 0.15 * s.glow));
+      glow.addColorStop(0.78, rgba(s.rgb.horizon, 0.05 * s.glow));
       glow.addColorStop(1, rgba(s.rgb.horizon, 0));
       ctx.fillStyle = glow;
-      ctx.fillRect(0, 0, W, H);
+      ctx.fillRect(-gr, -gr, gr * 2, gr * 2);
+      ctx.restore();
     }
 
     // Moon: calendar phase (lit limb + terminator), alpha follows star
@@ -810,11 +1183,11 @@
     if (s.star > 0.02 && moonSprite && moonF >= 0 && moonF <= 1) {
       var mr = clamp(Math.min(W, H) * 0.045, 20, 44);
       var illum = snap.moon.illumination;
-      var halo = ctx.createRadialGradient(moonX, moonY, mr * 0.4, moonX, moonY, mr * 3.2);
-      halo.addColorStop(0, 'rgba(220,228,255,' + (0.30 * s.star * (0.25 + 0.75 * illum)).toFixed(3) + ')');
-      halo.addColorStop(1, 'rgba(220,228,255,0)');
+      var halo = glowStops(
+        ctx.createRadialGradient(moonX, moonY, mr * 0.4, moonX, moonY, mr * 3.4),
+        [220, 228, 255], 0.30 * s.star * (0.25 + 0.75 * illum));
       ctx.fillStyle = halo;
-      ctx.fillRect(moonX - mr * 3.2, moonY - mr * 3.2, mr * 6.4, mr * 6.4);
+      ctx.fillRect(moonX - mr * 3.4, moonY - mr * 3.4, mr * 6.8, mr * 6.8);
       ctx.fillStyle = 'rgba(165,178,220,' + (0.10 * clamp(s.star * 1.15, 0, 1)).toFixed(3) + ')';
       ctx.beginPath(); ctx.arc(moonX, moonY, mr, 0, Math.PI * 2); ctx.fill();
       ctx.save();
@@ -826,6 +1199,12 @@
       ctx.drawImage(moonSprite, moonX - mSize / 2, moonY - mSize / 2, mSize, mSize);
       ctx.restore();
       ctx.globalAlpha = 1;
+      // Soft terminator: two faint strokes along the lit-limb path take the
+      // razor edge off the clip (a real terminator is a gradient, not a cut).
+      ctx.strokeStyle = 'rgba(210,220,255,' + (0.10 * clamp(s.star * 1.15, 0, 1)).toFixed(3) + ')';
+      ctx.lineWidth = 2.4;
+      moonLitPath(moonX, moonY, mr, snap.moon.phase);
+      ctx.stroke();
       ctx.strokeStyle = 'rgba(210,220,255,' + (0.18 * clamp(s.star * 1.15, 0, 1)).toFixed(3) + ')';
       ctx.lineWidth = 1;
       ctx.beginPath(); ctx.arc(moonX, moonY, mr, 0, Math.PI * 2); ctx.stroke();
@@ -835,15 +1214,21 @@
     if (sunF > -0.04 && sunF < 1.04) {
       var sr = clamp(Math.min(W, H) * 0.038, 18, 40);
       var haloR = sr * (4.2 + s.glow * 2.4);
-      var sunHalo = ctx.createRadialGradient(sunX, sunY, sr * 0.5, sunX, sunY, haloR);
-      sunHalo.addColorStop(0, rgba(s.rgb.sun, 0.55));
-      sunHalo.addColorStop(0.4, rgba(s.rgb.sun, 0.18));
-      sunHalo.addColorStop(1, rgba(s.rgb.sun, 0));
+      var sunHalo = glowStops(
+        ctx.createRadialGradient(sunX, sunY, sr * 0.5, sunX, sunY, haloR),
+        s.rgb.sun, 0.55);
       ctx.fillStyle = sunHalo;
       ctx.fillRect(sunX - haloR, sunY - haloR, haloR * 2, haloR * 2);
+      // Soft limb: an outer gradient ring feathers the disc edge into the
+      // halo instead of a hard circle stamped on the sky.
+      var limb = ctx.createRadialGradient(sunX, sunY, sr * 0.82, sunX, sunY, sr * 1.22);
+      limb.addColorStop(0, rgba(s.rgb.sun, 0.85));
+      limb.addColorStop(1, rgba(s.rgb.sun, 0));
+      ctx.fillStyle = limb;
+      ctx.beginPath(); ctx.arc(sunX, sunY, sr * 1.22, 0, Math.PI * 2); ctx.fill();
       var disc = ctx.createRadialGradient(sunX - sr * 0.3, sunY - sr * 0.3, sr * 0.1, sunX, sunY, sr);
       disc.addColorStop(0, '#fffdf4');
-      disc.addColorStop(0.55, rgbHex(mix(s.rgb.sun, [255, 255, 255], 0.45)));
+      disc.addColorStop(0.55, rgbHex(mixRgbLab(s.rgb.sun, [255, 255, 255], 0.45)));
       disc.addColorStop(1, s.sun);
       ctx.fillStyle = disc;
       ctx.beginPath(); ctx.arc(sunX, sunY, sr, 0, Math.PI * 2); ctx.fill();
@@ -890,11 +1275,17 @@
     drawHills(s, t);
     drawPrecip(s, t);
 
-    // Gentle vignette for depth (lighter by day so chrome stays bright).
-    var vg = ctx.createRadialGradient(W / 2, H * 0.42, Math.min(W, H) * 0.35, W / 2, H * 0.5, Math.max(W, H) * 0.85);
-    vg.addColorStop(0, 'rgba(4,6,20,0)');
-    vg.addColorStop(1, 'rgba(4,6,20,' + (0.10 + 0.10 * s.star).toFixed(3) + ')');
-    ctx.fillStyle = vg;
+    // Gentle vignette for depth (lighter by day so chrome stays bright),
+    // cached by size + quantized star level.
+    var vgKey = W + 'x' + H + '|' + Math.round(s.star * 20);
+    if (vignetteCache.key !== vgKey) {
+      vignetteCache.key = vgKey;
+      var vg = ctx.createRadialGradient(W / 2, H * 0.42, Math.min(W, H) * 0.35, W / 2, H * 0.5, Math.max(W, H) * 0.85);
+      vg.addColorStop(0, 'rgba(4,6,20,0)');
+      vg.addColorStop(1, 'rgba(4,6,20,' + (0.10 + 0.10 * s.star).toFixed(3) + ')');
+      vignetteCache.grad = vg;
+    }
+    ctx.fillStyle = vignetteCache.grad;
     ctx.fillRect(0, 0, W, H);
 
     writeVars(s, !!forceVars);
@@ -909,7 +1300,12 @@
     rafId = 0;
     if (!loopWanted()) return;
     rafId = root.requestAnimationFrame(tick);
-    var capMs = 1000 / (scrubbing ? 30 : 15);
+    // 30fps while scrubbing (explicit or auto-detected), easing to a scrub
+    // target, or crossfading weather; 15fps idle otherwise (battery).
+    var wallNow = Date.now();   // ease/scrub deadlines are wall-clock ms
+    var busy = scrubbing || wallNow < autoScrubUntilMs ||
+               wallNow < easeUntilMs || !!weatherBlend;
+    var capMs = 1000 / (busy ? 30 : 15);
     if (nowMs - lastRenderMs < capMs - 1) return;
     var dt = lastTickMs ? Math.min(nowMs - lastTickMs, 250) : capMs;
     lastTickMs = nowMs;
@@ -943,6 +1339,11 @@
         root.removeEventListener('orientationchange', boundResize);
       }
       if (boundVis && typeof document !== 'undefined') document.removeEventListener('visibilitychange', boundVis);
+      if (resizeObserver) { resizeObserver.disconnect(); resizeObserver = null; }
+      if (boundVisualViewport && root.visualViewport) {
+        root.visualViewport.removeEventListener('resize', boundVisualViewport);
+        boundVisualViewport = null;
+      }
       if (mediaQuery && boundMedia) {
         if (mediaQuery.removeEventListener) mediaQuery.removeEventListener('change', boundMedia);
         else if (mediaQuery.removeListener) mediaQuery.removeListener(boundMedia);
@@ -952,9 +1353,18 @@
       canvas = canvasEl;
       ctx = canvas.getContext('2d');
       if (!ctx) return Sky;
-      cloudSprites = [buildCloudSprite(1201), buildCloudSprite(2402), buildCloudSprite(3603)];
+      cloudSprites = [buildCloudSprite(601), buildCloudSprite(1201),
+                      buildCloudSprite(2402), buildCloudSprite(3603)];
       cloudScratch = cloudSprites.map(function (sp) { return makeCanvas(sp.width, sp.height); });
+      cloudTintKeys = [];
       moonSprite = buildMoonSprite();
+      ditherPattern = buildDitherPattern(ctx);
+      flakeSprite = buildSoftDot(32, [[0, 'rgba(255,255,255,0.95)'],
+                                      [0.55, 'rgba(255,255,255,0.55)'],
+                                      [1, 'rgba(255,255,255,0)']]);
+      glowDotSprite = buildSoftDot(48, [[0, 'rgba(255,214,150,0.85)'],
+                                        [0.35, 'rgba(255,196,120,0.32)'],
+                                        [1, 'rgba(255,196,120,0)']]);
 
       try {
         mediaQuery = root.matchMedia ? root.matchMedia('(prefers-reduced-motion: reduce)') : null;
@@ -971,8 +1381,9 @@
         resizeQueued = true;
         var done = function () {
           resizeQueued = false;
-          resize();
-          render(0, false);
+          // Only repaint when the backing store really changed; a drag-
+          // resize still repaints per rAF, spurious events cost nothing.
+          if (resize()) render(0, false);
         };
         if (root.requestAnimationFrame) root.requestAnimationFrame(done);
         else done();
@@ -980,6 +1391,19 @@
       if (root.addEventListener) {
         root.addEventListener('resize', boundResize);
         root.addEventListener('orientationchange', boundResize);
+      }
+      // Canvas-box changes that don't resize the window (layout shifts,
+      // browser chrome collapsing on mobile) via ResizeObserver +
+      // visualViewport; both funnel into the same rAF-coalesced handler.
+      if (typeof ResizeObserver !== 'undefined') {
+        try {
+          resizeObserver = new ResizeObserver(boundResize);
+          resizeObserver.observe(canvas);
+        } catch (e) { resizeObserver = null; }
+      }
+      if (root.visualViewport && root.visualViewport.addEventListener) {
+        boundVisualViewport = boundResize;
+        root.visualViewport.addEventListener('resize', boundVisualViewport);
       }
       boundVis = function () {
         if (document.hidden) stopLoop();
@@ -989,6 +1413,9 @@
         document.addEventListener('visibilitychange', boundVis);
       }
 
+      displayHour = currentHour();
+      weatherBlend = null;
+      lastRenderEff = null;
       resize();
       render(0, false);
       publish(true);
@@ -1008,9 +1435,21 @@
         anchorHour = override;              // speed != 1 advances from here
         anchorMs = Date.now();
       }
-      publish(false);                       // 4/s throttle + trailing edge
-      if (ctx && (reduced() || (typeof document !== 'undefined' && document.hidden))) {
-        render(0, false, true);             // static sky still tracks the scrub
+      // Scrub smoothness: rapid successive overrides (the Settings slider
+      // fires these; nothing calls setScrubbing) auto-raise the fps cap, and
+      // the live loop eases the displayed hour to the target. Vars are owned
+      // by the easing render meanwhile so glass tracks the visible sky.
+      var nowMs = Date.now();
+      if (nowMs - lastOverrideMs < 300) autoScrubUntilMs = nowMs + 700;
+      lastOverrideMs = nowMs;
+      if (ctx && loopWanted()) {
+        easeUntilMs = nowMs + 900;
+        publish(false, true);               // notify target; render owns vars
+        startLoop();
+      } else {
+        publish(false);                     // 4/s throttle + trailing edge
+        displayHour = currentHour();
+        if (ctx) render(0, false, true);    // static sky still tracks scrub
       }
       return Sky;
     },
@@ -1040,10 +1479,19 @@
     setWeather: function (w) {
       var v = typeof w === 'string' ? w.toLowerCase() : '';
       if (WEATHERS.indexOf(v) < 0) return Sky;   // invalid: keep current mood
+      var prevEff = snapshot().weather;
       weatherSetting = v;
-      publish(true);                             // vars + listeners at once
-      if (ctx && (reduced() || (typeof document !== 'undefined' && document.hidden))) {
-        render(0, false, true);                  // static sky tracks the mood
+      var nextEff = snapshot().weather;
+      if (ctx && loopWanted() && prevEff !== nextEff) {
+        startWeatherBlend(prevEff, nextEff);     // ~700ms crossfade in loop
+        publish(true, true);                     // listeners now, vars via render
+        startLoop();
+      } else {
+        weatherBlend = null;
+        publish(true);                           // vars + listeners at once
+        if (ctx && (reduced() || (typeof document !== 'undefined' && document.hidden))) {
+          render(0, false, true);                // static sky tracks the mood
+        }
       }
       return Sky;
     },
@@ -1076,6 +1524,10 @@
     },
 
     frame: function () {
+      // Snap every transition: frame() is the deterministic screenshot path.
+      displayHour = currentHour();
+      easeUntilMs = 0;
+      weatherBlend = null;
       var snap = publish(true);             // vars + listeners, synchronously
       if (ctx) {
         if (!W || !H) resize();
