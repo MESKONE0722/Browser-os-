@@ -57,6 +57,16 @@
       '.chess-promo-row button{width:62px;height:62px;font-size:42px;border-radius:12px;border:1px solid var(--glass-border,rgba(255,255,255,.3));background:linear-gradient(145deg,#f2ddba,#d9b982);cursor:pointer;line-height:1}',
       '.chess-promo-row button:hover{outline:3px solid var(--accent,#4da3ff)}',
       '.chess-thinking{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--sun,#ffd166);margin-right:7px;animation:chess-pulse 1s ease-in-out infinite}',
+      '.chess-diff{display:inline-flex;border:1px solid var(--glass-border,rgba(255,255,255,.3));border-radius:10px;overflow:hidden}',
+      '.chess-diff button{border:0;background:transparent;color:inherit;padding:7px 10px;cursor:pointer;font:inherit;font-weight:600}',
+      '.chess-diff button.on{background:var(--accent,#4da3ff);color:var(--on-accent,#fff)}',
+      '.chess-diff-label{font-size:11px;text-transform:uppercase;letter-spacing:.08em;opacity:.65;margin-right:2px}',
+      '.chess-evalwrap{display:flex;flex-direction:column;gap:4px}',
+      '.chess-evallabel{display:flex;justify-content:space-between;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}',
+      '.chess-evallabel .who{opacity:.65;font-weight:600;text-transform:uppercase;letter-spacing:.07em;font-size:11px}',
+      '.chess-evalbar{position:relative;height:14px;border-radius:7px;background:#26221e;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25);overflow:hidden}',
+      '.chess-evalfill{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(180deg,#ffffff,#e8e2d4);transition:width .45s ease}',
+      '.chess-evalmid{position:absolute;left:50%;top:0;bottom:0;width:2px;margin-left:-1px;background:rgba(230,80,60,.85)}',
       '@keyframes chess-pulse{0%,100%{opacity:.25;transform:scale(.8)}50%{opacity:1;transform:scale(1.15)}}',
       /* snake */
       '.snake-wrap{display:flex;flex-direction:column;align-items:center;gap:12px}',
@@ -71,6 +81,8 @@
       '.snake-dpad button:active{background:var(--accent,#4da3ff);color:#fff}',
       '.snake-root select,.mine-root select{font:inherit;color:inherit;background:var(--glass,rgba(255,255,255,.12));border:1px solid var(--glass-border,rgba(255,255,255,.3));border-radius:9px;padding:7px 9px}',
       '.snake-hint{opacity:.7;font-size:12.5px;text-align:center}',
+      '.snake-banner{position:absolute;top:14px;left:50%;transform:translateX(-50%);background:rgba(10,24,18,.85);color:#b8f4c0;font-weight:800;font-size:18px;padding:6px 16px;border-radius:999px;pointer-events:none;box-shadow:0 6px 18px rgba(0,0,0,.4);white-space:nowrap}',
+      '.snake-walls.on{background:var(--accent,#4da3ff)!important;color:#fff!important}',
       /* minesweeper */
       '.mine-wrap{display:flex;flex-direction:column;align-items:center;gap:12px}',
       '.mine-hud{display:flex;gap:16px;align-items:center;flex-wrap:wrap;justify-content:center}',
@@ -79,15 +91,18 @@
       '.mine-face:active{transform:scale(.94)}',
       '.mine-board{display:grid;gap:2px;padding:8px;border-radius:12px;background:rgba(20,28,36,.55);box-shadow:0 14px 34px rgba(0,0,0,.35),inset 0 0 0 1px var(--glass-border,rgba(255,255,255,.2));max-width:96vw;overflow:auto}',
       '.mine-cell{border:0;padding:0;aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-weight:800;cursor:pointer;border-radius:4px;user-select:none;-webkit-user-select:none;touch-action:manipulation;line-height:1}',
-      '.mine-cell.hidden{background:linear-gradient(145deg,#9db8c9,#6f8fa8);box-shadow:inset 0 2px 0 rgba(255,255,255,.55),inset 0 -2px 0 rgba(0,0,0,.28)}',
-      '.mine-cell.hidden:hover{filter:brightness(1.12)}',
+      '.mine-cell.covered{background:linear-gradient(145deg,#9db8c9,#6f8fa8);box-shadow:inset 0 2px 0 rgba(255,255,255,.55),inset 0 -2px 0 rgba(0,0,0,.28)}',
+      '.mine-cell.covered:hover{filter:brightness(1.12)}',
       '.mine-cell.open{background:rgba(232,238,242,.92);box-shadow:inset 0 0 0 1px rgba(0,0,0,.08);cursor:default}',
       '.mine-cell.boom{background:#e5484d!important}',
       '.mine-cell:focus-visible{outline:3px solid var(--accent,#4da3ff);outline-offset:-2px;z-index:1}',
       '.mine-n1{color:#2456c8}.mine-n2{color:#1d7a33}.mine-n3{color:#d92d20}.mine-n4{color:#1b2a8f}',
       '.mine-n5{color:#8f1d1d}.mine-n6{color:#0e7c86}.mine-n7{color:#222}.mine-n8{color:#666}',
       '.mine-status{font-size:16px;font-weight:700;min-height:24px;text-align:center}',
-      '.mine-flagbtn.on{background:var(--accent,#4da3ff)!important;color:#fff!important}'
+      '.mine-flagbtn.on{background:var(--accent,#4da3ff)!important;color:#fff!important}',
+      '.mine-best{font-size:13px;font-weight:700;opacity:.85;font-variant-numeric:tabular-nums}',
+      '.mine-chordhint{font-size:13px;min-height:19px;text-align:center;color:var(--sun,#ffd166);font-weight:600}',
+      '.mine-cell.hintflash{outline:3px solid var(--sun,#ffd166);outline-offset:-3px;z-index:1}'
     ].join('\n');
     document.head.appendChild(s);
   }
@@ -104,8 +119,40 @@
     if (aria) b.setAttribute('aria-label', aria);
     return b;
   }
-  function sound(ctx, midi, dur) {
-    try { if (ctx && ctx.audio && ctx.audio.note) ctx.audio.note({ freq: midi, dur: dur || 0.12, gain: 0.18, type: 'triangle' }); } catch (e) { /* audio optional */ }
+  /* Move/UI sounds. Call sites pass frequencies in Hz (523, 880, …), NOT
+     MIDI note numbers — the old helper named the parameter `midi`, which
+     invited a "fix" to {midi: 523} (an inaudible ~10^15 Hz). It also never
+     called audio.ensure(), so a context created outside a user gesture
+     stayed suspended and notes scheduled on it were silently swallowed
+     (e.g. the AI's reply move, played from a setTimeout). ensure() here
+     creates/resumes the context; the human move that precedes any AI
+     reply is a gesture, so by then it can actually run. */
+  function sound(ctx, freqHz, dur) {
+    try {
+      if (!ctx || !ctx.audio || !ctx.audio.note) return;
+      if (ctx.audio.ensure) ctx.audio.ensure();
+      ctx.audio.note({ freq: freqHz, dur: dur || 0.12, gain: 0.18, type: 'triangle' });
+    } catch (e) { /* audio optional */ }
+  }
+  /* Short multi-note cue: [[freqHz, offsetSec, durSec], …] */
+  function soundSeq(ctx, notes) {
+    try {
+      if (!ctx || !ctx.audio || !ctx.audio.note) return;
+      if (ctx.audio.ensure) ctx.audio.ensure();
+      var t0 = ctx.audio.now ? ctx.audio.now() : 0;
+      notes.forEach(function (n) {
+        ctx.audio.note({ freq: n[0], time: t0 + (n[1] || 0), dur: n[2] || 0.12, gain: 0.18, type: 'triangle' });
+      });
+    } catch (e) { /* audio optional */ }
+  }
+  function settingGet(ctx, key, fallback) {
+    try {
+      var v = ctx && ctx.settings && ctx.settings.get(key, fallback);
+      return v == null ? fallback : v;
+    } catch (e) { return fallback; }
+  }
+  function settingSet(ctx, key, value) {
+    try { if (ctx && ctx.settings) ctx.settings.set(key, value); } catch (e) { /* persistence optional */ }
   }
 
   /* ================= CHESS ENGINE ================= */
@@ -406,12 +453,48 @@
     var segAI = btn('', 'Vs AI', 'Play against the computer as White');
     var seg2P = btn('', '2 Players', 'Two players on this device');
     seg.appendChild(segAI); seg.appendChild(seg2P);
+    /* AI difficulty = search depth 1/2/3 */
+    var DIFFS = [
+      { depth: 1, label: 'Easy', aria: 'Easy difficulty, AI search depth 1' },
+      { depth: 2, label: 'Medium', aria: 'Medium difficulty, AI search depth 2' },
+      { depth: 3, label: 'Hard', aria: 'Hard difficulty, AI search depth 3' }
+    ];
+    var diffRow = el('div', 'chess-controls');
+    diffRow.appendChild(el('span', 'chess-diff-label', 'AI level'));
+    var diffSeg = el('div', 'chess-diff');
+    diffSeg.setAttribute('role', 'group'); diffSeg.setAttribute('aria-label', 'AI difficulty');
+    var diffBtns = DIFFS.map(function (d) {
+      var b = btn('', d.label, d.aria);
+      b.dataset.depth = d.depth;
+      b.addEventListener('click', function () { setDepth(d.depth); });
+      diffSeg.appendChild(b);
+      return b;
+    });
+    diffRow.appendChild(diffSeg);
+    /* analysis eval bar (depth-2 search, cached per position) */
+    var evalWrap = el('div', 'chess-evalwrap');
+    var evalLabel = el('div', 'chess-evallabel');
+    var evalWho = el('span', 'who', 'Eval');
+    var evalScore = el('span', '', '0.0');
+    evalLabel.appendChild(evalWho); evalLabel.appendChild(evalScore);
+    var evalBar = el('div', 'chess-evalbar');
+    evalBar.setAttribute('role', 'meter');
+    evalBar.setAttribute('aria-label', 'Position evaluation, White share');
+    evalBar.setAttribute('aria-valuemin', '0');
+    evalBar.setAttribute('aria-valuemax', '100');
+    var evalFill = el('div', 'chess-evalfill');
+    evalBar.appendChild(evalFill);
+    evalBar.appendChild(el('div', 'chess-evalmid'));
+    evalWrap.appendChild(evalLabel); evalWrap.appendChild(evalBar);
     var controls = el('div', 'chess-controls');
     var newBtn = btn('btn btn-primary', 'New game');
     var undoBtn = btn('btn', 'Undo');
     var flipBtn = btn('btn', 'Flip board');
+    var pgnBtn = btn('btn', 'Copy PGN', 'Copy the game score in PGN format');
     controls.appendChild(newBtn); controls.appendChild(undoBtn); controls.appendChild(flipBtn);
+    controls.appendChild(pgnBtn);
     side.appendChild(statusEl); side.appendChild(subEl); side.appendChild(seg);
+    side.appendChild(diffRow); side.appendChild(evalWrap);
     side.appendChild(capTopLabel); side.appendChild(capTop);
     side.appendChild(movesEl);
     side.appendChild(capBotLabel); side.appendChild(capBot);
@@ -421,7 +504,106 @@
 
     var state, states, sans, selected, legal, lastMove, orientation = 'w',
         mode = 'ai', thinking = false, over = false, aiToken = 0, aiTimer = null,
-        suppressClick = false, dragFrom = -1;
+        suppressClick = false, dragFrom = -1, copyTimer = null,
+        depth = [1, 2, 3].indexOf(settingGet(ctx, 'chess.depth', 3)) >= 0
+          ? settingGet(ctx, 'chess.depth', 3) : 3,
+        evalCache = { key: null, cp: 0 };
+
+    function setDepth(d) {
+      if (d === depth) { render(); return; }
+      depth = d;
+      settingSet(ctx, 'chess.depth', d);
+      sound(ctx, 440 + d * 110, 0.07);
+      /* if the AI is mid-think, restart its search at the new depth */
+      if (thinking && mode === 'ai' && !over && state.turn === 'b') {
+        aiToken++; if (aiTimer) { clearTimeout(aiTimer); aiTimer = null; }
+        thinking = false; scheduleAI();
+      } else render();
+    }
+    /* Depth-2 analysis score in centipawns, White perspective.
+       Cached by position so selection re-renders don't re-search. */
+    function analysisCp(st) {
+      if (st.over && st.reason === 'checkmate') return st.result === '1-0' ? 100000 : -100000;
+      if (st.over) return 0;
+      var key = positionKey(state);
+      if (evalCache.key === key) return evalCache.cp;
+      var cp = (state.turn === 'w' ? 1 : -1) * negamax(state, 2, -Infinity, Infinity, 0);
+      evalCache = { key: key, cp: cp };
+      return cp;
+    }
+    function renderEval(st) {
+      var cp = analysisCp(st);
+      var mate = Math.abs(cp) > 90000;
+      /* standard sigmoid: centipawns -> White win share */
+      var share = mate ? (cp > 0 ? 100 : 0)
+        : 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * cp)) - 1);
+      evalFill.style.width = share.toFixed(1) + '%';
+      evalBar.setAttribute('aria-valuenow', String(Math.round(share)));
+      var text;
+      if (mate) {
+        var mateIn = Math.max(1, Math.ceil((100000 - Math.abs(cp)) / 2));
+        text = (cp > 0 ? 'White mates in ' : 'Black mates in ') + mateIn;
+        if (st.over) text = cp > 0 ? 'White wins' : 'Black wins';
+      } else if (Math.abs(cp) < 15) text = 'Even · 0.0';
+      else text = (cp > 0 ? 'White +' : 'Black +') + (Math.abs(cp) / 100).toFixed(1);
+      evalScore.textContent = text;
+      evalBar.setAttribute('aria-valuetext', text);
+    }
+    function buildPGN() {
+      var st = gameStatus(state, repeatCount());
+      var result = st.over ? st.result : '*';
+      var d = new Date();
+      var date = d.getFullYear() + '.' + ('0' + (d.getMonth() + 1)).slice(-2) + '.' + ('0' + d.getDate()).slice(-2);
+      var diffLabel = DIFFS.filter(function (x) { return x.depth === depth; })[0].label;
+      var headers = [
+        '[Event "SolsticeOS Chess"]',
+        '[Site "SolsticeOS"]',
+        '[Date "' + date + '"]',
+        '[White "' + (mode === 'ai' ? 'You' : 'Player 1') + '"]',
+        '[Black "' + (mode === 'ai' ? 'SolsticeOS AI (' + diffLabel + ', depth ' + depth + ')' : 'Player 2') + '"]',
+        '[Result "' + result + '"]'
+      ];
+      var parts = [];
+      for (var i = 0; i < sans.length; i += 2)
+        parts.push((i / 2 + 1) + '. ' + sans[i] + (sans[i + 1] ? ' ' + sans[i + 1] : ''));
+      parts.push(result);
+      /* wrap movetext at ~78 cols like real PGN exports */
+      var lines = [], cur = '';
+      parts.join(' ').split(' ').forEach(function (w) {
+        if (cur && cur.length + 1 + w.length > 78) { lines.push(cur); cur = w; }
+        else cur = cur ? cur + ' ' + w : w;
+      });
+      if (cur) lines.push(cur);
+      return headers.join('\n') + '\n\n' + lines.join('\n') + '\n';
+    }
+    function copyPGN() {
+      var pgn = buildPGN();
+      function done(ok) {
+        pgnBtn.textContent = ok ? 'Copied!' : 'Copy failed';
+        if (copyTimer) clearTimeout(copyTimer);
+        copyTimer = setTimeout(function () { pgnBtn.textContent = 'Copy PGN'; copyTimer = null; }, 1600);
+        if (ok) soundSeq(ctx, [[659, 0, 0.09], [880, 0.09, 0.12]]);
+        else if (ctx.notify) ctx.notify('Chess', 'Clipboard unavailable — PGN not copied.');
+      }
+      function fallback() {
+        try {
+          var ta = el('textarea');
+          ta.value = pgn;
+          ta.style.position = 'fixed'; ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          var ok = document.execCommand && document.execCommand('copy');
+          ta.remove();
+          done(!!ok);
+        } catch (e) { done(false); }
+      }
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText)
+          navigator.clipboard.writeText(pgn).then(function () { done(true); }, fallback);
+        else fallback();
+      } catch (e) { fallback(); }
+    }
+    pgnBtn.addEventListener('click', copyPGN);
 
     function repeatCount() {
       var key = positionKey(state), n = 0;
@@ -497,10 +679,22 @@
       statusEl.textContent = '';
       if (thinking) statusEl.appendChild(el('span', 'chess-thinking'));
       statusEl.appendChild(document.createTextNode(thinking ? 'AI is thinking…' : statusText(st)));
-      subEl.textContent = mode === 'ai' ? 'You play White · AI plays Black (depth 3)' : 'Two players, same device';
+      var diffLabel = DIFFS.filter(function (x) { return x.depth === depth; })[0].label;
+      subEl.textContent = mode === 'ai'
+        ? 'You play White · AI plays Black (' + diffLabel + ', depth ' + depth + ')'
+        : 'Two players, same device';
       segAI.className = mode === 'ai' ? 'on' : '';
       seg2P.className = mode === '2p' ? 'on' : '';
+      segAI.setAttribute('aria-pressed', String(mode === 'ai'));
+      seg2P.setAttribute('aria-pressed', String(mode === '2p'));
+      diffBtns.forEach(function (b) {
+        var on = +b.dataset.depth === depth;
+        b.className = on ? 'on' : '';
+        b.setAttribute('aria-pressed', String(on));
+      });
+      diffRow.style.opacity = mode === 'ai' ? '' : '.45';
       undoBtn.disabled = !sans.length;
+      renderEval(st);
 
       boardEl.textContent = '';
       var targets = {};
@@ -605,7 +799,16 @@
       states.push(state); sans.push(san);
       lastMove = m; selected = -1;
       var st = gameStatus(state, repeatCount());
-      sound(ctx, st.check ? 880 : (m.captured ? 330 : 523), st.over ? 0.35 : 0.12);
+      /* distinct cues: mate/draw sting, check ping, capture thock,
+         castle two-step, promotion rise, plain move click */
+      if (st.over && st.reason === 'checkmate')
+        soundSeq(ctx, [[523, 0, 0.14], [659, 0.13, 0.14], [784, 0.26, 0.3]]);
+      else if (st.over) soundSeq(ctx, [[440, 0, 0.16], [440, 0.2, 0.24]]);
+      else if (st.check) soundSeq(ctx, [[988, 0, 0.1], [988, 0.13, 0.16]]);
+      else if (m.captured) soundSeq(ctx, [[196, 0, 0.08], [330, 0.05, 0.12]]);
+      else if (m.castle) soundSeq(ctx, [[392, 0, 0.09], [523, 0.1, 0.13]]);
+      else if (m.promo) soundSeq(ctx, [[523, 0, 0.09], [659, 0.09, 0.09], [784, 0.18, 0.16]]);
+      else sound(ctx, 523, 0.1);
       render();
       if (st.over) {
         if (ctx.notify) ctx.notify('Chess', statusText(st));
@@ -616,10 +819,10 @@
     function scheduleAI() {
       thinking = true; render();
       var token = ++aiToken;
-      /* defer so the thinking indicator paints; depth-3 search is fast (<~300ms typical) */
+      /* defer so the thinking indicator paints; depth<=3 search is fast (<~300ms typical) */
       aiTimer = setTimeout(function () {
         if (token !== aiToken) return;
-        var m = bestMove(state, 3);
+        var m = bestMove(state, depth);
         thinking = false;
         if (m && token === aiToken) doMove(m); else render();
       }, 60);
@@ -654,7 +857,11 @@
     reset();
     return {
       el: root,
-      onClose: function () { aiToken++; if (aiTimer) clearTimeout(aiTimer); }
+      onClose: function () {
+        aiToken++;
+        if (aiTimer) clearTimeout(aiTimer);
+        if (copyTimer) clearTimeout(copyTimer);
+      }
     };
   }
 
@@ -667,27 +874,34 @@
     root.setAttribute('aria-label', 'Snake game. Use arrow keys or WASD to steer.');
     var wrap = el('div', 'snake-wrap');
     var hud = el('div', 'snake-hud');
-    var scoreEl = el('div'); var highEl = el('div'); var lenEl = el('div');
-    hud.appendChild(scoreEl); hud.appendChild(highEl); hud.appendChild(lenEl);
+    var scoreEl = el('div'); var highEl = el('div'); var lenEl = el('div'); var lvlEl = el('div');
+    hud.appendChild(scoreEl); hud.appendChild(lvlEl); hud.appendChild(highEl); hud.appendChild(lenEl);
     var stage = el('div', 'snake-stage');
     var canvas = el('canvas', 'snake-canvas');
     canvas.width = SIZE; canvas.height = SIZE;
     canvas.setAttribute('role', 'img');
     canvas.setAttribute('aria-label', 'Snake playfield');
     var overlay = el('div', 'snake-overlay');
-    stage.appendChild(canvas); stage.appendChild(overlay);
+    var banner = el('div', 'snake-banner');
+    banner.style.display = 'none';
+    banner.setAttribute('aria-live', 'polite');
+    stage.appendChild(canvas); stage.appendChild(banner); stage.appendChild(overlay);
     var controls = el('div', 'snake-controls');
     var startBtn = btn('btn btn-primary', 'Start');
     var pauseBtn = btn('btn', 'Pause');
+    var wallsBtn = btn('btn snake-walls', 'Walls: On', 'Toggle walls. On: hitting a wall ends the game. Off: the snake wraps around.');
+    wallsBtn.setAttribute('aria-pressed', 'true');
     var levelSel = el('select');
-    levelSel.setAttribute('aria-label', 'Speed level');
-    [['Slow', 190], ['Normal', 135], ['Fast', 95], ['Turbo', 65]].forEach(function (lv, i) {
-      var o = el('option', '', lv[0]); o.value = lv[1]; if (i === 1) o.selected = true;
+    levelSel.setAttribute('aria-label', 'Starting level and speed');
+    [['Level 1 · Slow', 190], ['Level 2 · Normal', 135], ['Level 3 · Fast', 95], ['Level 4 · Turbo', 65]].forEach(function (lv, i) {
+      var o = el('option', '', lv[0]); o.value = lv[1]; o.dataset.level = i + 1;
+      if (i === 1) o.selected = true;
       levelSel.appendChild(o);
     });
-    var levelLabel = el('label', '', 'Speed ');
+    var levelLabel = el('label', '', 'Start ');
     levelLabel.appendChild(levelSel);
-    controls.appendChild(startBtn); controls.appendChild(pauseBtn); controls.appendChild(levelLabel);
+    controls.appendChild(startBtn); controls.appendChild(pauseBtn);
+    controls.appendChild(wallsBtn); controls.appendChild(levelLabel);
     var dpad = el('div', 'snake-dpad');
     dpad.setAttribute('aria-label', 'Direction pad');
     var padSpec = [null, ['▲', 0, -1, 'Up'], null, ['◀', -1, 0, 'Left'], ['●', 0, 0, 'Pause or resume'], ['▶', 1, 0, 'Right'], null, ['▼', 0, 1, 'Down'], null];
@@ -700,23 +914,37 @@
       });
       dpad.appendChild(b);
     });
-    var hint = el('div', 'snake-hint', 'Arrow keys / WASD to steer · Space pauses · swipe on the board works too');
+    var hint = el('div', 'snake-hint', 'Arrow keys / WASD to steer · Space pauses · swipe works too · 5 apples = next level, faster');
     wrap.appendChild(hud); wrap.appendChild(stage); wrap.appendChild(controls);
     wrap.appendChild(dpad); wrap.appendChild(hint);
     root.appendChild(wrap);
 
     var g = canvas.getContext('2d');
-    var snake, dir, queue, food, score, high = 0, phase = 'ready', timer = null, baseMs = 135;
-    try {
-      var saved = ctx.settings && ctx.settings.get('snake.high', 0);
-      if (typeof saved === 'number') high = saved;
-    } catch (e) { /* settings optional */ }
+    var snake, dir, queue, food, score, apples = 0, high = 0, phase = 'ready',
+        timer = null, baseMs = 135, startLevel = 2,
+        walls = settingGet(ctx, 'snake.walls', true) !== false,
+        bannerTimer = null, focusTimer = null;
+    var savedHigh = settingGet(ctx, 'snake.high', 0);
+    if (typeof savedHigh === 'number') high = savedHigh;
+    /* every 5 apples = +1 level (and a speed step) on top of start level */
+    function level() { return startLevel + Math.floor(apples / 5); }
 
     function saveHigh() {
       if (score > high) {
         high = score;
-        try { if (ctx.settings) ctx.settings.set('snake.high', high); } catch (e) { /* ignore */ }
+        settingSet(ctx, 'snake.high', high);
       }
+    }
+    function showBanner(text) {
+      banner.textContent = text;
+      banner.style.display = 'block';
+      if (bannerTimer) clearTimeout(bannerTimer);
+      bannerTimer = setTimeout(function () { banner.style.display = 'none'; bannerTimer = null; }, 1400);
+    }
+    function renderWallsBtn() {
+      wallsBtn.textContent = walls ? 'Walls: On' : 'Walls: Off (wrap)';
+      wallsBtn.classList.toggle('on', walls);
+      wallsBtn.setAttribute('aria-pressed', String(walls));
     }
     function placeFood() {
       for (;;) {
@@ -726,18 +954,22 @@
     }
     function reset() {
       snake = [{ x: 9, y: 10 }, { x: 8, y: 10 }, { x: 7, y: 10 }];
-      dir = { x: 1, y: 0 }; queue = []; score = 0;
+      dir = { x: 1, y: 0 }; queue = []; score = 0; apples = 0;
+      banner.style.display = 'none';
       placeFood(); draw(); hudUpdate();
     }
     function hudUpdate() {
       scoreEl.innerHTML = ''; scoreEl.appendChild(el('span', '', 'Score'));
       scoreEl.appendChild(document.createTextNode(String(score)));
+      lvlEl.innerHTML = ''; lvlEl.appendChild(el('span', '', 'Level'));
+      lvlEl.appendChild(document.createTextNode(String(level())));
       highEl.innerHTML = ''; highEl.appendChild(el('span', '', 'Best'));
       highEl.appendChild(document.createTextNode(String(Math.max(high, score))));
       lenEl.innerHTML = ''; lenEl.appendChild(el('span', '', 'Length'));
       lenEl.appendChild(document.createTextNode(String(snake ? snake.length : 3)));
       pauseBtn.textContent = phase === 'paused' ? 'Resume' : 'Pause';
       startBtn.textContent = phase === 'running' || phase === 'paused' ? 'Restart' : 'Start';
+      renderWallsBtn();
     }
     function showOverlay(title, body, btnLabel, handler) {
       overlay.textContent = '';
@@ -749,7 +981,10 @@
       overlay.style.display = 'flex';
     }
     function hideOverlay() { overlay.style.display = 'none'; }
-    function intervalMs() { return Math.max(45, baseMs - score * 1.2); }
+    function intervalMs() {
+      /* start-level base, -14ms per level gained, plus a gentle per-apple ramp */
+      return Math.max(45, baseMs - Math.floor(apples / 5) * 14 - apples * 1.2);
+    }
     function loop() {
       stopTimer();
       timer = setInterval(tick, intervalMs());
@@ -772,9 +1007,9 @@
     }
     function gameOver() {
       phase = 'over'; stopTimer(); saveHigh(); draw(); hudUpdate();
-      sound(ctx, 196, 0.4);
-      showOverlay('Game over', 'Score ' + score + ' · Best ' + high, 'Play again');
-      if (ctx.notify) ctx.notify('Snake', 'Game over — score ' + score);
+      soundSeq(ctx, [[392, 0, 0.16], [311, 0.15, 0.16], [196, 0.3, 0.4]]);
+      showOverlay('Game over', 'Score ' + score + ' · Level ' + level() + ' · Best ' + high, 'Play again');
+      if (ctx.notify) ctx.notify('Snake', 'Game over — score ' + score + ', level ' + level());
     }
     function setDir(x, y) {
       if (phase === 'ready' || phase === 'over') { start(); }
@@ -786,13 +1021,27 @@
     function tick() {
       if (queue.length) dir = queue.shift();
       var head = { x: snake[0].x + dir.x, y: snake[0].y + dir.y };
-      if (head.x < 0 || head.y < 0 || head.x >= GRID || head.y >= GRID ||
-          snake.some(function (s) { return s.x === head.x && s.y === head.y; })) {
+      if (walls) {
+        if (head.x < 0 || head.y < 0 || head.x >= GRID || head.y >= GRID) { gameOver(); return; }
+      } else {
+        head.x = (head.x + GRID) % GRID;
+        head.y = (head.y + GRID) % GRID;
+      }
+      var eating = head.x === food.x && head.y === food.y;
+      /* the tail cell vacates this tick unless growing — chasing your own
+         tail into its old square is legal and must not kill you */
+      var body = eating ? snake : snake.slice(0, -1);
+      if (body.some(function (s) { return s.x === head.x && s.y === head.y; })) {
         gameOver(); return;
       }
       snake.unshift(head);
-      if (head.x === food.x && head.y === food.y) {
-        score += 10; saveHigh(); placeFood(); sound(ctx, 880, 0.08);
+      if (eating) {
+        var before = level();
+        score += 10; apples++; saveHigh(); placeFood();
+        if (level() > before) {
+          showBanner('Level ' + level() + '!');
+          soundSeq(ctx, [[659, 0, 0.09], [784, 0.09, 0.09], [1047, 0.18, 0.16]]);
+        } else sound(ctx, 880, 0.08);
         loop(); /* re-arm at slightly faster interval */
       } else {
         snake.pop();
@@ -816,6 +1065,12 @@
         g.beginPath(); g.moveTo(i * CELL, 0); g.lineTo(i * CELL, SIZE); g.stroke();
         g.beginPath(); g.moveTo(0, i * CELL); g.lineTo(SIZE, i * CELL); g.stroke();
       }
+      /* boundary: solid frame = lethal walls, dashed = wrap-around */
+      g.lineWidth = walls ? 6 : 2;
+      g.strokeStyle = walls ? 'rgba(232,120,80,.9)' : 'rgba(140,220,255,.55)';
+      if (!walls && g.setLineDash) g.setLineDash([8, 7]);
+      g.strokeRect(walls ? 3 : 1, walls ? 3 : 1, SIZE - (walls ? 6 : 2), SIZE - (walls ? 6 : 2));
+      if (g.setLineDash) g.setLineDash([]);
       /* food */
       var fx = food.x * CELL + CELL / 2, fy = food.y * CELL + CELL / 2;
       g.fillStyle = '#e5484d';
@@ -846,9 +1101,24 @@
 
     startBtn.addEventListener('click', function () { start(); root.focus(); });
     pauseBtn.addEventListener('click', function () { togglePause(); root.focus(); });
+    wallsBtn.addEventListener('click', function () {
+      walls = !walls;
+      settingSet(ctx, 'snake.walls', walls);
+      sound(ctx, walls ? 587 : 440, 0.07);
+      draw(); hudUpdate();
+      if (phase === 'ready')
+        showOverlay('Snake', walls
+          ? 'Eat the apples. Don’t bite yourself or the walls. Every 5 apples levels you up.'
+          : 'Eat the apples. Walls wrap around — only biting yourself ends it. Every 5 apples levels you up.',
+          'Start');
+      root.focus();
+    });
     levelSel.addEventListener('change', function () {
       baseMs = +levelSel.value;
+      var opt = levelSel.options[levelSel.selectedIndex];
+      startLevel = opt && opt.dataset.level ? +opt.dataset.level : 2;
       if (phase === 'running') loop();
+      hudUpdate();
       root.focus();
     });
     root.addEventListener('keydown', function (e) {
@@ -881,9 +1151,19 @@
     canvas.addEventListener('click', function () { root.focus(); });
 
     reset();
-    showOverlay('Snake', 'Eat the apples. Don’t bite yourself or the walls.', 'Start');
-    setTimeout(function () { try { root.focus({ preventScroll: true }); } catch (e) { root.focus(); } }, 60);
-    return { el: root, onClose: function () { stopTimer(); } };
+    showOverlay('Snake', walls
+      ? 'Eat the apples. Don’t bite yourself or the walls. Every 5 apples levels you up.'
+      : 'Eat the apples. Walls wrap around — only biting yourself ends it. Every 5 apples levels you up.',
+      'Start');
+    focusTimer = setTimeout(function () { try { root.focus({ preventScroll: true }); } catch (e) { root.focus(); } }, 60);
+    return {
+      el: root,
+      onClose: function () {
+        stopTimer();
+        if (bannerTimer) clearTimeout(bannerTimer);
+        if (focusTimer) clearTimeout(focusTimer);
+      }
+    };
   }
 
   /* ================= MINESWEEPER ================= */
@@ -916,16 +1196,61 @@
     hud.appendChild(mineCounter); hud.appendChild(faceBtn); hud.appendChild(timerEl);
     var statusEl = el('div', 'mine-status');
     statusEl.setAttribute('aria-live', 'polite');
+    var bestEl = el('div', 'mine-best');
+    var chordHintEl = el('div', 'mine-chordhint');
+    chordHintEl.setAttribute('aria-live', 'polite');
     var boardEl = el('div', 'mine-board');
     boardEl.setAttribute('role', 'grid');
     boardEl.setAttribute('aria-label', 'Minesweeper board');
-    var hint = el('div', 'snake-hint', 'Left-click reveals · right-click or long-press flags · click a number whose flags are placed to chord');
+    var hint = el('div', 'snake-hint', 'Left-click reveals · right-click or long-press flags · click a number whose flags are all placed to chord-open the rest');
     wrap.appendChild(controls); wrap.appendChild(hud); wrap.appendChild(statusEl);
+    wrap.appendChild(bestEl); wrap.appendChild(chordHintEl); /* above board: visible without scrolling */
     wrap.appendChild(boardEl); wrap.appendChild(hint);
     root.appendChild(wrap);
 
     var cfg, cells, started, over, won, revealed, flags, seconds, timer = null,
-        flagMode = false, pressTimer = null, longPressed = false;
+        flagMode = false, pressTimer = null, longPressed = false,
+        startStamp = 0, hintCells = {}, hintTimer = null;
+
+    /* best clear time per difficulty, persisted in OS settings */
+    function bestKey() { return 'minesweeper.best.' + levelSel.value; }
+    function bestTime() {
+      var v = settingGet(ctx, bestKey(), null);
+      return (typeof v === 'number' && v > 0) ? v : null;
+    }
+    function renderBest(extra) {
+      var b = bestTime();
+      var name = levelSel.value.charAt(0).toUpperCase() + levelSel.value.slice(1);
+      bestEl.textContent = (b ? '🏆 Best (' + name + '): ' + b + 's' : '🏆 No best time yet (' + name + ') — clear it to set one')
+        + (extra ? ' · ' + extra : '');
+    }
+    function flashHint(indices, message) {
+      chordHintEl.textContent = message || '';
+      hintCells = {};
+      (indices || []).forEach(function (i) { hintCells[i] = true; });
+      if (hintTimer) clearTimeout(hintTimer);
+      if (indices && indices.length) {
+        hintTimer = setTimeout(function () { hintCells = {}; hintTimer = null; render(); }, 1100);
+        render();
+      }
+    }
+    /* After a flag change, point out any number that is ready to chord. */
+    function updateChordHint() {
+      if (over || !started) { chordHintEl.textContent = ''; return; }
+      for (var i = 0; i < cells.length; i++) {
+        var cell = cells[i];
+        if (!cell.open || cell.n === 0) continue;
+        var around = neighbors(i);
+        var flagCount = around.filter(function (j) { return cells[j].flag; }).length;
+        var covered = around.filter(function (j) { return !cells[j].open && !cells[j].flag; });
+        if (flagCount === cell.n && covered.length) {
+          flashHint(covered, 'Chord ready: click the ' + cell.n + ' to open its ' +
+            covered.length + ' remaining square' + (covered.length === 1 ? '' : 's') + '.');
+          return;
+        }
+      }
+      chordHintEl.textContent = '';
+    }
 
     function neighbors(i) {
       var c = i % cfg.cols, r = (i / cfg.cols) | 0, out = [];
@@ -944,9 +1269,13 @@
       for (var i = 0; i < cfg.cols * cfg.rows; i++)
         cells.push({ mine: false, open: false, flag: false, n: 0, boom: false, wrong: false });
       started = false; over = false; won = false; revealed = 0; flags = 0; seconds = 0;
+      startStamp = 0; hintCells = {};
+      if (hintTimer) { clearTimeout(hintTimer); hintTimer = null; }
+      chordHintEl.textContent = '';
       stopTimer();
       faceBtn.textContent = '🙂';
       statusEl.textContent = 'Click any square — the first click is always safe.';
+      renderBest();
       render();
     }
     function plantMines(safe) {
@@ -970,6 +1299,7 @@
       cells.forEach(function (cell, i) {
         var b = btn('mine-cell');
         b.style.width = cfg.cell + 'px';
+        b.style.height = cfg.cell + 'px'; /* apps.css .mine-cell height is a fixed var; keep square */
         b.style.fontSize = Math.round(cfg.cell * 0.55) + 'px';
         var label = 'Row ' + (((i / cfg.cols) | 0) + 1) + ' column ' + ((i % cfg.cols) + 1);
         if (cell.open) {
@@ -979,11 +1309,12 @@
           else if (cell.n > 0) { b.textContent = cell.n; b.classList.add('mine-n' + cell.n); label += ' ' + cell.n; }
           else label += ' empty';
         } else {
-          b.classList.add('hidden');
+          b.classList.add('covered'); /* NOT 'hidden': os.css .hidden{display:none!important} */
           if (cell.flag) { b.textContent = cell.wrong ? '🚩✕' : '🚩'; label += cell.wrong ? ' wrong flag' : ' flagged'; }
           else if (over && cell.mine && !won) { b.textContent = '💣'; label += ' mine'; }
           else label += ' covered';
         }
+        if (hintCells[i]) b.classList.add('hintflash');
         b.setAttribute('aria-label', label);
         b.addEventListener('click', function () { onCell(i); });
         b.addEventListener('contextmenu', function (e) { e.preventDefault(); toggleFlag(i); });
@@ -1004,6 +1335,7 @@
       flags += cells[i].flag ? 1 : -1;
       sound(ctx, cells[i].flag ? 740 : 587, 0.06);
       render();
+      updateChordHint();
     }
     function reveal(i) { /* iterative flood fill */
       var stack = [i];
@@ -1017,12 +1349,21 @@
     }
     function endGame(win, boomIdx) {
       over = true; won = win; stopTimer();
+      chordHintEl.textContent = ''; hintCells = {};
+      if (hintTimer) { clearTimeout(hintTimer); hintTimer = null; }
       if (win) {
         cells.forEach(function (cell) { if (cell.mine && !cell.flag) { cell.flag = true; flags++; } });
+        /* real elapsed time (the 1s counter can still read 0 on a fast clear) */
+        var elapsed = startStamp ? Math.max(1, Math.round((Date.now() - startStamp) / 1000)) : Math.max(1, seconds);
+        seconds = elapsed;
+        var prevBest = bestTime();
+        var isBest = prevBest == null || elapsed < prevBest;
+        if (isBest) settingSet(ctx, bestKey(), elapsed);
         faceBtn.textContent = '😎';
-        statusEl.textContent = 'You win! Cleared in ' + seconds + 's.';
-        sound(ctx, 1047, 0.35);
-        if (ctx.notify) ctx.notify('Minesweeper', 'Cleared in ' + seconds + ' seconds.');
+        statusEl.textContent = 'You win! Cleared in ' + elapsed + 's.' + (isBest ? ' New best time! 🏆' : '');
+        renderBest(isBest ? 'just set!' : null);
+        soundSeq(ctx, [[784, 0, 0.12], [988, 0.11, 0.12], [1319, 0.22, 0.3]]);
+        if (ctx.notify) ctx.notify('Minesweeper', 'Cleared in ' + elapsed + ' seconds.' + (isBest ? ' New best time!' : ''));
       } else {
         cells[boomIdx].boom = true;
         cells.forEach(function (cell) { if (cell.flag && !cell.mine) cell.wrong = true; });
@@ -1039,7 +1380,7 @@
       var cell = cells[i];
       if (cell.flag || cell.open) return;
       if (!started) {
-        started = true; plantMines(i);
+        started = true; startStamp = Date.now(); plantMines(i);
         statusEl.textContent = 'Good luck — ' + cfg.mines + ' mines hidden.';
         timer = setInterval(function () {
           seconds = Math.min(999, seconds + 1);
@@ -1055,7 +1396,24 @@
       var cell = cells[i];
       var around = neighbors(i);
       var flagCount = around.filter(function (j) { return cells[j].flag; }).length;
-      if (flagCount !== cell.n) return;
+      var covered = around.filter(function (j) { return !cells[j].open && !cells[j].flag; });
+      if (flagCount !== cell.n) {
+        /* chord hint: say exactly what's missing and flash the squares */
+        if (flagCount < cell.n) {
+          var need = cell.n - flagCount;
+          flashHint(covered, 'Chord hint: this ' + cell.n + ' needs ' + need + ' more flag' +
+            (need === 1 ? '' : 's') + ' around it (' + flagCount + ' placed) — then click it to open the rest.');
+        } else {
+          flashHint(around.filter(function (j) { return cells[j].flag; }),
+            'Chord hint: too many flags around this ' + cell.n + ' (' + flagCount + ' placed) — one of them is wrong.');
+        }
+        sound(ctx, 330, 0.07);
+        return;
+      }
+      if (!covered.length) {
+        chordHintEl.textContent = 'Nothing left to chord around this ' + cell.n + '.';
+        return;
+      }
       for (var k = 0; k < around.length; k++) {
         var j = around[k];
         if (!cells[j].open && !cells[j].flag) {
@@ -1063,6 +1421,8 @@
           reveal(j);
         }
       }
+      chordHintEl.textContent = '';
+      soundSeq(ctx, [[587, 0, 0.06], [880, 0.06, 0.09]]);
       render(); checkWin();
     }
     function onCell(i) {
@@ -1086,7 +1446,11 @@
     reset();
     return {
       el: root,
-      onClose: function () { stopTimer(); if (pressTimer) clearTimeout(pressTimer); }
+      onClose: function () {
+        stopTimer();
+        if (pressTimer) clearTimeout(pressTimer);
+        if (hintTimer) clearTimeout(hintTimer);
+      }
     };
   }
 

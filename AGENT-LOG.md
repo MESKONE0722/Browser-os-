@@ -230,3 +230,41 @@ Gate: clickthrough 42/42 PASS (24 apps, every button, zero console
 errors/warnings/pageerrors), logic 20/20, mobile-a11y 51/51. Pushing
 SolsticeOS to main, deleting Round 1 stale files. Work continues after
 push per Noel: deeper polish/testing passes through the 8-hour budget.
+
+## Second passes (continuous work, Noel's order)
+
+After the gate-green push, deeper passes ran in parallel with exclusive
+file ownership: Designer 1 visual polish (css/os.css + css/apps.css);
+Quality 1 adversarial review (QUALITY-REVIEW-2.md); Frontend 4 media
+deepening (Browser tabs, Paint text/fill/recents/sizes, Photos
+slideshow/favorites/rotate, Music queue/repeat/shuffle); Backend 3 sky
+weather moods/aurora/birds/moon phase; Frontend 2 Files copy/cut/paste +
+drag-drop + Trash, Editor markdown preview, Notes export/sort, Tasks
+priorities/recurring; Frontend 6 games deepening (Chess difficulty
+depth 1/2/3 + eval bar + PGN copy + move sounds fixed, Snake walls
+toggle/levels, Minesweeper best times/chord hint — and a live bug found:
+covered cells used class `hidden`, colliding with the shell's
+`.hidden{display:none!important}`, so the board was invisible; renamed
+to `covered`). Adversarial-fix push: DAW clap gain, spreadsheet store
+overwrite guard, Files breadcrumbs, session sequencing, reduce motion,
+dialog focus, masked password prompts, CSV formula guard, FS save-error
+toast, accent reset, lock stops audio. Still running: Tester 1
+clickthrough coverage, Frontend 5 apps-d deepening, Frontend 3 apps-b
+deepening.
+
+## Extra agents (beyond 18) — app visibility + Whiteboard
+
+2026-12-30 ~22:11 EST: Noel asked for a whiteboard app, then reported he
+only sees about 8 apps and asked for more agents to help. Diagnosis:
+desktop/dock defaults pin 8 apps each; the other 16+ lived only in a
+launcher with non-obvious entry points on a phone. Three extra agents
+spawned:
+
+| # | Role | Ownership |
+|---|------|-----------|
+| 19 | Frontend 7 | js/whiteboard.js — Whiteboard app #25 (pen/marker/highlighter/eraser, shapes, text, sticky notes, pan/zoom, undo/redo, save boards to FS, PNG export) |
+| 20 | Frontend 8 | js/core.js + css/os.css — ALL apps on desktop grid (scrollable on phone), labeled dock "Apps" launcher button + overflow, obvious full launcher, first-run hint |
+| 21 | Tester 4 | tests/app-visibility.mjs — mobile 390x844 + desktop gate: every registered app visible/tappable on desktop, dock Apps button, launcher complete, returning-user old-pins case |
+
+Lead wires index.html (whiteboard script tag, app count, topbar label),
+integrates, re-runs gates, pushes, verifies live.
