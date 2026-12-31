@@ -2580,3 +2580,349 @@ body[data-phase="dawn"] #topbar, body[data-phase="dusk"] #topbar {
 @media (max-width: 720px) {
   .desktop-icon-label { overflow-wrap: normal; word-break: normal; }
 }
+
+/* ==========================================================================
+   A11Y PASS — focus, contrast, targets, labels, motion, forced-colors.
+   Additive overrides only (appended last, wins cascade); no renames.
+   Measured worst-sky-band (glass stacked over top/mid/horizon, cloudy auto):
+   desktop label ink was 3.72 dawn / 4.55 day; --ink-faint text was <4.5 on
+   every glass surface. Fixes below stack the label/tooltip glass like
+   .desktop-head already does, and lift dim/faint ink mixes.
+   ========================================================================== */
+
+/* ---- tokens: dim/faint were the contrast failures, not ink itself ---- */
+:root {
+  --ink-dim: color-mix(in srgb, var(--ink) 87%, transparent);
+  --ink-faint: color-mix(in srgb, var(--ink) 76%, transparent);
+  --ring: 0 0 0 3px color-mix(in srgb, var(--accent) 58%, transparent);
+  --glass-border: color-mix(in srgb, var(--ink) 34%, transparent);
+  --line: color-mix(in srgb, var(--ink) 22%, transparent);
+}
+
+/* ---- focus: opaque ink outline (≥ text contrast on any glass) + accent
+   halo. The old ring was 34%-alpha accent only, outline:none — invisible
+   on bright dawn horizon and on range inputs (box-shadow:none there). ---- */
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+  box-shadow: var(--ring);
+}
+input[type="range"]:focus-visible, .slider:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 4px;
+  box-shadow: var(--ring);
+}
+label.switch input:focus-visible + .switch-track {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+  box-shadow: var(--ring);
+}
+.launcher-search:focus-visible, #launcher-search:focus-visible,
+.field input:focus-visible, .field select:focus-visible,
+.field textarea:focus-visible, input.input:focus-visible,
+select.input:focus-visible, textarea.input:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+/* scroll containers must not clip the ring */
+#desktop-icons { padding: 6px 6px 18px; scroll-padding: 10px; }
+.launcher-body, .launcher-scroll { scroll-padding: 10px; }
+.win-body, .sidebar, .dialog-card, #login { scroll-padding: 10px; }
+.dock-btn:focus-visible { transform: translateY(-2px) scale(1.04); }
+
+/* ---- contrast: stack glass on the two single-layer text surfaces ---- */
+.desktop-icon-label, .desktop-icon > span:last-child {
+  background:
+    linear-gradient(var(--glass), var(--glass)),
+    var(--glass);
+  text-shadow: none;
+}
+html[data-phase="dawn"] .desktop-icon-label, html[data-phase="dusk"] .desktop-icon-label,
+body[data-phase="dawn"] .desktop-icon-label, body[data-phase="dusk"] .desktop-icon-label {
+  background:
+    linear-gradient(var(--glass), var(--glass)),
+    linear-gradient(var(--glass), var(--glass)),
+    var(--glass);
+  text-shadow: none;
+}
+.dock-btn::after, .dock-label {
+  background:
+    linear-gradient(var(--glass), var(--glass)),
+    var(--glass);
+}
+/* date/boot hint sit directly on sky: give them the label pill treatment */
+.login-clock > div:last-child, .login-date, .boot-hint, .boot-tag {
+  display: inline-block;
+  padding: 3px 14px;
+  border-radius: var(--r-pill);
+  color: var(--ink);
+  background:
+    linear-gradient(var(--glass), var(--glass)),
+    var(--glass);
+  text-shadow: none;
+}
+.boot-tag { font-size: 15px; font-weight: 550; }
+.login-clock { text-shadow: 0 2px 18px color-mix(in srgb, var(--glass) 80%, transparent); }
+/* placeholders/hints/shortcuts use faint — now 76% ink, keep weight up */
+.field-hint, .menu-shortcut, .menu-item kbd { font-weight: 550; }
+::placeholder { opacity: 1; } /* Firefox dims placeholders by default */
+
+/* ---- touch targets ≥40px shell-wide (44 where the shell has room) ---- */
+.topbar-item, .topbar-btn, .topbar-logo, .sky-pill { min-height: 40px; }
+button.topbar-avatar { width: 40px; height: 40px; min-height: 40px; }
+.win-titlebar { height: 48px; }
+.win-btn { width: 40px; height: 40px; }
+.menu-item, .menu > button, #context-menu > button { min-height: 40px; }
+.toast-close { width: 40px; height: 40px; margin: -8px -8px -8px 0; }
+.login-links button, .login-alt button { min-height: 44px; padding-inline: 8px; }
+.login-actions .btn, .login-actions .btn-ghost { min-height: 44px; }
+.dialog-actions .btn { min-height: 44px; }
+.launcher-foot .btn, .launcher-foot .btn-small { min-height: 40px; }
+#dock[data-size="s"], html[data-dock-size="s"] #dock,
+body[data-dock-size="s"] #dock { --dock-btn-size: 44px; --dock-h: 64px; }
+.dock-btn { min-width: 44px; min-height: 44px; }
+.dock-apps { min-height: 48px; }
+/* shared primitives (dialogs/login/launcher compose these) */
+.btn { min-height: 40px; }
+.btn-icon { width: 40px; height: 40px; min-height: 40px; }
+.btn-small { min-height: 36px; }
+.btn-small.btn-icon { width: 36px; height: 36px; min-height: 36px; }
+.chip { min-height: 38px; }
+.seg button, .seg-btn { min-height: 40px; }
+.sidebar-item { min-height: 40px; }
+.check-row, .radio-row { min-height: 40px; }
+.field input, .field select, input.input, select.input { min-height: 44px; }
+input[type="checkbox"], input[type="radio"] { width: 20px; height: 20px; }
+/* switch/slider: keep the visual track, grow the hit area around it */
+.switch::before {
+  content: "";
+  position: absolute;
+  inset: -8px -2px;
+}
+label.switch { min-height: 44px; align-items: center; }
+label.switch::before { content: none; }
+input[type="range"], .slider { height: 40px; }
+.slider-row { min-height: 44px; }
+/* disabled: still visibly off, no longer near-invisible */
+.btn:disabled, .btn.disabled, .menu-item:disabled, .menu-item.disabled,
+.switch:disabled, input[type="range"]:disabled { opacity: 0.58; }
+
+/* ---- desktop/launcher labels: never break mid-word, never clip line 2.
+   "Minesweeper"/"Spreadsheet" fit one line in a 104px column at 12px;
+   two-word names wrap at the space inside a 112px row. ---- */
+.desktop-grid {
+  grid-template-columns: repeat(auto-fill, minmax(104px, 118px));
+  grid-auto-rows: 112px;
+}
+.desktop-icon { gap: 6px; padding: 8px 2px 6px; }
+.desktop-icon-label, .desktop-icon > span:last-child {
+  max-width: 100%;
+  padding: 2px 7px;
+  font-size: 12px;
+  line-height: 1.3;
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: none;
+  text-wrap: balance;
+}
+.launcher-app-label, .launcher-app > span:last-child {
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: none;
+  text-wrap: balance;
+}
+.desktop-icon.selected .desktop-icon-label,
+.desktop-icon[aria-selected="true"] .desktop-icon-label { font-weight: 700; }
+
+/* ---- scroll affordances: visible thumb, not hover-only ---- */
+* { scrollbar-color: color-mix(in srgb, var(--ink) 45%, transparent)
+      color-mix(in srgb, var(--ink) 10%, transparent); }
+*::-webkit-scrollbar { width: 10px; height: 10px; }
+*::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--ink) 42%, transparent);
+}
+*::-webkit-scrollbar-track {
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+#dock { scrollbar-width: none; } /* dock keeps its mask-fade affordance */
+
+/* ---- 200% zoom / narrow desktop: topbar sheds before it clips ---- */
+@media (max-width: 900px) {
+  #topbar-status, .topbar-status { display: none !important; }
+  .topbar-active-app, .topbar-app-name, .topbar-app {
+    max-width: 20vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .desktop-head { max-width: none; }
+  .apps-hint { flex-wrap: wrap; }
+  .apps-hint-ok { margin-left: auto; }
+}
+@media (max-width: 720px) {
+  .btn-small, .chip { min-height: 40px; }
+  .btn-small.btn-icon { width: 40px; height: 40px; min-height: 40px; }
+  .toast-close { width: 40px; height: 40px; }
+  button.topbar-avatar { width: 40px; height: 40px; min-height: 40px; }
+  .desktop-grid { grid-template-columns: repeat(4, 1fr); grid-auto-rows: 110px; }
+  .desktop-icon-label { max-width: 100%; padding: 2px 6px; font-size: 11.5px; }
+  .win-titlebar { height: 52px; }
+  .win-btn { width: 42px; height: 42px; }
+}
+
+/* ---- reduced motion: Settings class gets the same full coverage as the
+   media query (pseudos, scroll, hover transforms) ---- */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto !important; }
+  .dock-btn:hover, .dock-btn:focus-visible, .desktop-icon:hover .desktop-icon-art,
+  .launcher-app:hover, .launcher-app:hover .launcher-art, .user-card:hover,
+  .login-user:hover, button.card:hover { transform: none; }
+}
+html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after,
+body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after,
+html[data-reduce-motion="true"] *, html[data-reduce-motion="true"] *::before,
+html[data-reduce-motion="true"] *::after,
+body[data-reduce-motion="true"] *, body[data-reduce-motion="true"] *::before,
+body[data-reduce-motion="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+html.reduce-motion .dock-btn:hover, html.reduce-motion .desktop-icon:active,
+html.reduce-motion .launcher-app:hover, html.reduce-motion .user-card:hover,
+body.reduce-motion .dock-btn:hover, body.reduce-motion .desktop-icon:active,
+body.reduce-motion .launcher-app:hover, body.reduce-motion .user-card:hover {
+  transform: none;
+}
+
+/* ---- prefers-contrast: firmer borders, dim/faint collapse to ink ---- */
+@media (prefers-contrast: more) {
+  :root {
+    --ink-dim: var(--ink);
+    --ink-faint: var(--ink);
+    --glass-border: color-mix(in srgb, var(--ink) 60%, transparent);
+    --glass-border-strong: var(--ink);
+    --line: color-mix(in srgb, var(--ink) 45%, transparent);
+  }
+  :focus-visible { outline-width: 3px; }
+  .desktop-icon-label, .dock-btn::after, .dock-label {
+    background:
+      linear-gradient(var(--glass), var(--glass)),
+      linear-gradient(var(--glass), var(--glass)),
+      var(--glass);
+  }
+}
+
+/* ---- forced colors (Windows HC): system palette, opaque surfaces,
+   Highlight focus/selection, no blur/shadow dependence ---- */
+@media (forced-colors: active) {
+  #sky-canvas { opacity: 0.15; }
+  .glass, .glass-strong, #topbar, #dock, .launcher-panel, .menu,
+  #context-menu, .toast, .login-card, .dialog-card, .win, .desktop-head,
+  .apps-hint, .desktop-icon-label, .dock-btn::after, .dock-label,
+  .desktop-icon-art, .launcher-art, .login-clock > div:last-child,
+  .boot-hint, .boot-tag {
+    background: Canvas;
+    color: CanvasText;
+    border: 1px solid ButtonText;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    text-shadow: none;
+  }
+  #topbar, #dock, .win-titlebar, .launcher-foot { border-bottom: 1px solid ButtonText; }
+  button, .btn, .chip, .seg button, .menu-item, .menu > button,
+  .desktop-icon, .launcher-app, .dock-btn, .topbar-item, .login-user {
+    color: ButtonText;
+  }
+  .btn-primary, .dock-apps, .apps-hint-ok, .apps-hint-art,
+  .desktop-head-count, .launcher-count {
+    background: Highlight;
+    color: HighlightText;
+    border: 1px solid Highlight;
+    box-shadow: none;
+  }
+  a { color: LinkText; }
+  :focus-visible {
+    outline: 3px solid Highlight;
+    outline-offset: 2px;
+    box-shadow: none;
+  }
+  .desktop-icon.selected, .desktop-icon[aria-selected="true"],
+  .launcher-app.selected, .dock-btn.active, .dock-btn[aria-current="true"],
+  .chip.active, .chip[aria-pressed="true"], .seg button[aria-pressed="true"],
+  .seg button[aria-selected="true"], .menu-item:hover, .menu > button:hover,
+  .login-user.selected, .list-row.selected, .sidebar-item.active {
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+  .dock-dot, .desktop-pin-dot { background: Highlight; box-shadow: none; }
+  .field input, .field select, .field textarea, .launcher-search,
+  input.input, select.input, textarea.input {
+    background: Field;
+    color: FieldText;
+    border: 1px solid ButtonText;
+  }
+  ::placeholder { color: GrayText; }
+  .btn:disabled, .menu-item:disabled, button:disabled { color: GrayText; opacity: 1; }
+  * { scrollbar-color: auto; }
+}
+
+/* ---- Visibility-2 nits ---- */
+/* (1) hint banner must not cover the last grid row, even scrolled to the
+   bottom: reserve banner-height clearance inside the scroll area */
+#desktop-icons { scroll-padding-bottom: 116px; }
+.desktop-grid { padding-bottom: 104px; }
+/* (2) launcher panel: 7 stacked glass layers (α≈0.996 at default 0.55)
+   so desktop icons/banner no longer ghost through; lighter blur too */
+.launcher-panel {
+  background:
+    linear-gradient(var(--glass), var(--glass)),
+    linear-gradient(var(--glass), var(--glass)),
+    linear-gradient(var(--glass), var(--glass)),
+    linear-gradient(var(--glass), var(--glass)),
+    linear-gradient(var(--glass), var(--glass)),
+    linear-gradient(var(--glass), var(--glass)),
+    var(--glass);
+  -webkit-backdrop-filter: blur(8px) saturate(1.2);
+  backdrop-filter: blur(8px) saturate(1.2);
+}
+@media (max-width: 720px) {
+  #desktop-icons { scroll-padding-bottom: 148px; }
+  .desktop-grid { padding-bottom: 136px; }
+  /* (4) short header hint stays on phone (full text remains for AT;
+     only the painted copy is shortened) */
+  .desktop-head-hint {
+    display: block;
+    flex-basis: 100%;
+    font-size: 0;
+    color: var(--ink-dim);
+  }
+  .desktop-head-hint::after {
+    content: "Scroll, or tap Apps in the dock to search.";
+    font-size: 12.5px;
+  }
+}
+@media (forced-colors: active) {
+  .glass, .glass-strong, #topbar, #dock, .launcher-panel, .menu,
+  #context-menu, .toast, .login-card, .dialog-card, .win, .desktop-head,
+  .apps-hint, .desktop-icon-label, .dock-btn::after, .dock-label,
+  .desktop-icon-art, .launcher-art {
+    background-image: none;
+    background-color: Canvas;
+  }
+  /* keep the Highlight/HighlightText pair intact — UA adjustment was
+     painting the label text as a white box on Highlight */
+  .btn-primary, .dock-apps, .apps-hint-ok, .apps-hint-art,
+  .desktop-head-count, .launcher-count {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+  .dock-apps-label { color: HighlightText; }
+}
+/* login/boot: never clip the top when content exceeds the viewport
+   (200% zoom, short windows) — safe centering falls back to start */
+#login, #boot { justify-content: safe center; }

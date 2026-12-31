@@ -295,3 +295,8 @@ Lead integrates each verified increment and pushes to GitHub.
 
 Privacy: owner name removed at owner's request from this log and all
 repo files. Standing rule: no personal names in any pushed file.
+History plan (owner decision): at project completion, rewrite history
+(fresh orphan history or filter) so no commit contains the owner's
+name, force-push the final clean history, and verify. Not before
+completion. Current files stay scrubbed in the meantime; full-tree
+case-insensitive grep must return zero before every push.
