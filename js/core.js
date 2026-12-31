@@ -44,7 +44,7 @@
       document.addEventListener('keydown', onKey);
       back.addEventListener('pointerdown', function (e) { if (e.target === back) done(null); });
       build(card, done);
-      var f = card.querySelector('input,button.btn-primary,button');
+      var f = card.querySelector('input') || card.querySelector('[data-x=cancel]') || card.querySelector('button');
       if (f) f.focus();
     });
   }
@@ -165,19 +165,25 @@
     if (dock) dock.dataset.size = Sol.Settings.get('dock.size', 'm');
     var accent = Sol.Settings.get('accent', null);
     if (accent) document.documentElement.style.setProperty('--accent', accent);
+    else document.documentElement.style.removeProperty('--accent');
+    var rm = !!Sol.Settings.get('reduceMotion', false);
+    document.documentElement.classList.toggle('reduce-motion', rm);
+    if (Sol.Sky && Sol.Sky.setReducedMotion) Sol.Sky.setReducedMotion(rm);
     document.documentElement.style.setProperty('--glass-alpha', String(Sol.Settings.get('glass', 0.55)));
     if (Sol.Audio && Sol.Audio.setVolume) Sol.Audio.setVolume(Sol.Settings.get('volume', 0.8));
     tickClock();
   }
+  var skyWired = false, applySkySettings = function () {};
   function wireSky() {
-    if (!Sol.Sky) return;
-    var apply = function () {
+    if (!Sol.Sky || skyWired) { if (Sol.Sky) applySkySettings(); return; }
+    skyWired = true;
+    applySkySettings = function () {
       if (Sol.Settings.get('sky.mode', 'auto') === 'manual') Sol.Sky.setOverride(Number(Sol.Settings.get('sky.hour', 12)));
       else Sol.Sky.setOverride(null);
       if (Sol.Sky.setSpeed) Sol.Sky.setSpeed(Number(Sol.Settings.get('sky.speed', 1)));
     };
-    Sol.Settings.onChange(function (key) { if (key.indexOf('sky.') === 0) apply(); });
-    apply();
+    Sol.Settings.onChange(function (key) { if (key.indexOf('sky.') === 0) applySkySettings(); });
+    applySkySettings();
     if (Sol.Sky.onChange) Sol.Sky.onChange(updateSkyPill);
     updateSkyPill();
   }
@@ -398,6 +404,12 @@
     Sol.Settings.init(username);
     return Promise.resolve(Sol.FS.init(username)).then(function () {
       seedSkyPhotos();
+      if (Sol.FS.onChange && !enterDesktop._fsWired) {
+        enterDesktop._fsWired = true;
+        Sol.FS.onChange(function (ev) {
+          if (ev && ev.type === 'save-error') notify('Storage full', 'A save could not be written. Free up space in Files.');
+        });
+      }
       $('#login').hidden = true;
       $('#desktop').hidden = false;
       if (!wm) {
@@ -423,12 +435,21 @@
     renderLoginUsers();
     tickClock();
   }
-  function lock() { hideMenus(); hideLauncher(); showLogin(); }
+  function lock() { hideMenus(); hideLauncher(); if (Sol.Audio && Sol.Audio.stopAll) Sol.Audio.stopAll(); showLogin(); }
   function logout() {
     hideMenus(); hideLauncher();
-    if (wm && wm.closeAll) wm.closeAll(true);
-    desktopOwner = null; currentUser = null;
-    Promise.resolve(Sol.Auth.logout()).then(showLogin, showLogin);
+    var finish = function () {
+      desktopOwner = null; currentUser = null;
+      if (Sol.Audio && Sol.Audio.stopAll) Sol.Audio.stopAll();
+      Promise.resolve(Sol.Auth.logout()).then(showLogin, showLogin);
+    };
+    if (wm && wm.closeAll) {
+      Promise.resolve(wm.closeAll()).then(function (closed) {
+        var remaining = wm.list ? wm.list().length : 0;
+        if (remaining > 0) { notify('Logout cancelled', 'A window asked to stay open (unsaved work).'); return; }
+        finish();
+      }, finish);
+    } else finish();
   }
   Sol.lock = lock; Sol.logout = logout;
 

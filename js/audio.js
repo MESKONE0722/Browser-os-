@@ -217,10 +217,10 @@
         var env = ctx.createGain();
         env.gain.setValueAtTime(0.0001, t);
         [0, 0.018, 0.036].forEach(function (off) {
-          env.gain.exponentialRampToValueAtTime(0.5 * g, t + off + 0.004);
-          env.gain.exponentialRampToValueAtTime(0.08 * g, t + off + 0.016);
+          env.gain.exponentialRampToValueAtTime(Math.max(0.0001, 0.5 * g), t + off + 0.004);
+          env.gain.exponentialRampToValueAtTime(Math.max(0.0001, 0.08 * g), t + off + 0.016);
         });
-        env.gain.exponentialRampToValueAtTime(0.34 * g, t + 0.05);
+        env.gain.exponentialRampToValueAtTime(Math.max(0.0001, 0.34 * g), t + 0.05);
         env.gain.exponentialRampToValueAtTime(0.0001, t + 0.24);
         src.connect(f); f.connect(env); env.connect(dest);
         track(ctx, src);

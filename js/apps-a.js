@@ -293,9 +293,16 @@
           }
         } else if (typeof p === 'string' && p) {
           var parts = p.split('/').filter(Boolean);
-          return parts.map(function (name, i) {
-            return { id: i === parts.length - 1 ? id : null, name: name, type: 'folder' };
+          var rootNode = fsRoot(fs);
+          var chain2 = rootNode ? [rootNode] : [];
+          var cur2 = rootNode;
+          parts.forEach(function (name) {
+            var kids = cur2 ? fsChildren(fs, cur2.id) : [];
+            var next = kids.filter(function (k) { return k.name === name; })[0];
+            if (next) { chain2.push(next); cur2 = next; }
+            else chain2.push({ id: null, name: name, type: 'folder' });
           });
+          return chain2;
         }
       } catch (e) { /* fall through */ }
     }

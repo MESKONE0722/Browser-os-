@@ -1008,9 +1008,9 @@
       var pwBtn = document.createElement('button');
       pwBtn.type = 'button'; pwBtn.className = 'btn'; pwBtn.textContent = 'Change password…';
       pwBtn.addEventListener('click', function () {
-        promptDlg({ title: 'Change password', label: 'Current password' }).then(function (oldPass) {
+        promptDlg({ title: 'Change password', label: 'Current password', password: true }).then(function (oldPass) {
           if (oldPass == null) return null;
-          return promptDlg({ title: 'Change password', label: 'New password (at least 4 characters)' })
+          return promptDlg({ title: 'Change password', label: 'New password (at least 4 characters)', password: true })
             .then(function (newPass) {
               if (newPass == null) return null;
               if (String(newPass).length < 4) { notify(ctx, 'Account', 'New password needs at least 4 characters.'); return null; }
@@ -1038,7 +1038,7 @@
       deleteBtn.setAttribute('data-destructive', '1');
       deleteBtn.innerHTML = icon('trash', 16) + ' Delete account…';
       deleteBtn.addEventListener('click', function () {
-        promptDlg({ title: 'Delete account', label: 'Enter your password to delete ' + me }).then(function (pass) {
+        promptDlg({ title: 'Delete account', label: 'Enter your password to delete ' + me, password: true }).then(function (pass) {
           if (pass == null) return null;
           return confirmDlg({
             title: 'Delete ' + me + '?',

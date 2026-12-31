@@ -1378,7 +1378,7 @@
     if (cur !== '' || row.length) { row.push(cur); rows.push(row); }
     return rows;
   }
-  function csvEscape(v) {
+  function csvEscape(v) { if (/^[=+\-@]/.test(String(v))) v = "'" + v;
     v = String(v == null ? '' : v);
     return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
   }
@@ -1551,7 +1551,7 @@
     });
     async function refreshLoad() {
       var files = await fsListFiles(ctx, 'Documents');
-      var sheets = files.filter(function (f) { return /\.(json|csv)$/i.test(f.name); });
+      var sheets = files.filter(function (f) { return /\.(json|csv)$/i.test(f.name) && !/^(Notes|Tasks|Mail)\.json$/i.test(f.name); });
       loadSel.textContent = '';
       if (!sheets.length) { var o = h('option', '', '(no sheets in Documents)'); o.value = ''; loadSel.append(o); return; }
       sheets.forEach(function (f) { var o = h('option', '', f.name); o.value = f.name; loadSel.append(o); });
@@ -1580,7 +1580,8 @@
       if (/\.csv$/i.test(name)) { importCSV(content, 'Imported CSV Documents/' + name + '.'); nameInput.value = name.replace(/\.csv$/i, '.json'); return; }
       try {
         var parsed = JSON.parse(content);
-        loadData(parsed.cells || parsed, 'Loaded Documents/' + name + '.');
+        if (!parsed || typeof parsed !== 'object' || !(parsed.cells && typeof parsed.cells === 'object')) { status.textContent = name + ' is not a sheet file — not loaded.'; return; }
+        loadData(parsed.cells, 'Loaded Documents/' + name + '.');
         nameInput.value = name;
       } catch (e) { status.textContent = name + ' is not a valid sheet file.'; }
     });
