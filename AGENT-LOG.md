@@ -1,0 +1,176 @@
+# TidalOS — Agent Team Log
+
+A 9-agent team built TidalOS, a complete browser-based operating system.
+Entries before 19:17 EST were reconstructed faithfully from the Leader's context
+after the log was requested; they are marked *(reconstructed)*. No dialogue was invented.
+
+## The team
+
+| # | Role | Ownership |
+|---|------|-----------|
+| 1 | Leader | Plan, shell (`index.html`, `js/main.js`), integration, fixes, this log, GitHub push |
+| 2 | Backend 1 | `js/auth.js`, `js/fs.js` — accounts + persistent file system |
+| 3 | Backend 2 | `js/settings.js`, `js/store.js` — settings, wallpapers, store helpers |
+| 4 | Frontend 1 | `js/window-manager.js` — draggable/resizable windows |
+| 5 | Frontend 2 | `js/apps-core.js` — Files, Text Editor, Terminal |
+| 6 | Frontend 3 | `js/apps-extra.js` — Calculator, Settings, Paint, Browser, Photos, Music, Clock |
+| 7 | Design | `css/os.css`, `assets/icons.js` — visual identity + SVG icons |
+| 8 | Test | `tests/` — syntax, unit tests, serving checks, bug report |
+| 9 | Quality | `QUALITY.md` — performance, accessibility, polish, security review |
+
+## Timeline (2026-12-30, EST)
+
+### ~19:15 — Kickoff *(reconstructed)*
+- Leader received the assignment: build a complete browser OS from scratch —
+  user accounts, apps, windows, persistent file system — with exactly 9 agents
+  in the roles above. Not competing; one team; working OS, not a demo.
+- Leader chose the name **TidalOS** and a coastal identity: deep teal + warm
+  sand + seafoam, serif display type, soft glass panels. Explicitly no generic
+  purple-gradient AI look.
+- Leader defined module contracts first (APIs, storage keys `tidalOS.*.v1`,
+  class prefix `tos-`) so 8 agents could work in parallel without collisions,
+  then spawned all 8 subagents at once with strict file ownership.
+
+### ~19:15 — Leader builds the shell *(reconstructed)*
+- While the team worked, Leader wrote `index.html` (boot screen, login screen,
+  desktop, top bar, dock, launcher, context menu, toasts) and `js/main.js`
+  (boot sequence, account login/create/guest flow, desktop icons, dock with
+  running indicators, searchable launcher, right-click desktop menu,
+  notifications, settings application, lock/logout).
+
+### ~19:16 — Backend 2 reports done *(reconstructed)*
+- `store.js`: reactive store with debounced persistence, quota-aware
+  `saveJSON` (evicts own cache keys and retries), `uid`, `debounce`,
+  `formatBytes`, `formatDate`.
+- `settings.js`: per-user settings (wallpaper, accent, theme, 24h clock, dock
+  size, reduce motion, sound), validated setters, change events, auto-apply of
+  theme/accent/wallpaper CSS variables. Five wallpapers: **lagoon, dusk,
+  forest, sand, midnight** — layered gradient scenes, no purple.
+- Tests: Node harness with stubbed localStorage — **all passed**, including
+  per-user isolation and invalid-value rejection.
+
+### ~19:16 — Frontend 1 reports done *(reconstructed)*
+- `window-manager.js`: pointer-event dragging (mouse/touch/pen), resize from
+  all 8 edges/corners, minimize/maximize/restore, double-click titlebar,
+  drag-to-top snap-maximize, singleton windows, focus stacking, Alt+Tab MRU
+  cycling, callbacks for the dock/taskbar.
+- Tests: syntax check + headless DOM-stub runtime test — **23/23 assertions
+  passed**. Drag/resize pointer math still needs a real-browser check.
+
+### ~19:17 — Backend 1 reports done *(reconstructed)*
+- `auth.js`: accounts in `tidalOS.users.v1`, session survives reload,
+  salted SHA-256 passwords (never plaintext), case-insensitive unique
+  usernames, generic login errors, rename migrates the user's files,
+  delete removes them.
+- `fs.js`: per-user persistent tree (`tidalOS.fs.<username>.v1`), seeded
+  Desktop/Documents/Downloads/Music/Pictures + Welcome.txt + README,
+  create/write/rename/move/remove, unique-name auto-suffixing, search,
+  storage usage, export/import JSON, quota errors degrade gracefully.
+- Tests: Node harness incl. simulated quota failure — **all passed**.
+
+### ~19:17 — Design reports done *(reconstructed)*
+- `css/os.css` (42.8 KB): full shell + window + app styling, dark default,
+  light theme, responsive small-screen layout, reduced-motion support,
+  focus-visible outlines, custom scrollbars.
+- `assets/icons.js`: 70 stroke SVG icons, `icon(name, size)` helper with
+  fallback.
+- Verification: CSS braces/parens balanced, icons import and render in Node.
+- Note from Design: class names use broad alias coverage since the workspace
+  was empty when they started — Leader to reconcile during integration.
+
+### 19:16 — GitHub target added
+- The repo owner created **MESKONE0722/Browser-os-** (public, `main`) and asked
+  for the finished, tested OS to be pushed there via the GitHub connector
+  snapshot push, scrubbed of personal info. Leader read the snapshot-push
+  procedure. If the repo isn't selected for the GitHub App, report plainly.
+
+### 19:17 — This log requested
+- Owner asked for a readable log of the agents working, uploaded to GitHub
+  with the OS. Leader created this file, reconstructing earlier entries from
+  context and marking them as such.
+
+### Pending at time of writing
+- Frontend 2 (Files/Editor/Terminal), Frontend 3 (Calculator/Settings/Paint/
+  Browser/Photos/Music/Clock), Test, and Quality agents still working.
+- Leader integration pass: reconcile class names/APIs, serve + smoke test,
+  fix bugs from Test/Quality, write README, then push to GitHub.
+
+<!-- Leader appends integration, test/quality findings, fixes, and push result below. -->
+
+### ~19:18 — Frontend 3 reports done
+- `apps-extra.js`: Calculator (hand-written parser, no `eval`, history tape),
+  Settings (wallpaper swatches, accents, theme, toggles, about/storage),
+  Paint (undo, saves PNG to Pictures), Browser (URL normalisation, own
+  history, sandboxed iframe), Photos (FS images + generated samples),
+  Music (4 WebAudio-generated moods, visualizer, clean shutdown),
+  Clock (calendar, stopwatch/laps, timer alarm).
+- Aligned to teammates' real contracts after reading their landed files
+  (`clock24`, `soundOn`, dock sizes, positional FS API).
+- Integration test with DOM shim + real fs/settings: **all passed**.
+
+### ~19:19 — Frontend 2 reports done
+- `apps-core.js` (1,966 lines): Files (sidebar places, breadcrumbs, search,
+  grid/list, context menu, dialogs, storage bar), Text Editor (line numbers,
+  Ctrl+S, Save As, dirty guard), Terminal (full command set on the real FS,
+  history, tab completion, `neofetch`).
+- **Flagged for Leader:** window-manager ignores per-window `onClose`, so the
+  Editor's unsaved-changes veto can't fire yet.
+- Smoke test with DOM stub + real fs.js: **51/51 checks pass**.
+
+### ~19:20 — Test Agent reports
+- `tests/run-tests.mjs` + `tests/TEST-REPORT.md`. **158/159 pass**; syntax
+  clean on all JS, imports resolve, no duplicate HTML IDs, HTTP serving 200s.
+- Bugs for Leader: (HIGH) guest login broken — empty password rejected;
+  (MED) login casing splits filesystems; (MED) per-window `onClose` never
+  called; (MED visual) shell/WM class names vs CSS mismatches, ~110
+  `tos-app-*` classes unstyled; (LOW) singleton re-open leaks Clock intervals;
+  lock is cosmetic / cross-user windows; `musicVolume` not persisted;
+  Browser allows `data:` URLs.
+
+### ~19:20 — Quality Agent reports
+- `QUALITY.md` + append-only polish section in `css/os.css` (contrast fixes
+  to ≥4.9:1, shell/WM class bridges, resize-handle geometry, touch targets,
+  iOS no-zoom inputs, reduced-transparency support).
+- Headline: strong bones (zero external assets, ~86 KB gz, escaped user
+  data, salted hashes); risks are integration seams. P0 list matches Test's.
+
+### 19:18 — Time budget
+- Owner gave the team 8 hours (deadline ~03:18 EST Dec 31): use it for depth,
+  not stalling — more polish, thorough testing, real fixes.
+
+### ~19:21 — Leader integration + fixes
+Leader fixed, in order:
+1. **Guest login** — fixed internal guest password; create result checked.
+2. **Login casing** — shell now enters desktop with the canonical
+   `r.user.name`, so `Marina`/`marina` share one filesystem.
+3. **Per-window `onClose`** — window-manager stores the hook, calls it
+   pre-close, aborts on `false` (Editor veto + Music/Clock cleanup now work).
+4. **Class mismatches** — Quality's CSS bridge + Leader appended a full
+   `tos-app-*` bridge (Files/Editor/Terminal/Calculator/Settings/Browser/
+   Clock styling) so apps match the shell.
+5. **Singleton leaks** — shell focuses an already-open singleton without
+   re-running its factory (no leaked Clock intervals/audio).
+6. **Lock / user switch** — entering as a different user closes the previous
+   user's windows; nothing leaks across accounts.
+7. **`musicVolume`** — added to settings DEFAULTS + validator; persists.
+8. **Browser hardening** — `data:` URLs no longer load in the frame; iframe
+   sandbox tightened (dropped `allow-same-origin` and
+   `allow-popups-to-escape-sandbox`).
+9. **Keyboard parity** — desktop icons open on Enter/Space, not just dblclick.
+10. **Boot watchdog** — if the module graph fails to load, boot screen says
+    so (and hints to serve over http) instead of spinning forever.
+- Test suite updated for the guest fix and re-run: **159/159 pass**.
+- HTTP smoke test: 200 for index, CSS, all 9 JS modules, icons, docs.
+
+### ~19:22 — Depth pass
+- Leader added an 11th app, **Tide Snake** (`js/apps-games.js`): canvas game,
+  arrow/WASD/swipe, speed-up, pause, per-user high score; new `game` icon;
+  registered in launcher + dock.
+- `README.md` written (run instructions, app table, structure, limits).
+- Personal-info scrub before push: no names/emails/secrets in the tree
+  (the public repo name in this log is the push target itself).
+
+### Push
+- Leader pushes the finished tree to **MESKONE0722/Browser-os-** (`main`)
+  via the GitHub connector snapshot push, including this log.
+  Result recorded below after the push confirms.
