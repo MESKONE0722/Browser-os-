@@ -2295,3 +2295,288 @@ body[data-phase="dawn"] #topbar, body[data-phase="dusk"] #topbar {
 @media (max-width: 480px) {
   #topbar-clock { display: none; } /* sky pill already shows phase + time */
 }
+
+/* ==========================================================================
+   APP DISCOVERABILITY (Frontend 8) — every app on the desktop, labeled
+   Apps button in the dock, obvious launcher. Appended last: wins cascade.
+   ========================================================================== */
+
+/* ---- desktop: full-area scrollable grid of ALL apps (pins first) ---- */
+#desktop-icons {
+  top: calc(var(--topbar-h) + env(safe-area-inset-top) + 10px);
+  left: calc(12px + env(safe-area-inset-left));
+  right: calc(12px + env(safe-area-inset-right));
+  bottom: calc(var(--dock-h) + 24px + env(safe-area-inset-bottom));
+  display: block;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 2px 2px 18px;
+  scrollbar-gutter: stable;
+}
+.desktop-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  max-width: 760px;
+  margin: 2px 4px 12px;
+  padding: 9px 14px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--glass-border);
+  color: var(--ink);
+  -webkit-backdrop-filter: blur(12px) saturate(1.3);
+  backdrop-filter: blur(12px) saturate(1.3);
+  background:
+    linear-gradient(color-mix(in srgb, var(--glass) 38%, transparent),
+                    color-mix(in srgb, var(--glass) 38%, transparent)),
+    color-mix(in srgb, var(--glass) calc(var(--glass-alpha) * 100%), transparent);
+}
+.desktop-head-title { font-size: 15px; font-weight: 700; letter-spacing: 0.01em; }
+.desktop-head-count {
+  padding: 2px 9px;
+  border-radius: var(--r-pill);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 12px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+.desktop-head-hint { font-size: 12.5px; color: var(--ink-dim); }
+.desktop-head-hint strong { color: var(--ink); }
+.desktop-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 108px));
+  grid-auto-rows: 100px;
+  gap: 6px 4px;
+  justify-content: start;
+  align-content: start;
+}
+.desktop-icon { min-height: 92px; justify-content: flex-start; }
+.desktop-icon-art { position: relative; }
+.desktop-pin-dot {
+  position: absolute;
+  top: -3px; right: -3px;
+  width: 11px; height: 11px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2px solid color-mix(in srgb, var(--glass) 85%, transparent);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 70%, transparent);
+}
+
+/* ---- dock: scrolls sideways at any width; Apps button sticks + labeled ---- */
+#dock {
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  scroll-padding-inline: 96px 14px;
+}
+/* fade edge = "more this way" affordance, only while actually overflowing */
+#dock.has-overflow {
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent);
+  mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent);
+}
+#dock.has-overflow.is-scrolled {
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 30px,
+    #000 calc(100% - 36px), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 30px,
+    #000 calc(100% - 36px), transparent);
+}
+/* gentler magnification so the scroll container never clips the lift */
+.dock-btn:hover, .dock-btn:focus-visible { transform: translateY(-3px) scale(1.07); }
+.dock-btn:has(+ .dock-btn:hover), .dock-btn:hover + .dock-btn {
+  transform: translateY(-1px) scale(1.03);
+}
+.dock-apps {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  width: auto;
+  min-width: 76px;
+  height: max(var(--dock-btn-size), 48px);
+  min-height: 48px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 15px;
+  border-radius: 15px;
+  border: 1px solid color-mix(in srgb, var(--accent) 72%, var(--ink));
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 15px;
+  font-weight: 750;
+  letter-spacing: 0.01em;
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--accent) 42%, transparent);
+}
+.dock-apps svg { width: 22px; height: 22px; }
+.dock-apps:hover, .dock-apps:focus-visible {
+  background: color-mix(in srgb, var(--accent) 88%, #fff);
+  border-color: color-mix(in srgb, var(--accent) 72%, var(--ink));
+  transform: translateY(-2px);
+}
+.dock-apps:active { transform: scale(0.96); }
+.dock-apps[aria-expanded="true"] {
+  background: color-mix(in srgb, var(--accent) 82%, var(--ink));
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--on-accent) 35%, transparent);
+}
+.dock-apps-label { line-height: 1; }
+
+/* ---- launcher: count pill, obvious close, big cells, scrolling body ---- */
+.launcher-panel { height: min(780px, 100%); }
+.launcher-body, .launcher-scroll { flex: 1; min-height: 0; }
+.launcher-search-wrap { align-items: center; }
+.launcher-search, #launcher-search { min-width: 0; }
+.launcher-count {
+  flex: none;
+  padding: 4px 11px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--glass-border);
+  background: var(--accent-tint);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.launcher-close {
+  flex: none;
+  width: 44px; height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 13px;
+  border: 1px solid var(--glass-border);
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  color: var(--ink);
+  transition: background var(--dur) var(--ease), transform 120ms var(--ease);
+}
+.launcher-close svg { width: 20px; height: 20px; }
+.launcher-close:hover { background: var(--hover); }
+.launcher-close:active { transform: scale(0.94); }
+.launcher-app { min-height: 104px; min-width: 64px; justify-content: flex-start; }
+
+/* ---- one-time apps hint banner ---- */
+.apps-hint {
+  position: fixed;
+  z-index: 450; /* above desktop/windows, below launcher/topbar/dock */
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(var(--dock-h) + 26px + env(safe-area-inset-bottom));
+  width: min(560px, calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 12px 12px 14px;
+  border-radius: 18px;
+  border: 1px solid var(--glass-border-strong);
+  box-shadow: var(--shadow-panel);
+  color: var(--ink);
+  -webkit-backdrop-filter: blur(var(--blur)) saturate(1.3);
+  backdrop-filter: blur(var(--blur)) saturate(1.3);
+  background:
+    linear-gradient(color-mix(in srgb, var(--glass) 54%, transparent),
+                    color-mix(in srgb, var(--glass) 54%, transparent)),
+    color-mix(in srgb, var(--glass) calc(var(--glass-alpha) * 100%), transparent);
+  animation: apps-hint-in 320ms var(--ease) both;
+  transition: opacity 240ms var(--ease), transform 240ms var(--ease);
+}
+@keyframes apps-hint-in {
+  from { transform: translate(-50%, 16px); opacity: 0; }
+  to   { transform: translate(-50%, 0); opacity: 1; }
+}
+.apps-hint-out { opacity: 0; transform: translate(-50%, 10px); pointer-events: none; }
+.apps-hint-art {
+  flex: none;
+  width: 40px; height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.apps-hint-art svg { width: 21px; height: 21px; }
+.apps-hint-text { flex: 1; min-width: 0; font-size: 14px; line-height: 1.4; }
+.apps-hint-ok {
+  flex: none;
+  min-height: 44px;
+  padding: 9px 17px;
+  border-radius: var(--r-pill);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 14px;
+  font-weight: 700;
+}
+.apps-hint-ok:active { transform: scale(0.96); }
+
+/* ---- phone: 4-col desktop grid, full-height launcher sheet ---- */
+@media (max-width: 720px) {
+  #desktop-icons {
+    left: calc(8px + env(safe-area-inset-left));
+    right: calc(8px + env(safe-area-inset-right));
+    bottom: calc(var(--dock-h) + 22px + env(safe-area-inset-bottom));
+    padding-bottom: 14px;
+  }
+  .desktop-head { max-width: none; margin-inline: 2px; border-radius: 18px; }
+  .desktop-grid {
+    grid-template-columns: repeat(4, 1fr);
+    grid-auto-rows: 102px;
+    gap: 4px 2px;
+  }
+  .desktop-icon { min-height: 96px; }
+  .dock-btn:hover, .dock-btn:focus-visible,
+  .dock-btn:has(+ .dock-btn:hover), .dock-btn:hover + .dock-btn { transform: none; }
+  .dock-apps:hover, .dock-apps:focus-visible { transform: none; }
+  .dock-apps:active { transform: scale(0.95); }
+
+  #launcher {
+    padding-top: calc(var(--topbar-h) + env(safe-area-inset-top) + 8px);
+    padding-inline: calc(6px + env(safe-area-inset-left)) calc(6px + env(safe-area-inset-right));
+    padding-bottom: calc(var(--dock-h) + 20px + env(safe-area-inset-bottom));
+    align-items: stretch;
+  }
+  .launcher-panel { width: 100%; height: 100%; max-height: 100%; }
+  .launcher-grid { grid-template-columns: repeat(4, 1fr); }
+  .launcher-app { min-height: 98px; }
+  .launcher-count { font-size: 12px; padding: 4px 9px; }
+  .apps-hint { bottom: calc(var(--dock-h) + 22px + env(safe-area-inset-bottom)); }
+  .apps-hint-text { font-size: 13.5px; }
+}
+@media (max-width: 360px) {
+  .launcher-grid { grid-template-columns: repeat(3, 1fr); }
+  .desktop-grid { grid-template-columns: repeat(3, 1fr); }
+}
+
+/* discoverability polish: --glass already carries alpha, so stack layers to
+   keep the launcher/head readable over the full desktop grid behind them */
+.launcher-panel {
+  background:
+    linear-gradient(var(--glass), var(--glass)),
+    linear-gradient(var(--glass), var(--glass)),
+    var(--glass);
+}
+.desktop-head, .apps-hint {
+  background:
+    linear-gradient(var(--glass), var(--glass)),
+    var(--glass);
+}
+@media (max-width: 720px) {
+  .desktop-head { padding: 8px 14px; }
+  .desktop-head-hint { display: none; } /* banner + Apps button carry it on phone */
+  .desktop-grid { grid-auto-rows: 108px; }
+  .desktop-icon-label {
+    max-width: 94px;
+    padding: 2px 6px;
+    font-size: 11.5px;
+  }
+}
+.launcher-panel {
+  background:
+    linear-gradient(var(--glass), var(--glass)),
+    linear-gradient(var(--glass), var(--glass)),
+    linear-gradient(var(--glass), var(--glass)),
+    var(--glass);
+}
+@media (max-width: 720px) {
+  .desktop-icon-label { overflow-wrap: normal; word-break: normal; }
+}

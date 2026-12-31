@@ -111,7 +111,8 @@
     'accent': null, 'glass': 0.55, 'dock.size': 'm',
     'clock24': false, 'volume': 0.8, 'reduceMotion': false,
     'pins.dock': ['files', 'editor', 'browser', 'paint', 'music', 'daw', 'terminal', 'settings'],
-    'pins.desktop': ['files', 'editor', 'notes', 'paint', 'photos', 'daw', 'chess', 'settings']
+    'pins.desktop': ['files', 'editor', 'notes', 'paint', 'photos', 'daw', 'chess', 'settings'],
+    'hint.appsSeen': false
   };
   var settingsData = {}, settingsUser = null, settingsListeners = [];
   Sol.Settings = {
@@ -272,107 +273,258 @@
     var wins = wm.list ? wm.list() : [];
     var running = {};
     wins.forEach(function (w) { running[w.appId] = true; });
+    // Running apps that aren't pinned get a dock button too; rebuild the
+    // dock only when that extra set actually changes (focus churn is free).
+    var pins = validPins('pins.dock');
+    var extra = Object.keys(running).filter(function (id) {
+      return appById[id] && pins.indexOf(id) < 0;
+    }).sort();
+    if (extra.join(',') !== (dock.dataset.runningExtra || '')) { buildDock(); return; }
+    var active = wins.filter(function (w) { return w.focused; })[0];
     dock.querySelectorAll('[data-app]').forEach(function (btn) {
       btn.classList.toggle('running', !!running[btn.dataset.app]);
+      btn.classList.toggle('active', !!active && active.appId === btn.dataset.app);
     });
-    var active = wins.filter(function (w) { return w.focused; })[0];
     var label = $('#topbar-app');
     if (label) label.textContent = active ? active.title : '';
   }
 
-  /* ---------- desktop / dock / launcher ---------- */
+  /* ---------- desktop / dock / launcher ----------
+     Discoverability rule: EVERY registered app is on the desktop grid and
+     in the launcher, always. Pins only change ORDER (desktop) and dock
+     membership — unpinning can never hide an app. Counts come from
+     Sol.apps.length, so a newly registered app appears with no code change. */
   function iconBtn(cls, def, label) {
     var b = document.createElement('button');
+    b.type = 'button';
     b.className = cls; b.dataset.app = def.id;
     b.title = def.title; b.setAttribute('aria-label', label || def.title);
     return b;
   }
-  function buildDesktop() {
-    var iconsEl = $('#desktop-icons');
-    iconsEl.innerHTML = '';
-    (Sol.Settings.get('pins.desktop', []) || []).forEach(function (id) {
-      var def = appById[id]; if (!def) return;
-      var b = iconBtn('desktop-icon', def);
-      b.innerHTML = '<span class="desktop-icon-art">' + (Sol.icon ? Sol.icon(def.icon, 30) : '') +
-        '</span><span class="desktop-icon-label">' + Sol.esc(def.title) + '</span>';
-      b.addEventListener('click', function () { openApp(id); }); // single tap opens — Round 1 rule
-      b.addEventListener('contextmenu', function (e) {
-        e.preventDefault();
-        showMenu(e.clientX, e.clientY, [
-          { label: 'Open ' + def.title, action: function () { openApp(id); } },
-          { label: 'Remove from desktop', action: function () {
-              var pins = (Sol.Settings.get('pins.desktop', []) || []).filter(function (p) { return p !== id; });
-              Sol.Settings.set('pins.desktop', pins); buildDesktop();
-            } }
-        ]);
-      });
-      iconsEl.appendChild(b);
+  // Saved pins may be stale (removed apps, dupes, junk): keep only real ids.
+  // The saved value itself is left alone until the user pins/unpins.
+  function validPins(key) {
+    var raw = Sol.Settings.get(key, []) || [];
+    var seen = {}, out = [];
+    (Array.isArray(raw) ? raw : []).forEach(function (id) {
+      if (appById[id] && !seen[id]) { seen[id] = true; out.push(id); }
     });
-
-    var dock = $('#dock');
-    dock.innerHTML = '';
-    var launchBtn = document.createElement('button');
-    launchBtn.className = 'dock-btn dock-launcher';
-    launchBtn.title = 'All apps'; launchBtn.setAttribute('aria-label', 'All apps');
-    launchBtn.innerHTML = Sol.icon ? Sol.icon('grid', 24) : '▦';
-    launchBtn.addEventListener('click', toggleLauncher);
-    dock.appendChild(launchBtn);
-    var sep = document.createElement('span'); sep.className = 'dock-sep'; dock.appendChild(sep);
-    (Sol.Settings.get('pins.dock', []) || []).forEach(function (id) {
-      var def = appById[id]; if (!def) return;
-      var b = iconBtn('dock-btn', def);
-      b.innerHTML = (Sol.icon ? Sol.icon(def.icon, 24) : '') + '<span class="dock-dot" aria-hidden="true"></span>';
-      b.addEventListener('click', function () {
-        var wins = wm && wm.list ? wm.list().filter(function (w) { return w.appId === id; }) : [];
-        if (wins.length && wins[wins.length - 1].restore) { wins[wins.length - 1].restore(); refreshDock(); }
-        else openApp(id);
-      });
-      b.addEventListener('contextmenu', function (e) {
-        e.preventDefault();
-        showMenu(e.clientX, e.clientY, [
-          { label: 'Open ' + def.title, action: function () { openApp(id); } },
-          { label: 'Remove from dock', action: function () {
-              var pins = (Sol.Settings.get('pins.dock', []) || []).filter(function (p) { return p !== id; });
-              Sol.Settings.set('pins.dock', pins); buildDesktop();
-            } }
-        ]);
-      });
-      dock.appendChild(b);
-    });
-    buildLauncher('');
-    refreshDock();
+    return out;
+  }
+  function setPin(key, id, on) {
+    var pins = validPins(key).filter(function (p) { return p !== id; });
+    if (on) pins.push(id);
+    Sol.Settings.set(key, pins); // onChange listener rebuilds desktop+dock
+  }
+  function appContextMenu(e, def) {
+    e.preventDefault();
+    var id = def.id;
+    var onDesktop = validPins('pins.desktop').indexOf(id) >= 0;
+    var inDock = validPins('pins.dock').indexOf(id) >= 0;
+    showMenu(e.clientX, e.clientY, [
+      { label: 'Open ' + def.title, action: function () { openApp(id); } },
+      '-',
+      { label: onDesktop ? 'Unpin from desktop top' : 'Pin to desktop top',
+        action: function () { setPin('pins.desktop', id, !onDesktop); } },
+      { label: inDock ? 'Remove from dock' : 'Pin to dock',
+        action: function () { setPin('pins.dock', id, !inDock); } }
+    ]);
   }
 
+  function buildDesktop() {
+    var iconsEl = $('#desktop-icons');
+    if (!iconsEl) return;
+    iconsEl.innerHTML = '';
+    var total = Sol.apps.length;
+    var pinnedIds = validPins('pins.desktop');
+    var pinnedSet = {};
+    pinnedIds.forEach(function (id) { pinnedSet[id] = true; });
+    // Pinned first (pin order), then every other app A–Z. One icon per app.
+    var ordered = pinnedIds.map(function (id) { return appById[id]; })
+      .concat(Sol.apps.filter(function (a) { return !pinnedSet[a.id]; })
+        .slice().sort(function (a, b) { return a.title.localeCompare(b.title); }));
+
+    var head = document.createElement('div');
+    head.className = 'desktop-head';
+    head.innerHTML = '<span class="desktop-head-title">All apps</span>' +
+      '<span class="desktop-head-count">' + total + (total === 1 ? ' app' : ' apps') + '</span>' +
+      '<span class="desktop-head-hint">Every app is here — scroll, or tap <strong>Apps</strong> in the dock to search.</span>';
+    iconsEl.appendChild(head);
+
+    var grid = document.createElement('div');
+    grid.className = 'desktop-grid';
+    ordered.forEach(function (def) {
+      var pinned = !!pinnedSet[def.id];
+      var b = iconBtn('desktop-icon' + (pinned ? ' is-pinned' : ''), def,
+        def.title + (pinned ? ' (pinned)' : ''));
+      b.innerHTML = '<span class="desktop-icon-art">' + (Sol.icon ? Sol.icon(def.icon, 30) : '') +
+        (pinned ? '<span class="desktop-pin-dot" aria-hidden="true"></span>' : '') +
+        '</span><span class="desktop-icon-label">' + Sol.esc(def.title) + '</span>';
+      b.addEventListener('click', function () { openApp(def.id); }); // single tap opens
+      b.addEventListener('contextmenu', function (e) { appContextMenu(e, def); });
+      grid.appendChild(b);
+    });
+    iconsEl.appendChild(grid);
+
+    buildDock();
+    var input = $('#launcher-input');
+    buildLauncher(input ? input.value : '');
+  }
+
+  function dockAppBtn(def, pinned) {
+    var id = def.id;
+    var b = iconBtn('dock-btn' + (pinned ? '' : ' dock-running-only'), def);
+    b.innerHTML = (Sol.icon ? Sol.icon(def.icon, 24) : '') + '<span class="dock-dot" aria-hidden="true"></span>';
+    b.addEventListener('click', function () {
+      var wins = wm && wm.list ? wm.list().filter(function (w) { return w.appId === id; }) : [];
+      if (wins.length && wins[wins.length - 1].restore) { wins[wins.length - 1].restore(); refreshDock(); }
+      else openApp(id);
+    });
+    b.addEventListener('contextmenu', function (e) { appContextMenu(e, def); });
+    return b;
+  }
+  function buildDock() {
+    var dock = $('#dock'); if (!dock) return;
+    var scrollLeft = dock.scrollLeft;
+    dock.innerHTML = '';
+    var total = Sol.apps.length;
+    // Big labeled launcher entry — sticky at the dock's left edge so it is
+    // always visible even when pinned apps scroll sideways underneath.
+    var launchBtn = document.createElement('button');
+    launchBtn.type = 'button';
+    launchBtn.className = 'dock-btn dock-launcher dock-apps';
+    launchBtn.title = 'All apps (' + total + ')';
+    launchBtn.setAttribute('aria-label', 'All apps, ' + total + ' apps');
+    launchBtn.setAttribute('aria-haspopup', 'dialog');
+    launchBtn.setAttribute('aria-expanded', String(!$('#launcher').hidden));
+    launchBtn.innerHTML = (Sol.icon ? Sol.icon('grid', 24) : '') +
+      '<span class="dock-apps-label">Apps</span>';
+    launchBtn.addEventListener('click', toggleLauncher);
+    dock.appendChild(launchBtn);
+    var sep = document.createElement('span'); sep.className = 'dock-sep'; sep.setAttribute('aria-hidden', 'true');
+    dock.appendChild(sep);
+    var pins = validPins('pins.dock');
+    pins.forEach(function (id) { dock.appendChild(dockAppBtn(appById[id], true)); });
+    // Running-but-unpinned apps ride along after the pins (with their dot).
+    var wins = wm && wm.list ? wm.list() : [];
+    var running = {};
+    wins.forEach(function (w) { running[w.appId] = true; });
+    var extra = Object.keys(running).filter(function (id) {
+      return appById[id] && pins.indexOf(id) < 0;
+    }).sort();
+    if (extra.length) {
+      var sep2 = document.createElement('span');
+      sep2.className = 'dock-sep'; sep2.setAttribute('aria-hidden', 'true');
+      dock.appendChild(sep2);
+      extra.forEach(function (id) { dock.appendChild(dockAppBtn(appById[id], false)); });
+    }
+    dock.dataset.runningExtra = extra.join(',');
+    dock.scrollLeft = scrollLeft;
+    updateDockOverflow();
+    refreshDock();
+  }
+  function updateDockOverflow() {
+    var dock = $('#dock'); if (!dock) return;
+    dock.classList.toggle('has-overflow', dock.scrollWidth > dock.clientWidth + 4);
+    dock.classList.toggle('is-scrolled', dock.scrollLeft > 4);
+  }
+
+  // Launcher chrome the static HTML doesn't carry: count pill + close button.
+  function ensureLauncherChrome() {
+    var wrap = $('.launcher-search-wrap');
+    if (!wrap || $('#launcher-close')) return;
+    var count = document.createElement('span');
+    count.id = 'launcher-count'; count.className = 'launcher-count';
+    count.setAttribute('aria-live', 'polite');
+    var close = document.createElement('button');
+    close.type = 'button'; close.id = 'launcher-close'; close.className = 'launcher-close';
+    close.title = 'Close'; close.setAttribute('aria-label', 'Close app launcher');
+    close.innerHTML = Sol.icon ? Sol.icon('x', 20) : '×';
+    close.addEventListener('click', hideLauncher);
+    wrap.appendChild(count);
+    wrap.appendChild(close);
+  }
   function buildLauncher(filter) {
+    ensureLauncherChrome();
     var grid = $('#launcher-grid'); if (!grid) return;
     var q = (filter || '').trim().toLowerCase();
     grid.innerHTML = '';
-    var cats = {};
+    var cats = {}, shown = 0;
     Sol.apps.filter(function (a) {
       return !q || a.title.toLowerCase().indexOf(q) >= 0 ||
         (a.category || '').toLowerCase().indexOf(q) >= 0 ||
         (a.keywords || '').toLowerCase().indexOf(q) >= 0;
-    }).forEach(function (def) { (cats[def.category || 'Apps'] = cats[def.category || 'Apps'] || []).push(def); });
+    }).forEach(function (def) {
+      shown++;
+      (cats[def.category || 'Apps'] = cats[def.category || 'Apps'] || []).push(def);
+    });
     Object.keys(cats).sort().forEach(function (cat) {
       var h = document.createElement('div');
       h.className = 'launcher-cat'; h.textContent = cat;
       grid.appendChild(h);
-      cats[cat].forEach(function (def) {
-        var b = iconBtn('launcher-app', def);
-        b.innerHTML = '<span class="launcher-art">' + (Sol.icon ? Sol.icon(def.icon, 30) : '') +
-          '</span><span>' + Sol.esc(def.title) + '</span>';
-        b.addEventListener('click', function () { openApp(def.id); });
-        grid.appendChild(b);
-      });
+      cats[cat].slice().sort(function (a, b) { return a.title.localeCompare(b.title); })
+        .forEach(function (def) {
+          var b = iconBtn('launcher-app', def);
+          b.innerHTML = '<span class="launcher-art">' + (Sol.icon ? Sol.icon(def.icon, 30) : '') +
+            '</span><span class="launcher-app-label">' + Sol.esc(def.title) + '</span>';
+          b.addEventListener('click', function () { openApp(def.id); });
+          b.addEventListener('contextmenu', function (e) { appContextMenu(e, def); });
+          grid.appendChild(b);
+        });
     });
     if (!grid.children.length) grid.innerHTML = '<p class="launcher-empty">No apps match that search.</p>';
+    var count = $('#launcher-count');
+    if (count) {
+      count.textContent = q
+        ? shown + ' of ' + Sol.apps.length + ' apps'
+        : Sol.apps.length + (Sol.apps.length === 1 ? ' app' : ' apps');
+    }
+  }
+  function setLauncherExpanded(open) {
+    var btn = $('.dock-apps'); if (btn) btn.setAttribute('aria-expanded', String(open));
+    var logo = $('#topbar-logo'); if (logo) logo.setAttribute('aria-expanded', String(open));
   }
   function toggleLauncher() {
     var l = $('#launcher');
-    if (l.hidden) { l.hidden = false; buildLauncher($('#launcher-input').value); $('#launcher-input').focus(); }
-    else hideLauncher();
+    if (l.hidden) {
+      l.hidden = false;
+      setLauncherExpanded(true);
+      var input = $('#launcher-input');
+      buildLauncher(input.value);
+      // Autofocus only with a real keyboard/mouse — on touch it would pop
+      // the software keyboard over the grid the user came to tap.
+      if (window.matchMedia && matchMedia('(pointer: fine)').matches) input.focus();
+    } else hideLauncher();
   }
-  function hideLauncher() { var l = $('#launcher'); if (l) l.hidden = true; }
+  function hideLauncher() {
+    var l = $('#launcher'); if (l) l.hidden = true;
+    setLauncherExpanded(false);
+  }
+
+  /* One-time discoverability hint: shown once per account, persisted the
+     moment it appears so it can never nag on later logins. */
+  var hintTimer = null;
+  function maybeShowAppsHint() {
+    if (Sol.Settings.get('hint.appsSeen', false)) return;
+    Sol.Settings.set('hint.appsSeen', true);
+    var host = $('#desktop'); if (!host || $('#apps-hint')) return;
+    var total = Sol.apps.length;
+    var hint = document.createElement('div');
+    hint.id = 'apps-hint'; hint.className = 'apps-hint'; hint.setAttribute('role', 'status');
+    hint.innerHTML = '<span class="apps-hint-art" aria-hidden="true">' +
+      (Sol.icon ? Sol.icon('grid', 20) : '') + '</span>' +
+      '<span class="apps-hint-text">All ' + total + ' apps live on your desktop now — ' +
+      'scroll to see them, or tap <strong>Apps</strong> in the dock to search.</span>' +
+      '<button type="button" class="apps-hint-ok">Got it</button>';
+    var dismiss = function () {
+      clearTimeout(hintTimer);
+      hint.classList.add('apps-hint-out');
+      setTimeout(function () { hint.remove(); }, 260);
+    };
+    hint.querySelector('.apps-hint-ok').addEventListener('click', dismiss);
+    host.appendChild(hint);
+    hintTimer = setTimeout(dismiss, 14000);
+  }
 
   /* ---------- session ---------- */
   function seedSkyPhotos() {
@@ -427,6 +579,7 @@
       if (st && Sol.icon) st.innerHTML = Sol.icon('wifi', 15) + Sol.icon('battery', 17);
       tickClock();
       notify('Welcome, ' + username, 'One sky over every window. Single tap opens anything.');
+      maybeShowAppsHint();
     });
   }
 
@@ -516,6 +669,17 @@
     $('#sky-pill').addEventListener('click', function () { openApp('settings', { section: 'sky' }); });
     $('#launcher-logout').addEventListener('click', logout);
     $('#launcher-input').addEventListener('input', function (e) { buildLauncher(e.target.value); });
+    $('#launcher-input').addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter') return;
+      var first = $('#launcher-grid .launcher-app');
+      if (first) openApp(first.dataset.app);
+    });
+    // Tap/click on the dimmed area around the panel closes the launcher.
+    $('#launcher').addEventListener('click', function (e) {
+      if (e.target === e.currentTarget) hideLauncher();
+    });
+    $('#dock').addEventListener('scroll', updateDockOverflow, { passive: true });
+    window.addEventListener('resize', updateDockOverflow);
 
     var userBtn = $('#topbar-user'), userMenu = $('#user-menu');
     userBtn.addEventListener('click', function (e) {
